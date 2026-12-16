@@ -124,12 +124,12 @@ const App = (() => {
     document.title = `${curso.titulo} · Aula de Ingeniería`;
   }
 
-  function crearUi(sesion) {
+  function crearUi(sesion, guardada) {
     return {
       pizarra: 0,
       clase: 0,
       pestana: "laboratorio",
-      codigo: sesion.laboratorio?.plantilla_codigo ?? sesion.tarea_sistemas?.plantilla_codigo ?? "",
+      codigo: guardada?.borrador ? guardada.borrador : (sesion.laboratorio?.plantilla_codigo ?? sesion.tarea_sistemas?.plantilla_codigo ?? ""),
       consola: [],
       resultados: null,
       trazaRespuestas: [],
@@ -164,7 +164,7 @@ const App = (() => {
     estado.fase = fase;
     estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId };
 
-    if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion));
+    if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion, StorageAdapter.sesion(sesionId)));
     estado.ui = uiPorSesion.get(sesionId);
 
     migas([
@@ -519,6 +519,7 @@ const App = (() => {
     if (evento.target.id === "editor-codigo") {
       estado.ui.codigo = evento.target.value;
       actualizarEditor();
+      if (estado.sesion) StorageAdapter.guardarBorrador(estado.sesion.id, evento.target.value);
     } else if (evento.target.id === "bitacora-texto") {
       estado.ui.bitacoraTexto = evento.target.value;
     }

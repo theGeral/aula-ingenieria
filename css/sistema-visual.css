@@ -398,6 +398,20 @@ button.nodo:active { transform: translateY(1px); }
 
 .casos-borde li { margin-bottom: 4px; }
 
+/* Lecturas de la biblioteca */
+.lecturas { display: flex; flex-direction: column; gap: 12px; }
+.lectura-item { border: 2px solid var(--borde-suave); border-radius: 6px; padding: 12px 14px; background: var(--papel); }
+.lectura-item p { margin: 8px 0 0; font-size: 0.9rem; }
+.cita-libro {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  background: var(--lienzo);
+  border-radius: 4px;
+  font-style: italic;
+  font-size: 0.88rem;
+  color: #44464e;
+}
+
 /* Código estático */
 pre.codigo {
   background: var(--editor);

@@ -1,0 +1,146 @@
+{
+  "id": "sesion-10",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 05",
+  "titulo": "Programación defensiva, aserciones y jerarquía de excepciones",
+  "fuentes_consenso": [
+    "Python Crash Course",
+    "Automate the Boring Stuff with Python",
+    "Fluent Python (Luciano Ramalho)",
+    "Clean Architecture (Robert C. Martin)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué garantiza `with open(...) as archivo:` que no garantiza abrir y cerrar a mano?",
+    "opciones": [
+      "El cierre del archivo incluso si el cuerpo lanza una excepción",
+      "Que el archivo existe siempre",
+      "Que la escritura es atómica",
+      "Que el contenido se cifra"
+    ],
+    "correcta": 0,
+    "explicacion": "El gestor de contexto ejecuta el cierre al salir del bloque, por la vía que sea (normal o excepción)."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "La jerarquía importa",
+        "texto": "Todas las excepciones normales heredan de Exception: ValueError, TypeError, KeyError, IndexError, OSError (y sus hijas FileNotFoundError, PermissionError...). Capturar Exception atrapa cualquier error de programa; capturar un except vacío atrapa además KeyboardInterrupt y SystemExit: nunca lo hagas."
+      },
+      {
+        "titulo": "EAFP: pide perdón, no permiso",
+        "texto": "El estilo preferido en Python es intentar la operación y capturar el error esperado (Easier to Ask Forgiveness than Permission) en vez de comprobar antes (Look Before You Leap). Comprobar primero duplica la lógica y tiene carreras: entre el if y la acción el mundo puede cambiar."
+      },
+      {
+        "titulo": "Fail fast con mensajes útiles",
+        "texto": "Valida al inicio de la función y lanza una excepción específica con un mensaje que diga qué falló y con qué valor. Una función que falla con 'edad debe ser un entero entre 0 y 130, llegó: -5' ahorra horas; una que devuelve None silenciosamente, las cuesta."
+      },
+      {
+        "titulo": "assert es para invariantes, no para validar entrada",
+        "texto": "Las aserciones documentan condiciones que deben ser ciertas por construcción interna ('aquí la lista ya está ordenada') y se eliminan con python -O. Para datos externos (usuario, archivo, red) usa raise con excepciones reales."
+      }
+    ],
+    "modelo_mental": "try pequeño + except específico + mensaje con contexto. Las excepciones son parte del contrato, no un accidente.",
+    "invariantes": [
+      "El bloque try contiene solo la operación que puede fallar.",
+      "Cada except nombra el tipo más específico posible.",
+      "Nunca 'except: pass': silencia errores reales y vuelve el bug invisible.",
+      "Al re-lanzar, conserva la causa: raise NuevoError('...') from error.",
+      "finally (o with) para limpieza garantizada.",
+      "Una función documenta las excepciones que puede lanzar."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 190' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Jerarquía de excepciones de Python'><rect x='180' y='10' width='160' height='30' rx='5' fill='#3A3D4A'/><text x='260' y='30' text-anchor='middle' fill='#FAF8F5' font-size='11'>BaseException</text><rect x='180' y='55' width='160' height='30' rx='5' fill='#58498C'/><text x='260' y='75' text-anchor='middle' fill='#FAF8F5' font-size='11'>Exception</text><rect x='40' y='100' width='100' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='90' y='119' text-anchor='middle' fill='#1E2028' font-size='10'>ValueError</text><rect x='150' y='100' width='100' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='200' y='119' text-anchor='middle' fill='#1E2028' font-size='10'>TypeError</text><rect x='260' y='100' width='100' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='310' y='119' text-anchor='middle' fill='#1E2028' font-size='10'>KeyError</text><rect x='370' y='100' width='110' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='425' y='119' text-anchor='middle' fill='#1E2028' font-size='10'>OSError</text><rect x='370' y='145' width='110' height='28' rx='5' fill='#FAF8F5' stroke='#C8C2B6'/><text x='425' y='164' text-anchor='middle' fill='#1E2028' font-size='9'>FileNotFoundError</text><line x1='260' y1='40' x2='260' y2='55' stroke='#3A3D4A' stroke-width='2'/><line x1='260' y1='85' x2='90' y2='100' stroke='#3A3D4A' stroke-width='2'/><line x1='260' y1='85' x2='200' y2='100' stroke='#3A3D4A' stroke-width='2'/><line x1='260' y1='85' x2='310' y2='100' stroke='#3A3D4A' stroke-width='2'/><line x1='260' y1='85' x2='425' y2='100' stroke='#3A3D4A' stroke-width='2'/><line x1='425' y1='128' x2='425' y2='145' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "int('abc') lanza ValueError; int(None) lanza TypeError: no son lo mismo.",
+      "FileNotFoundError es una OSError: capturar OSError cubre ambas.",
+      "Un except demasiado amplio esconde el bug que venías a depurar.",
+      "assert se desactiva con python -O: no lo uses para validar datos del usuario.",
+      "Una excepción dentro del except reemplaza la original: usa 'from' para conservar la causa.",
+      "finally se ejecuta incluso con return dentro del try."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Del crash al error con nombre",
+        "explicacion": "Sin manejo, un dato malo tumba el programa. Con manejo específico, el fallo se convierte en un mensaje útil que el llamador puede decidir.",
+        "codigo": "# frágil\nedad = int(entrada)\n\n# defensivo\ntry:\n    edad = int(entrada)\nexcept ValueError:\n    edad = None  # o raise con mensaje claro"
+      },
+      {
+        "titulo": "Paso 2 · Distinguir los tipos",
+        "explicacion": "Capturar ValueError no protege de TypeError: el tipo de excepción describe la causa, y el mensaje debe ser específico.",
+        "codigo": "def convertir_edad(texto):\n    if not isinstance(texto, str):\n        raise TypeError(\"la edad debe llegar como texto\")\n    try:\n        valor = int(texto.strip())\n    except ValueError as error:\n        raise ValueError(f\"edad no numérica: {texto!r}\") from error\n    if not 0 <= valor <= 130:\n        raise ValueError(f\"edad fuera de rango: {valor}\")\n    return valor"
+      },
+      {
+        "titulo": "Paso 3 · Limpieza garantizada",
+        "explicacion": "with es la forma idiomática del try/finally: el recurso se libera salga como salga el bloque.",
+        "codigo": "with open(\"datos.txt\", encoding=\"utf-8\") as archivo:\n    contenido = archivo.read()\n# aquí el archivo ya está cerrado, incluso si read() falló"
+      },
+      {
+        "titulo": "Paso 4 · Probar los caminos de error",
+        "explicacion": "Un test por camino feliz y uno por cada error esperado. Si no pruebas el error, no sabes si tu except funciona.",
+        "codigo": "assert convertir_edad(\" 18 \") == 18\ntry:\n    convertir_edad(\"abc\")\n    raise AssertionError(\"debería lanzar ValueError\")\nexcept ValueError:\n    pass"
+      }
+    ]
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 10 · Files and Exceptions (try-except, else, finally)",
+      "paginas": "189-215",
+      "por_que": "La explicación más clara del flujo completo de try/except/else/finally con ejemplos pequeños.",
+      "cita": "Exceptions are handled with try-except blocks."
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 5 · Debugging (aserciones y logging)",
+      "paginas": "95-120",
+      "por_que": "Cuándo usar assert, cómo registrar errores con logging y cómo depurar en vez de adivinar.",
+      "cita": null
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Capítulo 4 · Unicode Text versus Bytes (errores de codificación)",
+      "paginas": "",
+      "por_que": "Los errores de codificación son la excepción real más común al leer archivos: aquí se entienden de raíz.",
+      "cita": null
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "Reglas de negocio y límites del dominio",
+      "paginas": "",
+      "por_que": "Las excepciones del dominio son parte del contrato del negocio: por qué no mezclar errores técnicos con reglas de negocio.",
+      "cita": null
+    }
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa convertir_edad(texto): devuelve la edad entera (0 a 130) recortando espacios. Si el texto no es numérico o queda fuera de rango, lanza ValueError con un mensaje que contenga 'numérica' o 'rango' respectivamente. Si no es un str, lanza TypeError.",
+    "plantilla_codigo": "def convertir_edad(texto):\n    \"\"\"Convierte texto a edad valida (0..130).\n\n    Raises: TypeError si no es str; ValueError si no es numerica o fuera de rango.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert convertir_edad(' 18 ') == 18, \"Debe recortar espacios y convertir a int\"",
+      "assert convertir_edad('0') == 0, \"0 es un límite válido\"",
+      "assert convertir_edad('130') == 130, \"130 es el límite superior válido\"",
+      "try:\n    convertir_edad('abc')\n    raise AssertionError('deberia lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    convertir_edad('131')\n    raise AssertionError('deberia lanzar ValueError por rango')\nexcept ValueError:\n    pass",
+      "try:\n    convertir_edad(None)\n    raise AssertionError('deberia lanzar TypeError')\nexcept TypeError:\n    pass"
+    ],
+    "pistas": [
+      "Primero valida el tipo con isinstance(texto, str) y lanza TypeError.",
+      "Envuelve int(texto.strip()) en try/except ValueError.",
+      "Comprueba el rango con 0 <= valor <= 130 y lanza ValueError con el valor en el mensaje.",
+      "Recuerda: int(' 18 ') ya funciona, pero strip() documenta la intención."
+    ],
+    "bug_hunt": {
+      "codigo": "def leer_numero(texto):\n    try:\n        return int(texto)\n    except:\n        pass",
+      "pregunta": "¿Qué problemas tiene este manejo de errores?",
+      "opciones": [
+        "El except desnudo captura TODO (incluso interrupciones) y el pass silencia el fallo: devuelve None sin avisar",
+        "Falta un finally",
+        "int no lanza excepciones",
+        "El try es demasiado grande"
+      ],
+      "correcta": 0,
+      "explicacion": "except: atrapa BaseException (Ctrl+C incluido) y pass descarta la información del error. Lo correcto: except ValueError y devolver o lanzar un error explícito con mensaje."
+    }
+  }
+}

@@ -30,6 +30,7 @@ const StorageAdapter = (() => {
             : valor.laboratorio === "fallido"
               ? "fallido"
               : null,
+        borrador: typeof valor.borrador === "string" ? valor.borrador : "",
         fecha: typeof valor.fecha === "string" ? valor.fecha : null,
       };
     }
@@ -71,6 +72,7 @@ const StorageAdapter = (() => {
         bitacora: "",
         aduana: false,
         laboratorio: null,
+        borrador: "",
         fecha: null,
       };
     }
@@ -96,6 +98,11 @@ const StorageAdapter = (() => {
     registrarLaboratorio(id, estado) {
       const { datos, sesion } = registro(id);
       sesion.laboratorio = estado;
+      escribir(datos);
+    },
+    guardarBorrador(id, texto) {
+      const { datos, sesion } = registro(id);
+      sesion.borrador = String(texto ?? "");
       escribir(datos);
     },
     dominar(id, bitacora) {

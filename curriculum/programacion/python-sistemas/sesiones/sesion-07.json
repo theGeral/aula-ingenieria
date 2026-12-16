@@ -1,0 +1,141 @@
+{
+  "id": "sesion-07",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 02",
+  "titulo": "Tablas hash en la práctica: dict y set para indexación O(1)",
+  "fuentes_consenso": [
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Fluent Python (Luciano Ramalho)",
+    "Python Crash Course",
+    "Designing Data-Intensive Applications (Martin Kleppmann)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué una función que muta su argumento sorprende al llamador?",
+    "opciones": [
+      "Porque el llamador espera que su dato no cambie salvo que el contrato lo diga",
+      "Porque Python no permite mutar listas",
+      "Porque las tuplas son más rápidas",
+      "Porque el intérprete copia todo al llamar"
+    ],
+    "correcta": 0,
+    "explicacion": "La mutación no documentada rompe la expectativa del contrato: quien llama cree que su estructura queda intacta."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Un diccionario es una tabla hash",
+        "texto": "dict convierte la clave en un número (hash) y lo usa como posición: buscar, insertar y borrar cuesta O(1) en promedio, no O(n). Por eso indexar datos por IP o por id es una inversión única que luego se consulta gratis. El peor caso O(n) aparece con colisiones extremas o claves mal diseñadas."
+      },
+      {
+        "titulo": "Las claves deben ser hashables",
+        "texto": "Una clave necesita hash estable: str, int, float, bool, None y tuplas de inmutables sirven; listas y dicts no. Si mutas una clave después de insertarla, cambias su hash y el índice se corrompe: la clave 'desaparece'."
+      },
+      {
+        "titulo": "set: tabla hash sin valores",
+        "texto": "Un conjunto usa el mismo mecanismo: pertenencia en O(1) y eliminación de duplicados. 'if x in lista' cuesta O(n) por elemento; 'if x in conjunto' cuesta O(1) promedio. En bucles grandes la diferencia es abismal."
+      },
+      {
+        "titulo": "Indexar una vez, consultar mil veces",
+        "texto": "Construye un índice {clave: [registros]} recorriendo los datos una sola vez. Es el patrón que usan las bases de datos: el registro append-only guarda los hechos y el índice te da acceso rápido por clave."
+      }
+    ],
+    "modelo_mental": "dict = índice por clave hashable; set = pertenencia sin valores. Construye una vez, consulta O(1) promedio.",
+    "invariantes": [
+      "Toda clave en un dict o set es hashable (inmutable durante su vida en la estructura).",
+      "d[clave] exige que la clave exista; para opcionales usa get(clave, por_defecto).",
+      "Un índice de listas debe acumular: setdefault(clave, []).append(valor).",
+      "El orden de inserción se conserva, pero no prometas orden por clave sin ordenar."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Tabla hash: clave a cubeta'><text x='20' y='30' fill='#1E2028' font-size='12'>clave</text><text x='170' y='30' fill='#1E2028' font-size='12'>hash(clave) % cubetas</text><text x='380' y='30' fill='#1E2028' font-size='12'>cubeta</text><rect x='20' y='40' width='110' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A'/><text x='75' y='60' text-anchor='middle' fill='#1E2028' font-size='12'>\"10.0.0.1\"</text><rect x='20' y='80' width='110' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A'/><text x='75' y='100' text-anchor='middle' fill='#1E2028' font-size='12'>\"10.0.0.2\"</text><rect x='20' y='120' width='110' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A'/><text x='75' y='140' text-anchor='middle' fill='#1E2028' font-size='12'>\"10.0.0.1\"</text><text x='185' y='60' fill='#58498C' font-size='12'>→ 3</text><text x='185' y='100' fill='#58498C' font-size='12'>→ 1</text><text x='185' y='140' fill='#58498C' font-size='12'>→ 3</text><rect x='360' y='40' width='140' height='30' rx='4' fill='#FAF8F5' stroke='#C8C2B6'/><rect x='360' y='80' width='140' height='30' rx='4' fill='#FAF8F5' stroke='#C8C2B6'/><text x='430' y='60' text-anchor='middle' fill='#1E2028' font-size='11'>[\"10.0.0.2\"]</text><rect x='360' y='120' width='140' height='30' rx='4' fill='#287D56'/><text x='430' y='140' text-anchor='middle' fill='#FAF8F5' font-size='11'>[\"10.0.0.1\", …]</text><text x='430' y='60' text-anchor='middle' fill='#1E2028' font-size='11'>cubeta 1</text><text x='430' y='100' text-anchor='middle' fill='#1E2028' font-size='11'>cubeta 2</text><line x1='130' y1='55' x2='175' y2='55' stroke='#3A3D4A' stroke-width='2'/><line x1='130' y1='95' x2='175' y2='95' stroke='#3A3D4A' stroke-width='2'/><line x1='130' y1='135' x2='175' y2='135' stroke='#3A3D4A' stroke-width='2'/><line x1='205' y1='55' x2='355' y2='130' stroke='#58498C' stroke-width='2'/><line x1='205' y1='95' x2='355' y2='55' stroke='#58498C' stroke-width='2'/><line x1='205' y1='135' x2='355' y2='130' stroke='#58498C' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Clave inexistente: KeyError con d[k], valor por defecto con d.get(k, v).",
+      "Duplicados al indexar: acumula listas con setdefault en vez de sobrescribir.",
+      "get(k, []): la lista por defecto NO se guarda; setdefault(k, []) sí.",
+      "Claves de distinto tipo: 1, 1.0 y True colisionan (son iguales como claves).",
+      "Iterar un dict mientras lo modificas: RuntimeError; itera sobre list(d)."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Contar con get",
+        "explicacion": "El patrón acumulador de un dict: si la clave no existe, parte de 0. Una línea reemplaza al if/else.",
+        "codigo": "conteo = {}\nfor estado in [200, 404, 200, 500, 200]:\n    conteo[estado] = conteo.get(estado, 0) + 1\n# {200: 3, 404: 1, 500: 1}"
+      },
+      {
+        "titulo": "Paso 2 · Agrupar con setdefault",
+        "explicacion": "Para índices de listas: setdefault crea la lista solo la primera vez y la devuelve siempre. Con get(k, []) se perderían los valores previos.",
+        "codigo": "por_ip = {}\nfor ip, ruta in [(\"10.0.0.1\", \"/a\"), (\"10.0.0.2\", \"/b\"), (\"10.0.0.1\", \"/c\")]:\n    por_ip.setdefault(ip, []).append(ruta)\n# {'10.0.0.1': ['/a', '/c'], '10.0.0.2': ['/b']}"
+      },
+      {
+        "titulo": "Paso 3 · set para unicidad y pertenencia",
+        "explicacion": "Eliminar duplicados y comprobar pertenencia en tiempo constante. Es el mismo índice, sin guardar valores.",
+        "codigo": "ips = set()\nips.add(\"10.0.0.1\")\nips.add(\"10.0.0.1\")   # se ignora: ya existe\nlen(ips)            # 1\n\"10.0.0.1\" in ips   # O(1) promedio\n"
+      },
+      {
+        "titulo": "Paso 4 · Justificar el coste",
+        "explicacion": "Recorrer 10.000 registros por cada consulta es O(n) por consulta. Construir el índice una vez es O(n) total y luego O(1) por consulta: la decisión de arquitectura se explica con Big-O.",
+        "codigo": "# sin índice: contar por ip en cada consulta -> O(n * consultas)\n# con índice:  un recorrido O(n) + consultas O(1)\n"
+      }
+    ]
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Capítulo 5 · Hash tables",
+      "paginas": "73-93",
+      "por_que": "Explica con dibujos qué es una función hash, cómo se resuelven las colisiones y por qué el acceso es O(1) promedio. Es la mejor primera lectura del tema.",
+      "cita": null
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Capítulo 3 · Dictionaries and Sets",
+      "paginas": "",
+      "por_que": "Va bajo el capó: hash tables como motor de dict y set, y las consecuencias prácticas (claves hashables, orden de inserción).",
+      "cita": "Hash tables are the engines behind Python's high-performance dicts."
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 6 · Dictionaries",
+      "paginas": "95",
+      "por_que": "Lo esencial del uso cotidiano: recorrer, anidar y actualizar diccionarios con ejemplos cortos.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 3 · Storage and Retrieval (Hash indexes, SSTables y LSM-trees)",
+      "paginas": "70-77",
+      "por_que": "Muestra el mismo índice hash que usarás hoy, pero dentro de un motor de base de datos: registro en disco + índice en memoria.",
+      "cita": "an append-only sequence of records"
+    }
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa agrupar_por_ip(lineas): cada línea tiene 'ip ruta' (por ejemplo '10.0.0.1 /index.html') y debes devolver un diccionario ip -> lista de rutas en orden de aparición. Ignora líneas vacías o con solo espacios. No muta la lista de entrada.",
+    "plantilla_codigo": "def agrupar_por_ip(lineas):\n    \"\"\"Agrupa rutas por IP. Ignora lineas vacias.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert agrupar_por_ip(['10.0.0.1 /', '10.0.0.2 /a', '10.0.0.1 /b']) == {'10.0.0.1': ['/', '/b'], '10.0.0.2': ['/a']}, \"Debe agrupar conservando el orden de aparición\"",
+      "assert agrupar_por_ip([]) == {}, \"Sin lineas debe devolver un diccionario vacío\"",
+      "assert agrupar_por_ip(['', '   ']) == {}, \"Las líneas vacías se ignoran\"",
+      "assert agrupar_por_ip(['1.1.1.1 /x']) == {'1.1.1.1': ['/x']}, \"Una sola linea produce una lista de un elemento\"",
+      "lineas = ['1.1.1.1 /a']\n_ = agrupar_por_ip(lineas)\nassert lineas == ['1.1.1.1 /a'], \"No debes mutar la lista de entrada\""
+    ],
+    "pistas": [
+      "Recorre las líneas y descarta las vacías con if not linea.strip(): continue.",
+      "Separa con ip, ruta = linea.split().",
+      "Usa grupos.setdefault(ip, []).append(ruta) para crear la lista solo la primera vez."
+    ],
+    "bug_hunt": {
+      "codigo": "def contar_palabras(texto):\n    conteo = {}\n    for palabra in texto.split():\n        conteo[palabra] += 1\n    return conteo",
+      "pregunta": "¿Qué error se produce con la primera palabra nueva y por qué?",
+      "opciones": [
+        "KeyError: conteo[palabra] += 1 lee una clave que aún no existe antes de sumar",
+        "TypeError: split devuelve una tupla",
+        "IndexError: el diccionario no tiene índices",
+        "No hay error: Python crea la clave automáticamente al sumar"
+      ],
+      "correcta": 0,
+      "explicacion": "La suma aumentada equivale a conteo[palabra] = conteo[palabra] + 1: la lectura falla si la clave no existe. Solución: conteo[palabra] = conteo.get(palabra, 0) + 1."
+    }
+  }
+}

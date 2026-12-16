@@ -428,6 +428,31 @@ ${pruebas(ui.resultados)}`
 </section>`;
   }
 
+  function lecturas({ sesion }) {
+    const lista = sesion.lecturas_recomendadas || [];
+    if (!lista.length) return "";
+    const items = lista
+      .map(
+        (lectura) => `<article class="lectura-item">
+  <div class="fila" style="gap:8px">
+    ${insignia(lectura.obra, "apagada")}
+    <strong>${esc(lectura.capitulo)}</strong>
+    ${lectura.paginas ? `<span class="mudo">págs. ${esc(lectura.paginas)}</span>` : ""}
+  </div>
+  <p>${esc(lectura.por_que)}</p>
+  ${lectura.cita ? `<blockquote class="cita-libro">«${esc(lectura.cita)}»</blockquote>` : ""}
+</article>`
+      )
+      .join("");
+    return `<section class="ventana seccion" id="seccion-lecturas">
+  <div class="seccion-cabecera">
+    ${insignia("BIBLIOTECA", "azul")}
+    <h2>Para leer en tus libros</h2>
+  </div>
+  <div class="ventana-cuerpo"><div class="lecturas">${items}</div></div>
+</section>`;
+  }
+
   function aduana({ sesion, guardada }) {
     const aduana = sesion.aduana_repaso;
     if (!aduana) return "";
@@ -472,6 +497,7 @@ ${pruebas(ui.resultados)}`
     ${aduana({ sesion, guardada })}
     ${pizarra({ sesion, ui })}
     ${claseGuiada({ sesion, ui })}
+    ${lecturas({ sesion })}
     ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui })}
     ${bitacora({ sesion, guardada, ui })}
   </div>

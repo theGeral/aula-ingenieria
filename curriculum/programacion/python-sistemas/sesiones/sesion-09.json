@@ -1,0 +1,137 @@
+{
+  "id": "sesion-09",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 04",
+  "titulo": "Persistencia en disco: UTF-8, pathlib, shutil, JSON y CSV",
+  "fuentes_consenso": [
+    "Automate the Boring Stuff with Python",
+    "Python Crash Course",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Inmersión en Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Con [1, 3, 5, 7, 9, 11], ¿cuántas comparaciones necesita como máximo la búsqueda binaria?",
+    "opciones": ["3 (log2 de 6 redondeado hacia arriba)", "6 (una por elemento)", "1", "36"],
+    "correcta": 0,
+    "explicacion": "Cada paso descarta la mitad: 6 → 3 → 1, así que en 3 comparaciones como máximo."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Texto es Unicode, disco es bytes",
+        "texto": "Un str es una secuencia de caracteres; al escribir se codifica a bytes. UTF-8 representa cualquier carácter (incluidos los acentos y la ñ) en 1-4 bytes. Si no especificas encoding, Windows puede usar cp1252 y corromper 'ñ' o 'á': siempre encoding='utf-8'."
+      },
+      {
+        "titulo": "pathlib: rutas como objetos",
+        "texto": "Path('datos') / 'notas.txt' compone rutas sin concatenar barras; read_text y write_text hacen el trabajo común sin abrir archivos a mano. Para copiar, mover o borrar: shutil y los métodos de Path (mkdir, unlink, rglob)."
+      },
+      {
+        "titulo": "JSON y CSV: dos formatos, dos propósitos",
+        "texto": "JSON representa estructuras anidadas (dicts y listas) y es el formato de configuración e intercambio; usa json.dump/load con archivos y dumps/loads con textos. CSV representa filas tabulares: csv.DictReader convierte cada fila en un diccionario. Elige según la forma de tus datos."
+      },
+      {
+        "titulo": "Escribir sin destruir",
+        "texto": "El modo 'w' trunca: si el programa muere a mitad, pierdes el archivo anterior. Para datos críticos: escribe en un temporal y reemplaza al final (os.replace), o usa solo adición ('a') cuando el historial es la fuente de verdad."
+      }
+    ],
+    "modelo_mental": "str en memoria ↔ bytes en disco (UTF-8). Ruta = objeto Path. Formato = JSON si hay estructura, CSV si hay tabla.",
+    "invariantes": [
+      "Todo archivo de texto se abre con encoding explícito ('utf-8').",
+      "with garantiza el cierre aunque el cuerpo falle.",
+      "Se lee con el mismo formato y encoding con el que se escribió.",
+      "Un archivo inexistente al leer es un caso borde del contrato: decide si devuelves vacío o lanzas error claro.",
+      "Nunca sobrescribas datos válidos antes de tener los nuevos listos."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Del dato en memoria al archivo y de vuelta'><rect x='20' y='50' width='120' height='50' rx='6' fill='#58498C'/><text x='80' y='72' text-anchor='middle' fill='#FAF8F5' font-size='12'>dict / lista</text><text x='80' y='89' text-anchor='middle' fill='#FAF8F5' font-size='10'>en memoria</text><rect x='200' y='50' width='120' height='50' rx='6' fill='#2B6CB0'/><text x='260' y='72' text-anchor='middle' fill='#FAF8F5' font-size='12'>JSON / CSV</text><text x='260' y='89' text-anchor='middle' fill='#FAF8F5' font-size='10'>texto UTF-8</text><rect x='380' y='50' width='120' height='50' rx='6' fill='#287D56'/><text x='440' y='72' text-anchor='middle' fill='#FAF8F5' font-size='12'>archivo</text><text x='440' y='89' text-anchor='middle' fill='#FAF8F5' font-size='10'>bytes en disco</text><line x1='140' y1='75' x2='200' y2='75' stroke='#3A3D4A' stroke-width='2'/><text x='170' y='68' text-anchor='middle' fill='#1E2028' font-size='9'>dump</text><line x1='320' y1='75' x2='380' y2='75' stroke='#3A3D4A' stroke-width='2'/><text x='350' y='68' text-anchor='middle' fill='#1E2028' font-size='9'>write</text><path d='M440 100 C 440 135, 80 135, 80 100' fill='none' stroke='#C9443E' stroke-width='2' stroke-dasharray='5 4'/><text x='260' y='142' text-anchor='middle' fill='#C9443E' font-size='10'>load: reconstruir el dato</text></svg>",
+    "casos_borde": [
+      "Archivo inexistente: define si devuelves vacío o lanzas FileNotFoundError con mensaje.",
+      "Archivo vacío: JSON inválido (json.load lanza JSONDecodeError).",
+      "Acentos y ñ: sin encoding utf-8 se corrompen en Windows.",
+      "Rutas relativas: dependen del directorio de trabajo, no del archivo del script.",
+      "Línea final: JSON Lines tolera líneas vacías; un CSV puede tener BOM.",
+      "Escritura interrumpida: el archivo queda a medias si no es atómica."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Escribir y leer JSON",
+        "explicacion": "dump/load trabajan con archivos abiertos; dumps/loads con textos. ensure_ascii=False conserva acentos legibles y indent lo vuelve revisable.",
+        "codigo": "import json\nfrom pathlib import Path\n\nruta = Path(\"inventario.json\")\ndatos = {\"servidores\": [\"srv-01\", \"srv-02\"], \"activo\": True}\nruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding=\"utf-8\")\nrecuperado = json.loads(ruta.read_text(encoding=\"utf-8\"))\nassert recuperado == datos"
+      },
+      {
+        "titulo": "Paso 2 · CSV con encabezados",
+        "explicacion": "DictReader usa la primera fila como nombres de columna: cada fila llega como dict con strings. Convierte los números explícitamente.",
+        "codigo": "import csv\nfrom pathlib import Path\n\nruta = Path(\"notas.csv\")\nruta.write_text(\"nombre,nota\\nAna,9\\nLuis,7\\n\", encoding=\"utf-8\")\nwith ruta.open(encoding=\"utf-8\", newline=\"\") as archivo:\n    for fila in csv.DictReader(archivo):\n        print(fila[\"nombre\"], int(fila[\"nota\"]))"
+      },
+      {
+        "titulo": "Paso 3 · Tolerar archivos ausentes",
+        "explicacion": "La lectura de configuración es un caso típico: si no existe, parte de un valor por defecto documentado. Distinto es un archivo de datos obligatorio, donde conviene fallar.",
+        "codigo": "def cargar_config(ruta):\n    if not ruta.exists():\n        return {}\n    return json.loads(ruta.read_text(encoding=\"utf-8\"))"
+      },
+      {
+        "titulo": "Paso 4 · Copiar y organizar",
+        "explicacion": "shutil para copiar archivos completos; Path para crear carpetas y listar patrones. Automatizar el sistema de archivos es el caso de uso que más tiempo ahorra.",
+        "codigo": "import shutil\nfrom pathlib import Path\n\ndestino = Path(\"respaldo\")\ndestino.mkdir(exist_ok=True)\nfor ruta in Path(\".\").glob(\"*.json\"):\n    shutil.copy2(ruta, destino / ruta.name)"
+      }
+    ]
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 10 · Reading and Writing Files",
+      "paginas": "217-242",
+      "por_que": "Base práctica: abrir archivos, read/write, y pathlib como alternativa moderna a os.path.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 18 · CSV, JSON, and XML Files",
+      "paginas": "439-462",
+      "por_que": "El manual directo de csv y json con ejemplos que puedes ejecutar tal cual.",
+      "cita": "the csv module provides a more reliable way to read and write CSV files"
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 10 · Files and Exceptions",
+      "paginas": "189-215",
+      "por_que": "El flujo completo: leer, escribir, y qué hacer cuando algo falla (lo que verás en la próxima fase).",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 3 · Storage and Retrieval",
+      "paginas": "68-87",
+      "por_que": "Por qué los registros de solo adición y la escritura secuencial son la base de la durabilidad en sistemas de datos.",
+      "cita": null
+    }
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa guardar_inventario(ruta, inventario): escribe el diccionario como JSON UTF-8 (legible, con acentos) y devuelve la cantidad de líneas del archivo. Y cargar_inventario(ruta): devuelve el diccionario, o {} si el archivo no existe. Usa Path.",
+    "plantilla_codigo": "import json\nfrom pathlib import Path\n\n\ndef guardar_inventario(ruta, inventario):\n    \"\"\"Escribe JSON UTF-8 y devuelve el numero de lineas.\"\"\"\n    pass\n\n\ndef cargar_inventario(ruta):\n    \"\"\"Lee el JSON; {} si el archivo no existe.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "import tempfile, json\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'inv.json'\n    escritas = guardar_inventario(ruta, {'teclado': 3, 'ratón': 2})\n    assert escritas >= 1, \"Debe devolver al menos una línea escrita\"\n    assert ruta.exists(), \"El archivo debe existir tras guardar\"\n    contenido = json.loads(ruta.read_text(encoding='utf-8'))\n    assert contenido == {'teclado': 3, 'ratón': 2}, \"El JSON debe reconstruir el diccionario (con acentos)'",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'no-existe.json'\n    assert cargar_inventario(ruta) == {}, \"Un archivo inexistente debe devolver {}\"",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'ida.json'\n    original = {'a': [1, 2], 'b': {'c': True}}\n    guardar_inventario(ruta, original)\n    assert cargar_inventario(ruta) == original, \"Ida y vuelta: guardar y cargar debe devolver lo mismo\""
+    ],
+    "pistas": [
+      "Path tiene write_text/read_text con encoding: úsalos en vez de open manual.",
+      "json.dumps(datos, ensure_ascii=False, indent=2) genera texto legible con acentos.",
+      "Cuenta líneas con len(texto.splitlines()).",
+      "En cargar: if not ruta.exists(): return {} antes de leer."
+    ],
+    "bug_hunt": {
+      "codigo": "def guardar(ruta, datos):\n    with open(ruta, \"w\") as archivo:\n        json.dump(datos, archivo)",
+      "pregunta": "¿Qué dos riesgos esconde esta función de apariencia inocente?",
+      "opciones": [
+        "Encoding implícito (puede romper acentos) y truncar el archivo antes de saber si la escritura funcionará",
+        "json.dump no acepta archivos abiertos",
+        "El modo 'w' falla si el archivo ya existe",
+        "Falta convertir datos a str antes de escribir"
+      ],
+      "correcta": 0,
+      "explicacion": "Sin encoding='utf-8' Windows puede usar cp1252 y corromper á/ñ. Además 'w' trunca al abrir: si falla a mitad, el archivo válido anterior ya no existe. Mejor: write_text(..., encoding='utf-8') sobre un temporal y os.replace al final."
+    }
+  }
+}

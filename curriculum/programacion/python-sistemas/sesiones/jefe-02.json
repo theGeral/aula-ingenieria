@@ -1,0 +1,109 @@
+{
+  "id": "jefe-02",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · JEFE FINAL",
+  "titulo": "Indexador y analizador de bitácoras HTTP",
+  "fuentes_consenso": [
+    "Automate the Boring Stuff with Python",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Python Crash Course"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Cuándo conviene ordenar una lista antes de buscar?",
+    "opciones": [
+      "Cuando harás muchas búsquedas: pagas O(n log n) una vez y cada búsqueda baja a O(log n)",
+      "Siempre: ordenar nunca cuesta",
+      "Nunca: la búsqueda lineal es más rápida",
+      "Solo si la lista tiene números"
+    ],
+    "correcta": 0,
+    "explicacion": "Ordenar es una inversión: amortiza su costo entre todas las búsquedas posteriores."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El jefe integra el Mundo 2 entero",
+        "texto": "Una bitácora HTTP cruda combina todo lo aprendido: líneas de texto que hay que parsear con tolerancia (defensa), diccionarios para indexar por estado e IP (tablas hash), conjuntos para contar únicas, y archivos con encoding (persistencia)."
+      },
+      {
+        "titulo": "Los logs son la fuente de verdad",
+        "texto": "Un registro de solo adición guarda hechos tal como ocurrieron. El análisis no modifica el log: lo lee y deriva un resumen. Si el resumen es dudoso, siempre puedes volver a derivarlo del original."
+      },
+      {
+        "titulo": "Un resumen debe ser reproducible",
+        "texto": "Mismas líneas de entrada, mismo resumen de salida. Para eso: orden explícito en los desempates, redondeo fijo y ningún efecto secundario (no imprimir durante el cálculo)."
+      }
+    ],
+    "modelo_mental": "log crudo → parser tolerante → índices (dict/set) → resumen determinista.",
+    "invariantes": [
+      "Cada línea válida cuenta exactamente una vez en total y en su estado.",
+      "Una línea corrupta se descarta y no rompe el proceso.",
+      "El resumen no depende del orden del archivo salvo el desempate documentado.",
+      "La función no imprime ni modifica el archivo."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Pipeline de análisis de bitácora'><rect x='15' y='60' width='105' height='50' rx='6' fill='#2B6CB0'/><text x='67' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>access.log</text><text x='67' y='98' text-anchor='middle' fill='#FAF8F5' font-size='9'>líneas crudas</text><rect x='145' y='60' width='105' height='50' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='197' y='82' text-anchor='middle' fill='#1E2028' font-size='10'>parse tolerante</text><text x='197' y='98' text-anchor='middle' fill='#C9443E' font-size='9'>descarta rotas</text><rect x='275' y='35' width='105' height='40' rx='6' fill='#58498C'/><text x='327' y='59' text-anchor='middle' fill='#FAF8F5' font-size='10'>por_estado</text><rect x='275' y='95' width='105' height='40' rx='6' fill='#58498C'/><text x='327' y='119' text-anchor='middle' fill='#FAF8F5' font-size='10'>ips (set)</text><rect x='405' y='58' width='100' height='54' rx='6' fill='#287D56'/><text x='455' y='80' text-anchor='middle' fill='#FAF8F5' font-size='10'>resumen</text><text x='455' y='97' text-anchor='middle' fill='#FAF8F5' font-size='9'>dict final</text><line x1='120' y1='85' x2='145' y2='85' stroke='#3A3D4A' stroke-width='2'/><line x1='250' y1='80' x2='275' y2='58' stroke='#3A3D4A' stroke-width='2'/><line x1='250' y1='90' x2='275' y2='112' stroke='#3A3D4A' stroke-width='2'/><line x1='380' y1='58' x2='405' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='380' y1='112' x2='405' y2='95' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Archivo inexistente: resumen vacío, sin excepción.",
+      "Archivo vacío o solo líneas en blanco.",
+      "Línea con campos de menos o de más.",
+      "Estado no numérico: 'abc' en vez de 500.",
+      "Empate en top_ip: gana la primera IP que apareció.",
+      "Todos los estados son errores: tasa 100.0."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Contrato del resumen",
+        "explicacion": "Antes de código, fija la forma exacta de la salida. Un dict con claves fijas y tipos fijos es un contrato verificable.",
+        "codigo": "# analizar_log(Path) -> {\n#   'total': int, 'por_estado': dict[int, int],\n#   'top_ip': str | None, 'tasa_error': float,\n#   'ips_unicas': int\n# }\n# No imprime. No modifica el archivo."
+      },
+      {
+        "titulo": "Paso 2 · Parser tolerante",
+        "explicacion": "Una línea = cinco campos. Si no encaja, se descarta. Convierte el estado en int dentro de try: es donde aparecen los datos sucios.",
+        "codigo": "partes = linea.split()\nif len(partes) != 5:\n    continue\ntry:\n    estado = int(partes[3])\nexcept ValueError:\n    continue"
+      },
+      {
+        "titulo": "Paso 3 · Acumular índices",
+        "explicacion": "Mientras recorres una vez: cuenta estados, guarda IPs en un set y en un dict de frecuencias, suma errores.",
+        "codigo": "por_estado[estado] = por_estado.get(estado, 0) + 1\nips.add(ip)\nfrecuencia[ip] = frecuencia.get(ip, 0) + 1\nerrores += estado >= 400"
+      },
+      {
+        "titulo": "Paso 4 · Derivar el resumen",
+        "explicacion": "El top_ip se desempata por primera aparición si conservas el orden del dict de frecuencias y comparas con > estricto. La tasa se redondea una vez, al final.",
+        "codigo": "top_ip = None\nmejor = 0\nfor ip, cuenta in frecuencia.items():\n    if cuenta > mejor:\n        mejor = cuenta\n        top_ip = ip\ntasa = round(100 * errores / total, 1) if total else 0.0"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Indexador y analizador de bitácoras HTTP",
+    "enunciado": "Implementa analizar_log(ruta). Cada línea válida tiene 5 campos: 'ip metodo ruta estado bytes' (por ejemplo '10.0.0.1 GET /index.html 200 512'). Devuelve {'total': int, 'por_estado': {estado: cuenta}, 'top_ip': str | None (la IP más repetida, primera en caso de empate), 'tasa_error': float redondeada a 1 decimal (porcentaje de estado >= 400), 'ips_unicas': int}. Descarta líneas vacías, con distinto número de campos o con estado no numérico. Si el archivo no existe, devuelve el resumen vacío: total 0, {}, None, 0.0, 0.",
+    "motor": "python",
+    "plantilla_codigo": "from pathlib import Path\n\n\ndef analizar_log(ruta):\n    \"\"\"Resume un access.log 'ip metodo ruta estado bytes'.\n\n    Devuelve total, por_estado, top_ip, tasa_error e ips_unicas.\n    \"\"\"\n    resumen = {\"total\": 0, \"por_estado\": {}, \"top_ip\": None, \"tasa_error\": 0.0, \"ips_unicas\": 0}\n    if not Path(ruta).exists():\n        return resumen\n    pass\n",
+    "pruebas_ocultas": [
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'vacio.log'\n    ruta.write_text('', encoding='utf-8')\n    assert analizar_log(ruta) == {'total': 0, 'por_estado': {}, 'top_ip': None, 'tasa_error': 0.0, 'ips_unicas': 0}, \"Un log vacío produce el resumen vacío\"",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'no-existe.log'\n    assert analizar_log(ruta) == {'total': 0, 'por_estado': {}, 'top_ip': None, 'tasa_error': 0.0, 'ips_unicas': 0}, \"Un archivo inexistente produce el resumen vacío\"",
+      "import tempfile\nfrom pathlib import Path\nlog = '10.0.0.1 GET /index.html 200 512\\n10.0.0.2 GET /a 404 128\\n10.0.0.1 GET /b 200 64\\n'\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'simple.log'\n    ruta.write_text(log, encoding='utf-8')\n    r = analizar_log(ruta)\n    assert r['total'] == 3, \"Deben contarse las 3 líneas válidas\"\n    assert r['por_estado'] == {200: 2, 404: 1}, \"Conteo por estado\"\n    assert r['top_ip'] == '10.0.0.1', \"La IP más repetida\"\n    assert r['ips_unicas'] == 2, \"Dos IPs distintas\"\n    assert r['tasa_error'] == 33.3, \"1 de 3 errores = 33.3%\"",
+      "import tempfile\nfrom pathlib import Path\nlog = '10.0.0.1 GET / 200 10\\nlinea rota\\n10.0.0.9 GET /x abc 10\\n\\n10.0.0.2 POST /y 500 20\\n'\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'sucio.log'\n    ruta.write_text(log, encoding='utf-8')\n    r = analizar_log(ruta)\n    assert r['total'] == 2, \"Solo 2 líneas son válidas\"\n    assert r['por_estado'] == {200: 1, 500: 1}, \"Las corruptas no cuentan\"\n    assert r['tasa_error'] == 50.0, \"1 de 2 = 50.0%\"",
+      "import tempfile\nfrom pathlib import Path\nlog = '1.1.1.1 GET /a 200 1\\n2.2.2.2 GET /b 200 1\\n1.1.1.1 GET /c 200 1\\n2.2.2.2 GET /d 200 1\\n'\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'empate.log'\n    ruta.write_text(log, encoding='utf-8')\n    assert analizar_log(ruta)['top_ip'] == '1.1.1.1', \"En empate gana la primera IP que apareció\""
+    ],
+    "requisitos": [
+      "Funcional: descarta líneas vacías, con distinto número de campos y estados no numéricos.",
+      "Funcional: por_estado cuenta solo líneas válidas.",
+      "Funcional: top_ip es la IP más repetida y desempata por primera aparición.",
+      "Funcional: tasa_error se redondea a 1 decimal y es 0.0 sin datos.",
+      "Funcional: un archivo inexistente devuelve el resumen vacío sin lanzar excepción.",
+      "Arquitectónico: la función no imprime ni modifica el archivo.",
+      "Arquitectónico: un solo recorrido del archivo y sin except desnudo.",
+      "Arquitectónico: el resumen es determinista para el mismo archivo."
+    ],
+    "pistas": [
+      "Abre con ruta.open(encoding='utf-8') y recorre línea por línea.",
+      "Valida con len(partes) != 5 antes de tocar los índices.",
+      "Convierte el estado dentro de try/except ValueError.",
+      "Usa un set para ips_unicas y un dict para la frecuencia por IP.",
+      "Para el desempate: recorre el dict de frecuencias en orden de inserción y usa > estricto."
+    ]
+  }
+}

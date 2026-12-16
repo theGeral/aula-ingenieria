@@ -60,6 +60,8 @@ const pyIn = (x, y) => Array.isArray(y) ? y.some((e) => pyEq(e, x))
 const pyItems = (o) => Object.entries(o);
 const pyGet = (o, k, d) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : d);
 const pyJoin = (sep, xs) => Array.from(xs).join(sep);
+const pyFloor = (a, b) => Math.floor(a / b);
+const pySetDefault = (o, k, v) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : (o[k] = v));
 const pySlice = (x, a, b) => x.slice(a, b === null || b === undefined ? undefined : b);
 const pyAt = (x, i) => x[i < 0 ? x.length + i : i];
 const pyEq = (a, b) => {
@@ -121,7 +123,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     s = s.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
 
     // lógicos (not simple conserva la verdad de Python: [] y {} son falsos)
-    s = s.replace(/\bnot\s+([A-Za-z_]\w*)\b(?!\s*\()/g, "!pyTruthy($1)");
+    s = s.replace(/\bnot\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*\(\)?)*)(?![\w.(])/g, "!pyTruthy($1)");
     s = s.replace(/\band\b/g, "&&").replace(/\bor\b/g, "||").replace(/\bnot\b/g, "!");
 
     // isinstance completa antes de tocar funciones
@@ -152,6 +154,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
       .replace(/([\w.\[\]]+)\.keys\(\)/g, "Object.keys($1)")
       .replace(/([\w.\[\]]+)\.values\(\)/g, "Object.values($1)")
       .replace(/([\w.\[\]]+)\.get\(/g, "pyGet($1, ")
+      .replace(/([\w.\[\]]+)\.setdefault\(/g, "pySetDefault($1, ")
       .replace(/([\w.\[\]]+)\.count\(/g, "pyCount($1, ");
 
     // unión de cadenas: sep.join(xs) -> pyJoin(sep, xs)
@@ -170,7 +173,8 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     s = s.replace(/(\w+)\[(-\d+)\]/g, "pyAt($1, $2)");
 
     // división entera simple
-    s = s.replace(/(\w+)\s*\/\/\s*(\d+)/g, "Math.floor($1 / $2)");
+    s = s.replace(/\(([^()]+)\)\s*\/\/\s*(\d+)/g, "pyFloor($1, $2)");
+    s = s.replace(/(\w+)\s*\/\/\s*(\d+)/g, "pyFloor($1, $2)");
 
     return s;
   }
@@ -285,11 +289,12 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
       if (tope && tope.sangria === sangria && /^(except|finally)\b/.test(texto)) {
         pila.pop();
         if (ambitos.length > 1) ambitos.pop();
-        const m = texto.match(/^except\s+([\w.]+)(?:\s+as\s+\w+)?\s*:$/);
+        const m = texto.match(/^except\s+([\w.]+)(?:\s+as\s+(\w+))?\s*:$/);
         if (texto.startsWith("finally")) {
           salida.push("} finally {");
         } else if (m) {
-          salida.push(`} catch (__e) { if (!(__e && __e.pyType === "${m[1]}")) throw __e;`);
+          const enlace = m[2] ? ` var ${m[2]} = __e;` : "";
+          salida.push(`} catch (__e) { if (!(__e && __e.pyType === "${m[1]}")) throw __e;${enlace}`);
         } else {
           salida.push("} catch (__e) {");
         }
