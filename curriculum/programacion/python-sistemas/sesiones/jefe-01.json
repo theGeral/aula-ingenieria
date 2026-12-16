@@ -88,6 +88,24 @@
       "linea.strip().split(';') te da las partes; comprueba len(partes) == 2.",
       "Convierte dentro de try/except ValueError para no romperte con 'abc'.",
       "Guarda siempre la línea original en el registro inválido, no la recortada."
-    ]
-  }
+    ],
+    "solucion_razonada": {
+      "explicacion": "Clasificar, nunca lanzar: el orden de comprobaciones (vacía → forma → tipo) evita errores en cascada. Cada línea entra una sola vez en una de las dos listas y los motivos son constantes documentadas.",
+      "codigo": "def validar_registros(lineas):\n    validos = []\n    invalidos = []\n    for linea in lineas:\n        limpia = linea.strip()\n        if not limpia:\n            invalidos.append({\"linea\": linea, \"motivo\": \"linea vacia\"})\n            continue\n        partes = limpia.split(\";\")\n        if len(partes) != 2:\n            invalidos.append({\"linea\": linea, \"motivo\": \"formato invalido\"})\n            continue\n        try:\n            valor = float(partes[1])\n        except ValueError:\n            invalidos.append({\"linea\": linea, \"motivo\": \"valor no numerico\"})\n            continue\n        validos.append({\"sensor\": partes[0].strip(), \"valor\": valor})\n    return {\"validos\": validos, \"invalidos\": invalidos}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 10 · Files and Exceptions",
+      "paginas": "189-215",
+      "por_que": "try/except específico: la base para clasificar datos corruptos sin romperte."
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 4 · Functions y Capítulo 5 · Debugging",
+      "paginas": "73-120",
+      "por_que": "Contratos de funciones y verificación de casos borde antes de dar algo por bueno."
+    }
+  ]
 }

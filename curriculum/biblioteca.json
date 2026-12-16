@@ -1,0 +1,49 @@
+{
+  "carpeta": "C:\\Users\\geral\\Documents\\Aprendizaje",
+  "libros": [
+    {
+      "titulo": "Grokking Algorithms",
+      "archivo": "Grokking Algorithms - An illustrated guide for programmers and other curious people.pdf"
+    },
+    {
+      "titulo": "Fluent Python",
+      "archivo": "Fluent Python, 2nd Edition -- Luciano Ramalho -- 2 _ 12th early release, 2021 -- O'Reilly Media, Incorporated -- isbn13 9781492056287 -- 8a8c3361325e989dc068a88a58ee5558 -- Anna’s Archive.pdf"
+    },
+    {
+      "titulo": "Python Crash Course",
+      "archivo": "Python Crash Course -- Eric Matthes -- 2016 -- 11aa382599344bbc6cf22dafc3956b89 -- Anna’s Archive.pdf"
+    },
+    {
+      "titulo": "Automate the Boring Stuff with Python",
+      "archivo": "Automate the Boring Stuff with Python, 3rd Edition -- Al Sweigart -- 3, 2025 -- No Starch Press, Incorporated -- isbn13 9781718503410 -- c844e8e2c6a7228a0437a281c8eba6d8 -- Anna’s Archive.pdf"
+    },
+    {
+      "titulo": "Designing Data-Intensive Applications",
+      "archivo": "Martin-Kleppmann---Designing-Data-Intensive-Applications_-O’Reilly-Media-(2017).pdf"
+    },
+    {
+      "titulo": "Clean Architecture",
+      "archivo": "clean_architecture.pdf"
+    },
+    {
+      "titulo": "Domain-Driven Design",
+      "archivo": "Domain-Driven Design_ Tackling - Eric Evans_14.pdf"
+    },
+    {
+      "titulo": "Aprende a pensar como un programador",
+      "archivo": "APRENDE A PENSAR COMO UN PROGRAMADOR.pdf"
+    },
+    {
+      "titulo": "Lógica de programación",
+      "archivo": "Logica de programación.pdf"
+    },
+    {
+      "titulo": "Inmersión en Python",
+      "archivo": "inmersion_python.pdf"
+    },
+    {
+      "titulo": "Violent Python",
+      "archivo": "Violent python _ a cookbook for hackers, forensic analysts, -- T_ J_ O'Connor -- Violent Python, 1, 2012 -- Syngress, an imprint of Elsevier -- isbn13 9781283808088 -- 753a6c940d29a2e11f90ad137364629e -.pdf"
+    }
+  ]
+}

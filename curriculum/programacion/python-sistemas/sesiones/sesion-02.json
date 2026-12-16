@@ -77,10 +77,26 @@
     "tipo": "pasos",
     "codigo": "# Expresión: p and (not q)\n# Filas: (p, q) = (V, V), (V, F), (F, V), (F, F)",
     "pasos": [
-      { "pregunta": "Resultado para p = V, q = V", "respuesta": "F", "explicacion": "not q es F, y V and F es F." },
-      { "pregunta": "Resultado para p = V, q = F", "respuesta": "V", "explicacion": "not q es V, y V and V es V. Es la única fila verdadera." },
-      { "pregunta": "Resultado para p = F, q = V", "respuesta": "F", "explicacion": "not q es F; además p ya es F." },
-      { "pregunta": "Resultado para p = F, q = F", "respuesta": "F", "explicacion": "not q es V, pero F and V es F: p manda." }
+      {
+        "pregunta": "Resultado para p = V, q = V",
+        "respuesta": "F",
+        "explicacion": "not q es F, y V and F es F."
+      },
+      {
+        "pregunta": "Resultado para p = V, q = F",
+        "respuesta": "V",
+        "explicacion": "not q es V, y V and V es V. Es la única fila verdadera."
+      },
+      {
+        "pregunta": "Resultado para p = F, q = V",
+        "respuesta": "F",
+        "explicacion": "not q es F; además p ya es F."
+      },
+      {
+        "pregunta": "Resultado para p = F, q = F",
+        "respuesta": "F",
+        "explicacion": "not q es V, pero F and V es F: p manda."
+      }
     ],
     "pistas": [
       "Resuelve primero el paréntesis (not q) en cada fila.",
@@ -98,6 +114,24 @@
       ],
       "correcta": 0,
       "explicacion": "La tabla de verdad lo demuestra: no existe fila donde nota >= 60 y nota < 50. Es una rama muerta; el intérprete no avisa porque la sintaxis es correcta."
+    },
+    "solucion_razonada": {
+      "explicacion": "p and (not q) solo es verdadera cuando p = V y q = F. Con De Morgan equivale a not (not p or q). La condición del Cazador (nota >= 60 and nota < 50) es una rama muerta: su tabla de verdad no tiene ninguna fila verdadera.",
+      "codigo": null
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Lógica de programación",
+      "capitulo": "Tablas de verdad de los operadores lógicos (Y, O)",
+      "paginas": "80 (PDF)",
+      "por_que": "La tabla de verdad dibujada fila por fila: el mismo método que usas en La Pizarra."
+    },
+    {
+      "obra": "Aprende a pensar como un programador",
+      "capitulo": "Capítulo de condiciones y lógica booleana",
+      "paginas": "",
+      "por_que": "Expresiones booleanas, operadores y cortocircuito explicados desde cero."
+    }
+  ]
 }

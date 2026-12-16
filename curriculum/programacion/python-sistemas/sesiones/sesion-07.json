@@ -136,6 +136,10 @@
       ],
       "correcta": 0,
       "explicacion": "La suma aumentada equivale a conteo[palabra] = conteo[palabra] + 1: la lectura falla si la clave no existe. Solución: conteo[palabra] = conteo.get(palabra, 0) + 1."
+    },
+    "solucion_razonada": {
+      "explicacion": "setdefault crea la lista solo la primera vez y devuelve siempre la existente: por eso acumula en orden. Descartar las líneas vacías antes de split evita desempaquetados de longitud incorrecta.",
+      "codigo": "def agrupar_por_ip(lineas):\n    grupos = {}\n    for linea in lineas:\n        if not linea.strip():\n            continue\n        ip, ruta = linea.split()\n        grupos.setdefault(ip, []).append(ruta)\n    return grupos"
     }
   }
 }

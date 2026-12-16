@@ -396,6 +396,8 @@ button.nodo:active { transform: translateY(1px); }
   font-weight: 700;
 }
 
+.repaso-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
 .casos-borde li { margin-bottom: 4px; }
 
 /* Lecturas de la biblioteca */

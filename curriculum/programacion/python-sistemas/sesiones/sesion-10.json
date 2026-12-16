@@ -141,6 +141,10 @@
       ],
       "correcta": 0,
       "explicacion": "except: atrapa BaseException (Ctrl+C incluido) y pass descarta la información del error. Lo correcto: except ValueError y devolver o lanzar un error explícito con mensaje."
+    },
+    "solucion_razonada": {
+      "explicacion": "Validar tipo, convertir con manejo específico y comprobar rango por separado produce mensajes precisos: TypeError dice 'el tipo no es', ValueError dice 'el valor no es'. El except nombra solo ValueError, así que otros errores siguen visibles.",
+      "codigo": "def convertir_edad(texto):\n    if not isinstance(texto, str):\n        raise TypeError(\"la edad debe llegar como texto\")\n    try:\n        valor = int(texto.strip())\n    except ValueError:\n        raise ValueError(f\"edad no numérica: {texto!r}\")\n    if not 0 <= valor <= 130:\n        raise ValueError(f\"edad fuera de rango: {valor}\")\n    return valor"
     }
   }
 }

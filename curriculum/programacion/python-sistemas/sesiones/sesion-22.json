@@ -97,6 +97,10 @@
       ],
       "correcta": 0,
       "explicacion": "El modo 'w' (write) trunca al abrir. Un registro de eventos debe abrirse en 'a' (append). Este bug es silencioso: el archivo queda válido pero incompleto."
+    },
+    "solucion_razonada": {
+      "explicacion": "Abrir en 'a' preserva el historial; cada línea es un JSON independiente. La lectura tolera líneas corruptas y trata el archivo ausente como registro vacío: el log es la fuente de verdad y leerlo nunca debe tumbarse.",
+      "codigo": "import json\nfrom pathlib import Path\n\n\ndef agregar_registro(ruta, datos):\n    ruta = Path(ruta)\n    with ruta.open(\"a\", encoding=\"utf-8\") as archivo:\n        archivo.write(json.dumps(datos, ensure_ascii=False) + \"\\n\")\n    return len(ruta.read_text(encoding=\"utf-8\").splitlines())\n\n\ndef leer_registros(ruta):\n    ruta = Path(ruta)\n    if not ruta.exists():\n        return []\n    registros = []\n    for linea in ruta.read_text(encoding=\"utf-8\").splitlines():\n        linea = linea.strip()\n        if not linea:\n            continue\n        try:\n            registros.append(json.loads(linea))\n        except json.JSONDecodeError:\n            continue\n    return registros"
     }
   }
 }

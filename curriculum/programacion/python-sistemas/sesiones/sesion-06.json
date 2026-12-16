@@ -95,6 +95,10 @@
       ],
       "correcta": 0,
       "explicacion": "Los valores por defecto se evalúan al definir la función, no en cada llamada. Solución: carrito=None y crear la lista dentro: if carrito is None: carrito = []."
+    },
+    "solucion_razonada": {
+      "explicacion": "Agrupar en un dict nuevo con get(k, 0) mantiene la pureza: la lista de tuplas no se toca. Desempaquetar (producto, cantidad) documenta la forma del registro inmutable.",
+      "codigo": "def totales_por_producto(ventas):\n    resultado = {}\n    for producto, cantidad in ventas:\n        resultado[producto] = resultado.get(producto, 0) + cantidad\n    return resultado"
     }
   }
 }

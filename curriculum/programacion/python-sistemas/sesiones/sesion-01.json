@@ -79,10 +79,26 @@
     "tipo": "pasos",
     "codigo": "total = 0\nfor precio in [10, 25, 5]:\n    total = total + precio",
     "pasos": [
-      { "pregunta": "¿Cuánto vale total antes de entrar al ciclo?", "respuesta": "0", "explicacion": "Se inicializa explícitamente en 0 antes del for." },
-      { "pregunta": "¿Cuánto vale total tras la primera iteración (precio = 10)?", "respuesta": "10", "explicacion": "total = 0 + 10 = 10." },
-      { "pregunta": "¿Cuánto vale total tras la segunda iteración (precio = 25)?", "respuesta": "35", "explicacion": "total = 10 + 25 = 35." },
-      { "pregunta": "¿Cuánto vale total al terminar el ciclo?", "respuesta": "40", "explicacion": "total = 35 + 5 = 40. El invariante del ciclo es 'total es la suma de los precios ya recorridos'." }
+      {
+        "pregunta": "¿Cuánto vale total antes de entrar al ciclo?",
+        "respuesta": "0",
+        "explicacion": "Se inicializa explícitamente en 0 antes del for."
+      },
+      {
+        "pregunta": "¿Cuánto vale total tras la primera iteración (precio = 10)?",
+        "respuesta": "10",
+        "explicacion": "total = 0 + 10 = 10."
+      },
+      {
+        "pregunta": "¿Cuánto vale total tras la segunda iteración (precio = 25)?",
+        "respuesta": "35",
+        "explicacion": "total = 10 + 25 = 35."
+      },
+      {
+        "pregunta": "¿Cuánto vale total al terminar el ciclo?",
+        "respuesta": "40",
+        "explicacion": "total = 35 + 5 = 40. El invariante del ciclo es 'total es la suma de los precios ya recorridos'."
+      }
     ],
     "pistas": [
       "Escribe una tabla con columnas: iteración, precio, total antes, total después.",
@@ -100,6 +116,31 @@
       ],
       "correcta": 0,
       "explicacion": "La postcondición 'devuelve el promedio' no está definida para una lista vacía: len([]) == 0. Hay que decidir el contrato (rechazar con ValueError o devolver 0) y documentarlo."
+    },
+    "solucion_razonada": {
+      "explicacion": "El invariante del ciclo es total = suma de los precios ya recorridos. Se comprueba fila a fila: antes vale 0, tras 10, tras 35 y al final 40. Si una fila no cumple el invariante, el error está en esa iteración, no al final.",
+      "codigo": null
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Aprende a pensar como un programador",
+      "capitulo": "Capítulo de depuración (tracebacks y errores)",
+      "paginas": "57 (ejemplo de traceback)",
+      "por_que": "Enseña a leer un traceback de abajo hacia arriba: el tipo de error primero, la cadena de llamadas después.",
+      "cita": null
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 10 · Files and Exceptions",
+      "paginas": "189-215",
+      "por_que": "El manejo de errores como parte del contrato: try/except y mensajes claros."
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 5 · Debugging",
+      "paginas": "95-120",
+      "por_que": "Depurar en vez de adivinar: assertions, logging y lectura de mensajes."
+    }
+  ]
 }

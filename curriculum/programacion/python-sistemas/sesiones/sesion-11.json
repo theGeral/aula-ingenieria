@@ -98,6 +98,10 @@
       ],
       "correcta": 0,
       "explicacion": "Un objeto de dominio válido nunca existe en estado inválido: el constructor debe rechazar cantidades <= 0 (y validar el producto no vacío)."
+    },
+    "solucion_razonada": {
+      "explicacion": "Un objeto de valor se valida al nacer: normaliza primero (strip + lower) y luego comprueba la forma (un solo @, sin espacios, partes no vacías). Cada invariante rota lanza ValueError con un mensaje del dominio.",
+      "codigo": "def crear_cuenta(correo, saldo_inicial):\n    limpio = correo.strip().lower()\n    if \" \" in limpio or limpio.count(\"@\") != 1:\n        raise ValueError(\"correo invalido\")\n    usuario, dominio = limpio.split(\"@\")\n    if not usuario or not dominio:\n        raise ValueError(\"correo invalido\")\n    if not isinstance(saldo_inicial, int) or saldo_inicial < 0:\n        raise ValueError(\"saldo invalido\")\n    return {\"correo\": limpio, \"saldo\": saldo_inicial}"
     }
   }
 }

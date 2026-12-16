@@ -11,7 +11,12 @@
   ],
   "aduana_repaso": {
     "pregunta": "Un Objeto de Valor se compara por…",
-    "opciones": ["Contenido", "Identidad", "Dirección de memoria", "Nombre de la variable"],
+    "opciones": [
+      "Contenido",
+      "Identidad",
+      "Dirección de memoria",
+      "Nombre de la variable"
+    ],
     "correcta": 0,
     "explicacion": "El valor no tiene identidad propia: dos objetos con el mismo contenido son equivalentes."
   },
@@ -93,6 +98,10 @@
       ],
       "correcta": 0,
       "explicacion": "El == por defecto de los objetos es 'es el mismo objeto'. Para comparar por valor hay que implementar __eq__ (y __hash__ si se usan como claves)."
+    },
+    "solucion_razonada": {
+      "explicacion": "Cada dunder conecta tu objeto con un protocolo del lenguaje: repr para depurar, add para +, eq para == y abs para abs(). __add__ devuelve un Vector nuevo (sin mutar) y __eq__ respeta otros tipos con NotImplemented.",
+      "codigo": "class Vector:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __repr__(self):\n        return f\"Vector({self.x}, {self.y})\"\n\n    def __add__(self, otro):\n        return Vector(self.x + otro.x, self.y + otro.y)\n\n    def __eq__(self, otro):\n        if not isinstance(otro, Vector):\n            return NotImplemented\n        return (self.x, self.y) == (otro.x, otro.y)\n\n    def __abs__(self):\n        return (self.x ** 2 + self.y ** 2) ** 0.5"
     }
   }
 }

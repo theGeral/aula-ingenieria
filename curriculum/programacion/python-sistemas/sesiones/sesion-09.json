@@ -11,7 +11,12 @@
   ],
   "aduana_repaso": {
     "pregunta": "Con [1, 3, 5, 7, 9, 11], ¿cuántas comparaciones necesita como máximo la búsqueda binaria?",
-    "opciones": ["3 (log2 de 6 redondeado hacia arriba)", "6 (una por elemento)", "1", "36"],
+    "opciones": [
+      "3 (log2 de 6 redondeado hacia arriba)",
+      "6 (una por elemento)",
+      "1",
+      "36"
+    ],
     "correcta": 0,
     "explicacion": "Cada paso descarta la mitad: 6 → 3 → 1, así que en 3 comparaciones como máximo."
   },
@@ -132,6 +137,10 @@
       ],
       "correcta": 0,
       "explicacion": "Sin encoding='utf-8' Windows puede usar cp1252 y corromper á/ñ. Además 'w' trunca al abrir: si falla a mitad, el archivo válido anterior ya no existe. Mejor: write_text(..., encoding='utf-8') sobre un temporal y os.replace al final."
+    },
+    "solucion_razonada": {
+      "explicacion": "Path con encoding explícito hace la escritura predecible; ensure_ascii=False conserva acentos legibles. Al leer se distingue 'no existe' (contrato: {}) de 'existe pero está corrupto' (debe fallar con un error claro).",
+      "codigo": "import json\nfrom pathlib import Path\n\n\ndef guardar_inventario(ruta, inventario):\n    ruta = Path(ruta)\n    texto = json.dumps(inventario, ensure_ascii=False, indent=2)\n    ruta.write_text(texto, encoding=\"utf-8\")\n    return len(texto.splitlines())\n\n\ndef cargar_inventario(ruta):\n    ruta = Path(ruta)\n    if not ruta.exists():\n        return {}\n    return json.loads(ruta.read_text(encoding=\"utf-8\"))"
     }
   }
 }

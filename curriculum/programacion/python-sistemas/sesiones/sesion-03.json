@@ -11,7 +11,12 @@
   ],
   "aduana_repaso": {
     "pregunta": "La rama que nunca se ejecuta porque su condición es imposible se llama…",
-    "opciones": ["Rama muerta", "Bucle infinito", "Excepción", "Iterador"],
+    "opciones": [
+      "Rama muerta",
+      "Bucle infinito",
+      "Excepción",
+      "Iterador"
+    ],
     "correcta": 0,
     "explicacion": "Una rama muerta es inalcanzable: ninguna combinación de valores cumple su condición. La tabla de verdad la delata."
   },
@@ -68,10 +73,26 @@
     "tipo": "pasos",
     "codigo": "a = [1, 2]\nb = a\nb.append(3)\nc = a[:]\nc.append(4)",
     "pasos": [
-      { "pregunta": "¿Cuántos elementos tiene a después de b.append(3)?", "respuesta": "3", "explicacion": "b es la misma lista que a: la mutación se ve por ambos nombres." },
-      { "pregunta": "¿a is b? Responde V o F", "respuesta": "V", "explicacion": "Son dos etiquetas del mismo objeto en memoria." },
-      { "pregunta": "¿Cuántos elementos tiene c?", "respuesta": "4", "explicacion": "a[:] crea una copia nueva con [1, 2, 3]; append(4) la deja en 4 elementos." },
-      { "pregunta": "¿c is a? Responde V o F", "respuesta": "F", "explicacion": "c es otro objeto: copia superficial, contenido inicial igual." }
+      {
+        "pregunta": "¿Cuántos elementos tiene a después de b.append(3)?",
+        "respuesta": "3",
+        "explicacion": "b es la misma lista que a: la mutación se ve por ambos nombres."
+      },
+      {
+        "pregunta": "¿a is b? Responde V o F",
+        "respuesta": "V",
+        "explicacion": "Son dos etiquetas del mismo objeto en memoria."
+      },
+      {
+        "pregunta": "¿Cuántos elementos tiene c?",
+        "respuesta": "4",
+        "explicacion": "a[:] crea una copia nueva con [1, 2, 3]; append(4) la deja en 4 elementos."
+      },
+      {
+        "pregunta": "¿c is a? Responde V o F",
+        "respuesta": "F",
+        "explicacion": "c es otro objeto: copia superficial, contenido inicial igual."
+      }
     ],
     "pistas": [
       "Dibuja dos etiquetas apuntando a la misma caja después de b = a.",
@@ -89,6 +110,25 @@
       ],
       "correcta": 0,
       "explicacion": "Con [10, 20], len es 2 pero los índices válidos son 0 y 1. Soluciones: lista[len(lista) - 1] o, idiomático, lista[-1]."
+    },
+    "solucion_razonada": {
+      "explicacion": "b = a no copia: pega otra etiqueta al mismo objeto, por eso len(a) y len(b) coinciden y a is b es True. c = a[:] sí crea un objeto nuevo: mutar c no afecta a a. Distinguir etiqueta de objeto evita casi todos estos bugs.",
+      "codigo": null
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Aprende a pensar como un programador",
+      "capitulo": "Capítulo de listas y mutabilidad",
+      "paginas": "",
+      "por_que": "El clásico diagrama de estado: qué apunta a qué cuando haces b = a.",
+      "cita": null
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Capítulo Object References, Mutability and Recycling",
+      "paginas": "",
+      "por_que": "La versión profesional de lo mismo: identidad, is vs ==, copias superficiales y profundas."
+    }
+  ]
 }

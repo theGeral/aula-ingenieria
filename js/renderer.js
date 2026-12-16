@@ -15,6 +15,19 @@ const Renderer = (() => {
     return String(valor ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  function normalizarTitulo(texto) {
+    return String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function libroDe(obra, biblioteca) {
+    if (!biblioteca || !Array.isArray(biblioteca.libros)) return null;
+    const objetivo = normalizarTitulo(obra);
+    return biblioteca.libros.find((libro) => {
+      const titulo = normalizarTitulo(libro.titulo);
+      return objetivo.startsWith(titulo) || titulo.startsWith(objetivo);
+    }) || null;
+  }
+
   function resaltar(codigo) {
     let salida = "";
     let ultimo = 0;
@@ -141,7 +154,7 @@ const Renderer = (() => {
   }
 
   /* --------------------------- Mapa de mundos --------------------------- */
-  function mapa({ curso, estados }) {
+  function mapa({ curso, estados, puedeRepaso = false }) {
     const bloques = curso.mundos.map((mundo) => {
       const ids = [...mundo.fases, ...(mundo.jefe ? [mundo.jefe] : [])];
       const nodos = ids
@@ -168,6 +181,7 @@ const Renderer = (() => {
     <h1 style="margin-top:8px">${esc(curso.titulo)}</h1>
     <p class="mudo" style="margin:0">${esc(curso.descripcion)}</p>
   </div>
+  ${puedeRepaso ? '<button type="button" class="boton boton--primario" data-accion="modo-repaso">Modo repaso ▸</button>' : ""}
 </div>
 <div class="mundos">${conectadas}</div>`;
   }
@@ -293,11 +307,13 @@ const Renderer = (() => {
     return `${codigo(laboratorio.codigo || "")}
 ${filas}
 <button type="button" class="boton boton--primario" data-accion="corregir-traza">Corregir traza</button>
-${resultado ? `<div class="feedback ${resultado.aprobado ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">${resultado.aprobado ? "Traza completa: todos los pasos son correctos." : "Hay pasos incorrectos: revisa la tabla de memoria y vuelve a intentar."}</div>` : ""}`;
+${resultado ? `<div class="feedback ${resultado.aprobado ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">${resultado.aprobado ? "Traza completa: todos los pasos son correctos." : "Hay pasos incorrectos: revisa la tabla de memoria y vuelve a intentar."}</div>` : ""}
+<div id="solucion-razonada">${solucionRazonada(laboratorio.solucion_razonada, resultado?.aprobado)}</div>`;
   }
 
   function bugHunt({ bug, ui }) {
     if (!bug) return `<p class="mudo">Sin Cazador de Errores en esta sesión.</p>`;
+    const diagnostico = ui.bugDiagnostico || "";
     const opciones = (bug.opciones || [])
       .map((opcion, indice) => {
         let clase = "";
@@ -310,11 +326,18 @@ ${resultado ? `<div class="feedback ${resultado.aprobado ? "feedback--ok" : "fee
         return `<button type="button" class="aduana-opcion ${clase}" data-accion="bug-opcion" data-indice="${indice}" ${ui.bugComprobado ? "disabled" : ""}>${String.fromCharCode(65 + indice)}) ${esc(opcion)}</button>`;
       })
       .join("");
+    const listo = diagnostico.trim().length >= 10 && ui.bugSeleccion !== null && !ui.bugComprobado;
     return `${codigo(bug.codigo)}
 <p><strong>${esc(bug.pregunta)}</strong></p>
+<label class="etiqueta-campo" for="bug-diagnostico">Tu diagnóstico, antes de comprobar</label>
+<textarea class="campo" id="bug-diagnostico" rows="3" placeholder="Creo que falla porque...">${esc(diagnostico)}</textarea>
 <div class="aduana-opciones">${opciones}</div>
-<button type="button" class="boton boton--primario boton--pequeno" data-accion="bug-comprobar" ${ui.bugSeleccion === null || ui.bugComprobado ? "disabled" : ""}>Comprobar diagnóstico</button>
-${ui.bugComprobado ? `<div class="feedback ${ui.bugSeleccion === bug.correcta ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">${ui.bugSeleccion === bug.correcta ? "✓ Diagnóstico correcto." : "✗ Ese no es el fallo principal."} ${esc(bug.explicacion)}</div>` : ""}`;
+<button type="button" class="boton boton--primario boton--pequeno" data-accion="bug-comprobar" ${listo ? "" : "disabled"}>Comprobar diagnóstico</button>
+${ui.bugComprobado ? `<div class="feedback ${ui.bugSeleccion === bug.correcta ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">
+  <p style="margin:0 0 6px"><strong>${ui.bugSeleccion === bug.correcta ? "✓ Elegiste la causa correcta." : "✗ Esa no es la causa principal."}</strong></p>
+  <p style="margin:0 0 6px"><em>Explicación:</em> ${esc(bug.explicacion)}</p>
+  <p style="margin:0" class="mudo"><em>Tu diagnóstico:</em> ${esc(diagnostico || "(vacío)")}</p>
+</div>` : ""}`;
   }
 
   function pistasAcordeon(pistas) {
@@ -344,7 +367,8 @@ ${pistasAcordeon(lab.pistas)}
   <span class="ayuda">Ctrl + Enter también ejecuta</span>
 </div>
 ${consola(ui.consola)}
-${pruebas(ui.resultados)}`
+${pruebas(ui.resultados)}
+<div id="solucion-razonada">${solucionRazonada(lab.solucion_razonada, ui.resultados?.aprobado)}</div>`
       : laboratorioTraza({ laboratorio: lab, ui });
 
     return `<section class="ventana seccion" id="seccion-laboratorio">
@@ -398,6 +422,7 @@ ${pruebas(ui.resultados)}`
       </div>
       ${consola(ui.consola)}
       ${pruebas(ui.resultados)}
+      <div id="solucion-razonada">${solucionRazonada(tarea.solucion_razonada, ui.resultados?.aprobado)}</div>
     </div>
   </div>
 </section>`;
@@ -428,12 +453,13 @@ ${pruebas(ui.resultados)}`
 </section>`;
   }
 
-  function lecturas({ sesion }) {
+  function lecturas({ sesion, biblioteca }) {
     const lista = sesion.lecturas_recomendadas || [];
     if (!lista.length) return "";
     const items = lista
-      .map(
-        (lectura) => `<article class="lectura-item">
+      .map((lectura) => {
+        const libro = libroDe(lectura.obra, biblioteca);
+        return `<article class="lectura-item">
   <div class="fila" style="gap:8px">
     ${insignia(lectura.obra, "apagada")}
     <strong>${esc(lectura.capitulo)}</strong>
@@ -441,8 +467,9 @@ ${pruebas(ui.resultados)}`
   </div>
   <p>${esc(lectura.por_que)}</p>
   ${lectura.cita ? `<blockquote class="cita-libro">«${esc(lectura.cita)}»</blockquote>` : ""}
-</article>`
-      )
+  ${libro ? `<button type="button" class="boton boton--pequeno" style="margin-top:8px" data-accion="ruta-libro" data-titulo="${esc(libro.titulo)}" data-archivo="${esc(libro.archivo)}" data-carpeta="${esc(biblioteca.carpeta)}" data-paginas="${esc(lectura.paginas || "")}">Ruta del libro ▸</button>` : ""}
+</article>`;
+      })
       .join("");
     return `<section class="ventana seccion" id="seccion-lecturas">
   <div class="seccion-cabecera">
@@ -451,6 +478,17 @@ ${pruebas(ui.resultados)}`
   </div>
   <div class="ventana-cuerpo"><div class="lecturas">${items}</div></div>
 </section>`;
+  }
+
+  function solucionRazonada(solucion, visible) {
+    if (!solucion || !visible) return "";
+    return `<details class="acordeon" style="margin-top:12px" open>
+  <summary>Solución razonada</summary>
+  <div class="acordeon-cuerpo">
+    <p>${esc(solucion.explicacion)}</p>
+    ${solucion.codigo ? codigo(solucion.codigo) : ""}
+  </div>
+</details>`;
   }
 
   function aduana({ sesion, guardada }) {
@@ -465,7 +503,7 @@ ${pruebas(ui.resultados)}`
 </section>`;
   }
 
-  function aula({ curso, sesion, fase, estados, guardada, ui }) {
+  function aula({ curso, sesion, fase, estados, guardada, ui, biblioteca = null, repaso = false }) {
     const compacto = curso.fases
       .filter((f) => f.mundo === fase.mundo)
       .map((f) => nodoHtml(f, estados.get(f.id) || "bloqueado", { compacto: true }))
@@ -481,6 +519,10 @@ ${pruebas(ui.resultados)}`
     <div style="padding:10px"><button type="button" class="boton boton--pequeno" data-accion="volver-mapa" style="width:100%">◂ Mapa completo</button></div>
   </aside>
   <div class="aula-contenido">
+    ${repaso ? `<div class="feedback feedback--aviso repaso-banner">
+      ${insignia("MODO REPASO", "amarillo")} Estás repasando una fase ya dominada: refuerza lo aprendido sin presión.
+      <button type="button" class="boton boton--pequeno" data-accion="salir-repaso">Salir del repaso</button>
+    </div>` : ""}
     <header class="ventana sesion-cabecera">
       <div class="fila">
         ${insignia(sesion.mundo_fase, "indigo")}
@@ -492,12 +534,15 @@ ${pruebas(ui.resultados)}`
         </span>
       </div>
       <h1>${esc(sesion.titulo)}</h1>
-      <div class="fuentes">${(sesion.fuentes_consenso || []).map((f) => `<span class="fuente-chip">${esc(f)}</span>`).join("")}</div>
+      <div class="fuentes">${(sesion.fuentes_consenso || []).map((fuente) => {
+        const libro = libroDe(fuente, biblioteca);
+        return `<span class="fuente-chip" ${libro ? `title="${esc(libro.archivo)}"` : ""}>${esc(fuente)}</span>`;
+      }).join("")}</div>
     </header>
     ${aduana({ sesion, guardada })}
     ${pizarra({ sesion, ui })}
     ${claseGuiada({ sesion, ui })}
-    ${lecturas({ sesion })}
+    ${lecturas({ sesion, biblioteca })}
     ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui })}
     ${bitacora({ sesion, guardada, ui })}
   </div>
@@ -548,7 +593,7 @@ ${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback
     return (sesion.clase_guiada?.pasos || []).length;
   }
 
-  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, totalPizarra, totalClase, resaltar, insignia };
+  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, solucionRazonada, totalPizarra, totalClase, resaltar, insignia };
 })();
 
 window.Renderer = Renderer;

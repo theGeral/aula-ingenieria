@@ -11,7 +11,12 @@
   ],
   "aduana_repaso": {
     "pregunta": "Tras `b = a` (con a una lista), ¿qué devuelve `a is b`?",
-    "opciones": ["True: misma referencia", "False: son copias", "Depende del contenido", "Lanza TypeError"],
+    "opciones": [
+      "True: misma referencia",
+      "False: son copias",
+      "Depende del contenido",
+      "Lanza TypeError"
+    ],
     "correcta": 0,
     "explicacion": "La asignación copia la etiqueta, no el objeto. is compara identidad, y ambas etiquetas apuntan al mismo objeto."
   },
@@ -72,7 +77,9 @@
       "assert sumar_hasta(1) == 1, \"sumar_hasta(1) debe devolver 1\"",
       "assert sumar_hasta(0) == 0, \"sumar_hasta(0) debe devolver 0\"",
       "assert sumar_hasta(-3) == 0, \"sumar_hasta(-3) debe devolver 0\"",
-      "assert sumar_hasta(100) == 5050, \"sumar_hasta(100) debe devolver 5050\""
+      "assert sumar_hasta(100) == 5050, \"sumar_hasta(100) debe devolver 5050\"",
+      "assert sumar_hasta(2) == 3, \"sumar_hasta(2) debe devolver 3\"",
+      "assert sumar_hasta(10) == 55, \"sumar_hasta(10) debe devolver 55\""
     ],
     "pistas": [
       "La condición del while debe comparar actual con limite.",
@@ -90,6 +97,25 @@
       ],
       "correcta": 0,
       "explicacion": "El progreso es parte del contrato del ciclo: si i nunca cambia, la condición i <= n nunca deja de ser verdadera. Añade i = i + 1 al cuerpo."
+    },
+    "solucion_razonada": {
+      "explicacion": "El while mantiene total = 1 + ... + (actual - 1) y actual crece en cada vuelta, así que termina. Para limite <= 0 el ciclo no entra y total queda 0: el caso borde se cubre sin un if extra.",
+      "codigo": "def sumar_hasta(limite):\n    total = 0\n    actual = 1\n    while actual <= limite:\n        total = total + actual\n        actual = actual + 1\n    return total"
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 7 · User Input and while Loops",
+      "paginas": "117-132",
+      "por_que": "El while en la práctica: condiciones de salida y bucles que no terminan.",
+      "cita": null
+    },
+    {
+      "obra": "Aprende a pensar como un programador",
+      "capitulo": "Capítulo de iteración",
+      "paginas": "",
+      "por_que": "Cómo razonar un bucle mientras/w hence: estado antes, después y por qué termina."
+    }
+  ]
 }

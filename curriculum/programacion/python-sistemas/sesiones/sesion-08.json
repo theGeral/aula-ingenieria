@@ -11,7 +11,12 @@
   ],
   "aduana_repaso": {
     "pregunta": "¿Cuál es el coste promedio de buscar una clave en un dict?",
-    "opciones": ["O(1)", "O(log n)", "O(n)", "O(n²)"],
+    "opciones": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n²)"
+    ],
     "correcta": 0,
     "explicacion": "La tabla hash indexa por clave: en promedio, una sola operación, independientemente del tamaño."
   },
@@ -127,6 +132,10 @@
       ],
       "correcta": 0,
       "explicacion": "El invariante exige que cada vuelta encoja el rango. Con bajo=0, alto=1: medio=0, 1 < 3 → bajo=0 otra vez. Lo correcto es bajo = medio + 1 y alto = medio - 1."
+    },
+    "solucion_razonada": {
+      "explicacion": "Invariante: si el objetivo existe, está en [bajo, alto]. Cada rama mueve el límite más allá del medio, así que el rango siempre encoge y el ciclo termina. while bajo <= alto cubre el caso de un solo elemento.",
+      "codigo": "def buscar_indice(ordenados, objetivo):\n    bajo = 0\n    alto = len(ordenados) - 1\n    while bajo <= alto:\n        medio = (bajo + alto) // 2\n        if ordenados[medio] == objetivo:\n            return medio\n        if ordenados[medio] < objetivo:\n            bajo = medio + 1\n        else:\n            alto = medio - 1\n    return -1"
     }
   }
 }

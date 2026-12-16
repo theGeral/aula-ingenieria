@@ -16,6 +16,8 @@ const App = (() => {
     curso: null,
     sesion: null,
     fase: null,
+    biblioteca: null,
+    repaso: false,
     ruta: { catedra: null, asignatura: null, sesionId: null },
     ui: null,
   };
@@ -36,6 +38,17 @@ const App = (() => {
   async function manifiesto() {
     if (!estado.manifiesto) estado.manifiesto = await cargarJson(RAIZ + "manifest.json");
     return estado.manifiesto;
+  }
+
+  let bibliotecaCache;
+  async function bibliotecaDatos() {
+    if (bibliotecaCache !== undefined) return bibliotecaCache;
+    try {
+      bibliotecaCache = await cargarJson(RAIZ + "biblioteca.json");
+    } catch (error) {
+      bibliotecaCache = null;
+    }
+    return bibliotecaCache;
   }
 
   async function cargarCurso(catedraId, asignaturaId) {
@@ -120,7 +133,9 @@ const App = (() => {
     estado.ui = null;
     estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId: null };
     migas([{ texto: "Campus", href: "#/" }, { texto: catedra.titulo }, { texto: asignatura.titulo }]);
-    document.getElementById("app").innerHTML = Renderer.mapa({ curso, estados: estadosDe(curso) });
+    const estados = estadosDe(curso);
+    const puedeRepaso = [...estados.values()].includes("dominado");
+    document.getElementById("app").innerHTML = Renderer.mapa({ curso, estados, puedeRepaso });
     document.title = `${curso.titulo} · Aula de Ingeniería`;
   }
 
@@ -136,6 +151,7 @@ const App = (() => {
       trazaResultado: null,
       bugSeleccion: null,
       bugComprobado: false,
+      bugDiagnostico: "",
       requisitos: new Set(),
       bitacoraTexto: "",
       aduanaSeleccion: null,
@@ -166,6 +182,8 @@ const App = (() => {
 
     if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion, StorageAdapter.sesion(sesionId)));
     estado.ui = uiPorSesion.get(sesionId);
+    estado.biblioteca = await bibliotecaDatos();
+    estado.repaso = window.sessionStorage.getItem("aula.repaso") === sesionId;
 
     migas([
       { texto: "Campus", href: "#/" },
@@ -190,6 +208,8 @@ const App = (() => {
       estados: estadosDe(estado.curso),
       guardada: StorageAdapter.sesion(estado.sesion.id),
       ui: estado.ui,
+      biblioteca: estado.biblioteca,
+      repaso: estado.repaso,
     });
     conectarEditor();
   }
@@ -314,6 +334,13 @@ const App = (() => {
     reemplazar("#consola", Renderer.consola(estado.ui.consola));
     reemplazar("#resultados", Renderer.pruebas(estado.ui.resultados));
     if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = false;
+
+    const bloque = estado.sesion.laboratorio || estado.sesion.tarea_sistemas;
+    const contenedorSolucion = document.getElementById("solucion-razonada");
+    if (contenedorSolucion) {
+      contenedorSolucion.innerHTML =
+        resultado.aprobado && bloque?.solucion_razonada ? Renderer.solucionRazonada(bloque.solucion_razonada, true) : "";
+    }
   }
 
   function siguienteFase() {
@@ -403,6 +430,7 @@ const App = (() => {
 
   function accionBugComprobar() {
     if (estado.ui.bugSeleccion === null) return;
+    if ((estado.ui.bugDiagnostico || "").trim().length < 10) return;
     estado.ui.bugComprobado = true;
     if (estado.sesion.laboratorio) reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
     else if (estado.sesion.tarea_sistemas) reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
@@ -503,6 +531,54 @@ const App = (() => {
       case "cerrar-modal":
         cerrarModal();
         break;
+      case "modo-repaso": {
+        const estados = estadosDe(estado.curso);
+        const dominadas = estado.curso.fases.filter((f) => estados.get(f.id) === "dominado");
+        if (!dominadas.length) {
+          aviso("Sin fases dominadas", "Domina al menos una fase para usar el modo repaso.");
+          break;
+        }
+        const elegida = dominadas[Math.floor(Math.random() * dominadas.length)];
+        window.sessionStorage.setItem("aula.repaso", elegida.id);
+        location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/${elegida.id}`;
+        break;
+      }
+      case "salir-repaso":
+        window.sessionStorage.removeItem("aula.repaso");
+        estado.repaso = false;
+        renderAula();
+        break;
+      case "ruta-libro": {
+        const { archivo, carpeta, titulo, paginas } = elemento.dataset;
+        abrirModal(
+          Renderer.modal({
+            titulo: "Ruta del libro",
+            insignia: Renderer.insignia("BIBLIOTECA", "azul"),
+            cuerpo: `<p><strong>${esc(titulo)}</strong></p>
+${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
+<label class="etiqueta-campo" for="ruta-libro-texto">Ruta completa del PDF</label>
+<input class="campo" id="ruta-libro-texto" readonly value="${esc(carpeta + "\\" + archivo)}">`,
+            pie: `<button type="button" class="boton" data-accion="copiar-ruta">Copiar ruta</button>
+<button type="button" class="boton boton--primario" data-accion="cerrar-modal">Cerrar</button>`,
+          })
+        );
+        break;
+      }
+      case "copiar-ruta": {
+        const campo = document.getElementById("ruta-libro-texto");
+        if (!campo) break;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(campo.value)
+            .then(() => {
+              if (elemento) elemento.textContent = "¡Copiada!";
+            })
+            .catch(() => campo.select());
+        } else {
+          campo.select();
+        }
+        break;
+      }
       default:
         break;
     }
@@ -522,6 +598,12 @@ const App = (() => {
       if (estado.sesion) StorageAdapter.guardarBorrador(estado.sesion.id, evento.target.value);
     } else if (evento.target.id === "bitacora-texto") {
       estado.ui.bitacoraTexto = evento.target.value;
+    } else if (evento.target.id === "bug-diagnostico") {
+      estado.ui.bugDiagnostico = evento.target.value;
+      const boton = document.querySelector("[data-accion='bug-comprobar']");
+      if (boton) {
+        boton.disabled = !(evento.target.value.trim().length >= 10 && estado.ui.bugSeleccion !== null && !estado.ui.bugComprobado);
+      }
     }
   });
 

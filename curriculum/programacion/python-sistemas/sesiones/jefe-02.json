@@ -104,6 +104,10 @@
       "Convierte el estado dentro de try/except ValueError.",
       "Usa un set para ips_unicas y un dict para la frecuencia por IP.",
       "Para el desempate: recorre el dict de frecuencias en orden de inserción y usa > estricto."
-    ]
+    ],
+    "solucion_razonada": {
+      "explicacion": "Un solo recorrido mantiene todos los índices: por_estado, set de IPs, frecuencia y errores. El top_ip se desempata recorriendo el dict en orden de inserción con > estricto. La tasa se redondea una sola vez al final.",
+      "codigo": "from pathlib import Path\n\n\ndef analizar_log(ruta):\n    resumen = {\"total\": 0, \"por_estado\": {}, \"top_ip\": None, \"tasa_error\": 0.0, \"ips_unicas\": 0}\n    ruta = Path(ruta)\n    if not ruta.exists():\n        return resumen\n    por_estado = {}\n    ips = set()\n    frecuencia = {}\n    errores = 0\n    total = 0\n    for linea in ruta.read_text(encoding=\"utf-8\").splitlines():\n        partes = linea.split()\n        if len(partes) != 5:\n            continue\n        try:\n            estado = int(partes[3])\n        except ValueError:\n            continue\n        ip = partes[0]\n        total += 1\n        if estado >= 400:\n            errores += 1\n        por_estado[estado] = por_estado.get(estado, 0) + 1\n        ips.add(ip)\n        frecuencia[ip] = frecuencia.get(ip, 0) + 1\n    mejor_ip = None\n    mejor = 0\n    for ip, cuenta in frecuencia.items():\n        if cuenta > mejor:\n            mejor = cuenta\n            mejor_ip = ip\n    resumen[\"total\"] = total\n    resumen[\"por_estado\"] = por_estado\n    resumen[\"top_ip\"] = mejor_ip\n    resumen[\"tasa_error\"] = round(100 * errores / total, 1) if total else 0.0\n    resumen[\"ips_unicas\"] = len(ips)\n    return resumen"
+    }
   }
 }

@@ -77,7 +77,9 @@
       "assert estadisticas([3, 1, 2]) == {'minimo': 1, 'maximo': 3, 'promedio': 2.0}, \"estadisticas([3, 1, 2]) debe dar minimo 1, maximo 3 y promedio 2.0\"",
       "assert estadisticas([]) == {'minimo': None, 'maximo': None, 'promedio': None}, \"Con lista vacia los tres valores deben ser None\"",
       "assert estadisticas([7]) == {'minimo': 7, 'maximo': 7, 'promedio': 7.0}, \"Una lista de un elemento repite ese valor\"",
-      "datos = [5, 2, 9]\n_ = estadisticas(datos)\nassert datos == [5, 2, 9], \"estadisticas no debe mutar la lista original\""
+      "datos = [5, 2, 9]\n_ = estadisticas(datos)\nassert datos == [5, 2, 9], \"estadisticas no debe mutar la lista original\"",
+      "assert estadisticas([-2, -4]) == {'minimo': -4, 'maximo': -2, 'promedio': -3.0}, \"Debe funcionar con negativos\"",
+      "assert estadisticas([1, 1, 1]) == {'minimo': 1, 'maximo': 1, 'promedio': 1.0}, \"Con valores repetidos el promedio es ese valor\""
     ],
     "pistas": [
       "Empieza con el caso vacío: es el que más bugs esconde.",
@@ -95,6 +97,30 @@
       ],
       "correcta": 0,
       "explicacion": "sort() ordena in-place. Si querías una función pura, usa sorted(numeros), que devuelve una copia ordenada sin tocar la original."
+    },
+    "solucion_razonada": {
+      "explicacion": "Una función pura no imprime, no muta y depende solo de sus argumentos. min/max/sum no mutan la lista; devolver un dict nuevo mantiene la independencia. El caso vacío se decide explícitamente: None en los tres valores.",
+      "codigo": "def estadisticas(numeros):\n    if not numeros:\n        return {\"minimo\": None, \"maximo\": None, \"promedio\": None}\n    return {\n        \"minimo\": min(numeros),\n        \"maximo\": max(numeros),\n        \"promedio\": sum(numeros) / len(numeros),\n    }"
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 4 · Functions",
+      "paginas": "73-94",
+      "por_que": "Parámetros, valores de retorno y ámbito: la base para separar cálculo de efectos."
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 8 · Functions",
+      "paginas": "133-158",
+      "por_que": "Funciones con valores por defecto, argumentos por nombre y lo que devuelven (None incluido)."
+    },
+    {
+      "obra": "Aprende a pensar como un programador",
+      "capitulo": "Capítulo de funciones (funciones puras y modificadores)",
+      "paginas": "",
+      "por_que": "La distinción original entre función pura, modificador y función que imprime."
+    }
+  ]
 }
