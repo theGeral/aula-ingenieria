@@ -1,0 +1,105 @@
+{
+  "id": "sesion-01",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 01",
+  "titulo": "Anatomía de un problema de sistemas: entradas, salidas y contratos",
+  "fuentes_consenso": [
+    "Lógica de programación",
+    "Aprende a pensar como un programador",
+    "Introducción a la computación y programación con Python",
+    "Python Crash Course"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Antes de programar una función que procese datos, ¿qué debes conocer primero?",
+    "opciones": [
+      "Qué datos recibe, qué debe devolver y qué garantías mantiene",
+      "El color del editor y el nombre del archivo",
+      "La librería más popular del momento",
+      "Cuántas líneas tendrá la solución"
+    ],
+    "correcta": 0,
+    "explicacion": "Un programa es una promesa: si recibe datos válidos, entrega un resultado válido. Esa promesa es el contrato, y se define antes de escribir código."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Un sistema no empieza con código",
+        "texto": "Empieza con una pregunta de ingeniería: ¿qué entra, qué sale y qué debe cumplirse siempre? Antes de teclear, escribe el contrato: precondiciones (lo que el llamador debe garantizar), postcondiciones (lo que tu función garantiza a cambio) e invariantes (lo que nunca deja de ser cierto)."
+      },
+      {
+        "titulo": "Modelo mental: la caja con reglas",
+        "texto": "Piensa en una función como una máquina expendedora. Entrada: moneda y código (precondición: moneda válida). Salida: producto y cambio (postcondición: producto correcto). Invariante: el inventario nunca queda negativo. Si una entrada rompe la precondición, la máquina debe rechazarla, no explotar."
+      },
+      {
+        "titulo": "Leer un traceback es leer una pista",
+        "texto": "Un traceback se lee de abajo hacia arriba: la última línea dice el tipo de error y el mensaje; las líneas anteriores muestran la cadena de llamadas. TypeError suele ser un dato del tipo equivocado; IndexError, un acceso fuera de rango; KeyError, una clave que no existe; AssertionError, una garantía que no se cumplió."
+      }
+    ],
+    "modelo_mental": "Contrato = precondiciones + postcondiciones + invariantes. El código es solo una forma de cumplirlo.",
+    "invariantes": [
+      "Toda función documenta qué recibe y qué devuelve antes de implementarse.",
+      "Una entrada inválida se rechaza con un error claro, nunca se procesa a medias.",
+      "El resultado cumple la postcondición para todos los casos válidos, no solo para el ejemplo feliz."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 560 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='El contrato de una función: entrada, contrato y salida'><rect x='10' y='45' width='130' height='60' rx='8' fill='#2B6CB0'/><text x='75' y='70' text-anchor='middle' fill='#FAF8F5' font-size='13'>Entrada</text><text x='75' y='88' text-anchor='middle' fill='#FAF8F5' font-size='11'>datos crudos</text><rect x='210' y='35' width='140' height='80' rx='8' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='280' y='62' text-anchor='middle' fill='#1E2028' font-size='13'>Contrato</text><text x='280' y='80' text-anchor='middle' fill='#1E2028' font-size='10'>pre: datos válidos</text><text x='280' y='96' text-anchor='middle' fill='#1E2028' font-size='10'>post: registro limpio</text><rect x='420' y='45' width='130' height='60' rx='8' fill='#287D56'/><text x='485' y='70' text-anchor='middle' fill='#FAF8F5' font-size='13'>Salida</text><text x='485' y='88' text-anchor='middle' fill='#FAF8F5' font-size='11'>registro</text><line x1='140' y1='75' x2='210' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='350' y1='75' x2='420' y2='75' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Entrada vacía: lista vacía, cadena vacía o diccionario sin claves.",
+      "Valores límite: cero, negativos, el primer y el último elemento.",
+      "Datos corruptos: texto donde se espera un número, campos faltantes, None.",
+      "Duplicados y orden: ¿importa la posición? ¿se repiten las claves?"
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Del enunciado al contrato",
+        "explicacion": "Problema: 'normalizar un identificador de sensor' que llega como texto sucio, por ejemplo '  Sensor-A12  '. Escribe primero el contrato en lenguaje natural: recibe texto; devuelve el identificador en minúsculas, sin espacios extremos; nunca acepta texto vacío.",
+        "codigo": "# Contrato\n# pre:  texto no vacío tras limpiar\n# post: identificador en minúsculas, sin espacios extremos\n# inv:  el resultado no contiene espacios en los extremos\ndef normalizar_identificador(texto):\n    ..."
+      },
+      {
+        "titulo": "Paso 2 · Pseudocódigo antes que sintaxis",
+        "explicacion": "Traduce el contrato a pasos numerados, sin preocuparte aún por Python. Si el pseudocódigo no es claro, el código tampoco lo será.",
+        "codigo": "1. limpiar espacios extremos\n2. pasar a minúsculas\n3. si el resultado queda vacío: rechazar\n4. devolver el resultado"
+      },
+      {
+        "titulo": "Paso 3 · Primer código limpio",
+        "explicacion": "Una implementación directa del pseudocódigo. Observa que cada línea corresponde a un paso: nada sobra.",
+        "codigo": "def normalizar_identificador(texto):\n    limpio = texto.strip().lower()\n    if not limpio:\n        raise ValueError(\"El identificador no puede quedar vacío\")\n    return limpio"
+      },
+      {
+        "titulo": "Paso 4 · Justificar los casos borde",
+        "explicacion": "¿Por qué rechazar el vacío? Porque la postcondición promete un identificador utilizable y '' no lo es. Rechazar temprano con un mensaje claro es más barato que depurar un error lejos del origen.",
+        "codigo": "print(normalizar_identificador(\"  Sensor-A12  \"))  # 'sensor-a12'\nprint(normalizar_identificador(\"   \"))            # ValueError\n"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "traza",
+    "enunciado": "Sigue la traza de memoria del siguiente programa y responde cada paso. Después analiza el fragmento del Cazador de Errores.",
+    "tipo": "pasos",
+    "codigo": "total = 0\nfor precio in [10, 25, 5]:\n    total = total + precio",
+    "pasos": [
+      { "pregunta": "¿Cuánto vale total antes de entrar al ciclo?", "respuesta": "0", "explicacion": "Se inicializa explícitamente en 0 antes del for." },
+      { "pregunta": "¿Cuánto vale total tras la primera iteración (precio = 10)?", "respuesta": "10", "explicacion": "total = 0 + 10 = 10." },
+      { "pregunta": "¿Cuánto vale total tras la segunda iteración (precio = 25)?", "respuesta": "35", "explicacion": "total = 10 + 25 = 35." },
+      { "pregunta": "¿Cuánto vale total al terminar el ciclo?", "respuesta": "40", "explicacion": "total = 35 + 5 = 40. El invariante del ciclo es 'total es la suma de los precios ya recorridos'." }
+    ],
+    "pistas": [
+      "Escribe una tabla con columnas: iteración, precio, total antes, total después.",
+      "El valor de total al final debe ser la suma de todos los precios: 10 + 25 + 5.",
+      "El invariante te sirve para comprobar: en la iteración k, total = suma de los k primeros precios."
+    ],
+    "bug_hunt": {
+      "codigo": "def promedio(notas):\n    total = 0\n    for nota in notas:\n        total = total + nota\n    return total / len(notas)",
+      "pregunta": "El Cazador de Errores detecta un caso borde no cubierto. ¿Cuál es?",
+      "opciones": [
+        "Con notas = [] se lanza ZeroDivisionError al dividir entre len(notas)",
+        "Con notas negativas el promedio sale mal",
+        "El ciclo for es demasiado lento",
+        "Falta convertir las notas a texto"
+      ],
+      "correcta": 0,
+      "explicacion": "La postcondición 'devuelve el promedio' no está definida para una lista vacía: len([]) == 0. Hay que decidir el contrato (rechazar con ValueError o devolver 0) y documentarlo."
+    }
+  }
+}

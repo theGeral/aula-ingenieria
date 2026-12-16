@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "plataforma": "Aula de Ingeniería",
+  "catedras": [
+    {
+      "id": "programacion",
+      "titulo": "Programación e Ingeniería",
+      "descripcion": "Fundamentos, algoritmos, arquitectura de software y Python profundo.",
+      "icono": "⌘",
+      "asignaturas": [
+        {
+          "id": "python-sistemas",
+          "titulo": "Python & Ingeniería de Sistemas",
+          "descripcion": "5 mundos · 24 fases · proyectos integradores",
+          "curso": "curriculum/programacion/python-sistemas/curso.json"
+        }
+      ]
+    },
+    {
+      "id": "redes",
+      "titulo": "Redes y Protocolos",
+      "descripcion": "TCP/IP, protocolos, sockets y diagnóstico de red.",
+      "icono": "⇄",
+      "asignaturas": []
+    },
+    {
+      "id": "seguridad",
+      "titulo": "Ciberseguridad y OSINT",
+      "descripcion": "Pentesting, hacking ético, Metasploit y búsqueda de fuentes abiertas.",
+      "icono": "🛡",
+      "asignaturas": []
+    },
+    {
+      "id": "ia",
+      "titulo": "IA y Datos",
+      "descripcion": "Machine Learning, Deep Learning y matemáticas aplicadas.",
+      "icono": "◆",
+      "asignaturas": []
+    }
+  ]
+}

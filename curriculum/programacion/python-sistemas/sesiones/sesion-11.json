@@ -1,0 +1,103 @@
+{
+  "id": "sesion-11",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 01",
+  "titulo": "Modelado táctico de dominio: Entidades, Objetos de Valor e invariantes",
+  "fuentes_consenso": [
+    "Domain-Driven Design (Eric Evans)",
+    "Clean Architecture (Robert C. Martin)",
+    "Python Architecture Patterns",
+    "Fluent Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué una tupla puede ser clave de diccionario y una lista no?",
+    "opciones": [
+      "Porque la tupla es hashable (inmutable) y la lista puede cambiar su hash",
+      "Porque la tupla es más corta",
+      "Porque las listas no admiten números",
+      "Porque el diccionario solo acepta strings"
+    ],
+    "correcta": 0,
+    "explicacion": "Una clave debe tener hash estable. Mutar una lista cambiaría su hash y rompería el índice del diccionario."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Entidad: identidad que perdura",
+        "texto": "Una entidad (Entity) se distingue por su identidad, no por sus atributos: una orden #42 sigue siendo la misma orden aunque cambie su estado o su total. Se compara por id, no por contenido."
+      },
+      {
+        "titulo": "Objeto de Valor: igualdad por contenido",
+        "texto": "Un Objeto de Valor (Value Object) no tiene identidad: dos '10 USD' son el mismo dinero. Es inmutable y se compara por valor. Ejemplos: correo, rango de fechas, coordenada, teléfono normalizado."
+      },
+      {
+        "titulo": "Invariante: lo que nunca puede ser falso",
+        "texto": "Un agregado protege invariantes: 'el stock no es negativo', 'una línea tiene cantidad > 0', 'el correo tiene forma válida'. La validación vive en el constructor del objeto de dominio, no dispersa por la interfaz. Si no se cumple, se rechaza con un error del dominio."
+      }
+    ],
+    "modelo_mental": "Entidad = identidad. Valor = contenido. Agregado = frontera de consistencia que protege invariantes.",
+    "invariantes": [
+      "Un objeto de valor se valida al construirse: nunca existe uno inválido.",
+      "Los objetos de valor son inmutables: se reemplazan, no se modifican.",
+      "Las entidades se comparan por identidad; los valores, por contenido.",
+      "El lenguaje del dominio (ubicuo) aparece en los nombres del código.",
+      "Las reglas de negocio viven en el dominio, no en la base de datos ni en la UI."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Agregado Orden con entidades y objetos de valor'><rect x='150' y='20' width='260' height='130' rx='10' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='280' y='40' text-anchor='middle' fill='#1E2028' font-size='12'>AGRREGADO: Orden (raíz)</text><rect x='170' y='55' width='100' height='34' rx='6' fill='#58498C'/><text x='220' y='76' text-anchor='middle' fill='#FAF8F5' font-size='11'>id: Orden</text><rect x='285' y='55' width='105' height='34' rx='6' fill='#2B6CB0'/><text x='337' y='76' text-anchor='middle' fill='#FAF8F5' font-size='11'>LineaPedido</text><rect x='170' y='100' width='100' height='34' rx='6' fill='#287D56'/><text x='220' y='121' text-anchor='middle' fill='#FAF8F5' font-size='11'>Dinero (VO)</text><rect x='285' y='100' width='105' height='34' rx='6' fill='#C98A18'/><text x='337' y='121' text-anchor='middle' fill='#FAF8F5' font-size='11'>invariantes</text><text x='20' y='80' fill='#1E2028' font-size='11'>Entidad: id</text><text x='20' y='100' fill='#1E2028' font-size='11'>Valor: contenido</text></svg>",
+    "casos_borde": [
+      "Cantidad cero o negativa en una línea de pedido.",
+      "Correo con mayúsculas y espacios: normalizar antes de comparar.",
+      "Dinero con distinta moneda: no se suma sin convertir.",
+      "Identidad duplicada en un repositorio en memoria."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Validar en el constructor del valor",
+        "explicacion": "La invariante se protege una vez, donde nace el objeto, y no en cada lugar que lo usa.",
+        "codigo": "def crear_dinero(centavos, moneda=\"USD\"):\n    if not isinstance(centavos, int):\n        raise TypeError(\"centavos debe ser entero\")\n    if centavos < 0:\n        raise ValueError(\"el dinero no puede ser negativo\")\n    if moneda not in (\"USD\", \"EUR\"):\n        raise ValueError(f\"moneda no soportada: {moneda}\")\n    return {\"centavos\": centavos, \"moneda\": moneda}"
+      },
+      {
+        "titulo": "Paso 2 · Operar devolviendo valores nuevos",
+        "explicacion": "Sumar dinero no muta: crea un nuevo objeto de valor validado. La moneda debe coincidir: es parte de la invariante.",
+        "codigo": "def sumar_dinero(a, b):\n    if a[\"moneda\"] != b[\"moneda\"]:\n        raise ValueError(\"no se suman monedas distintas\")\n    return crear_dinero(a[\"centavos\"] + b[\"centavos\"], a[\"moneda\"])"
+      },
+      {
+        "titulo": "Paso 3 · Probar invariantes con asserts",
+        "explicacion": "Cada regla del dominio se convierte en un test: el contrato queda ejecutable.",
+        "codigo": "assert sumar_dinero(crear_dinero(100), crear_dinero(50)) == {\"centavos\": 150, \"moneda\": \"USD\"}\ntry:\n    crear_dinero(-1)\n    raise AssertionError(\"deberia rechazar negativos\")\nexcept ValueError:\n    pass"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa crear_cuenta(correo, saldo_inicial): valida que el correo tenga forma básica (parte antes y después de '@', sin espacios) y que el saldo sea un entero >= 0. Devuelve {'correo': correo_en_minusculas_sin_espacios, 'saldo': saldo_inicial}. Lanza ValueError con mensaje claro si algo no cumple la invariante.",
+    "plantilla_codigo": "def crear_cuenta(correo, saldo_inicial):\n    \"\"\"Crea una cuenta validada: correo normalizado y saldo >= 0.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert crear_cuenta(' Ana@Mail.COM ', 100) == {'correo': 'ana@mail.com', 'saldo': 100}, \"Debe normalizar el correo y conservar el saldo\"",
+      "assert crear_cuenta('a@b.co', 0) == {'correo': 'a@b.co', 'saldo': 0}, \"Saldo cero es válido\"",
+      "try:\n    crear_cuenta('sin-arroba', 10)\n    raise AssertionError('correo invalido deberia lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    crear_cuenta('a@b.co', -5)\n    raise AssertionError('saldo negativo deberia lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    crear_cuenta('a b@c.co', 10)\n    raise AssertionError('correo con espacios internos deberia lanzar ValueError')\nexcept ValueError:\n    pass"
+    ],
+    "pistas": [
+      "Normaliza primero: correo.strip().lower().",
+      "Valida la forma: debe contener exactamente un '@' con texto a ambos lados y sin espacios internos.",
+      "Usa raise ValueError('mensaje claro') para cada invariante rota.",
+      "Comprueba isinstance(saldo_inicial, int) y saldo_inicial >= 0."
+    ],
+    "bug_hunt": {
+      "codigo": "class LineaPedido:\n    def __init__(self, producto, cantidad):\n        self.producto = producto\n        self.cantidad = cantidad\n\n    def total(self, precio):\n        return self.cantidad * precio",
+      "pregunta": "Como objeto de dominio, ¿qué invariante no está protegida?",
+      "opciones": [
+        "La cantidad podría ser negativa o cero: el agregado acepta líneas inválidas",
+        "Falta el método __str__",
+        "total debería imprimir el resultado",
+        "El precio debería ser un atributo global"
+      ],
+      "correcta": 0,
+      "explicacion": "Un objeto de dominio válido nunca existe en estado inválido: el constructor debe rechazar cantidades <= 0 (y validar el producto no vacío)."
+    }
+  }
+}

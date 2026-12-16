@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aula de Ingeniería · Python & Sistemas</title>
+  <meta name="description" content="Aula interactiva de ingeniería: Python, arquitectura de software, redes, seguridad e IA.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/sistema-visual.css">
+</head>
+<body>
+  <a class="saltar" href="#app">Saltar al contenido</a>
+  <header id="cabecera">
+    <button class="marca" type="button" data-accion="ir-campus">
+      <span class="marca-icono" aria-hidden="true">⌘</span>
+      <span>
+        <span class="marca-titulo">AULA DE INGENIERÍA</span>
+        <span class="marca-sub">Python & Ingeniería de Sistemas</span>
+      </span>
+    </button>
+    <nav id="migas" aria-label="Ruta de navegación"></nav>
+  </header>
+
+  <main id="app" tabindex="-1" aria-live="polite"></main>
+  <div id="modal-raiz"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/runners/registry.js"></script>
+  <script src="js/runners/traza-runner.js"></script>
+  <script src="js/runners/respaldo.js"></script>
+  <script src="js/runners/python-runner.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

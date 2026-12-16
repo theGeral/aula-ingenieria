@@ -1,0 +1,102 @@
+{
+  "id": "sesion-22",
+  "etapa": 5,
+  "mundo_fase": "MUNDO 5 · FASE 01",
+  "titulo": "Automatización del SO, CLI y registros de solo adición",
+  "fuentes_consenso": [
+    "Automate the Boring Stuff with Python",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Violent Python",
+    "Python Crash Course"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Si defines __eq__ en una clase, ¿qué obtienes por defecto sobre __hash__?",
+    "opciones": [
+      "Se pone en None: el objeto deja de ser hashable salvo que definas __hash__",
+      "Se genera automáticamente con los atributos",
+      "Sigue usando la identidad",
+      "Se lanza un error al importar"
+    ],
+    "correcta": 0,
+    "explicacion": "Python asume que si cambias la igualdad, el hash por identidad ya no es coherente. Define ambos si necesitas claves."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Automatizar es delegar al sistema operativo",
+        "texto": "os y pathlib manejan rutas y archivos; subprocess lanza programas externos; argparse convierte tu script en una herramienta de línea de comandos con ayuda y validación; sqlite3 te da una base de datos transaccional en un solo archivo."
+      },
+      {
+        "titulo": "Registros de solo adición (append-only)",
+        "texto": "Un log que solo crece es la base de la durabilidad: nunca sobrescribes, siempre añades al final. Es la idea de los registros de escritura anticipada (write-ahead log) de Designing Data-Intensive Applications: el pasado no se reescribe; el estado actual se deriva reproduciendo los eventos."
+      },
+      {
+        "titulo": "Abrir en 'a' no es un detalle",
+        "texto": "'w' trunca el archivo: pierdes todo el historial al primer fallo de código. 'a' añade al final y preserva lo anterior. La diferencia entre ambos modos es la diferencia entre un registro confiable y datos perdidos."
+      }
+    ],
+    "modelo_mental": "Estado = plegado (fold) de una secuencia de eventos append-only. Nunca pierdas eventos: son la fuente de verdad.",
+    "invariantes": [
+      "Un registro append-only nunca modifica líneas anteriores.",
+      "Cada línea de JSON Lines es un objeto completo e independiente (una línea = un registro).",
+      "Al leer, una línea corrupta se reporta y se salta: no tumba el proceso.",
+      "UTF-8 explícito al leer y escribir texto.",
+      "Escritura atómica cuando importa: escribe a temporal y reemplaza."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Registro append-only'><rect x='40' y='40' width='90' height='30' rx='4' fill='#287D56'/><rect x='40' y='75' width='90' height='30' rx='4' fill='#287D56'/><rect x='40' y='110' width='90' height='30' rx='4' fill='#287D56'/><text x='85' y='60' text-anchor='middle' fill='#FAF8F5' font-size='11'>evento 1</text><text x='85' y='95' text-anchor='middle' fill='#FAF8F5' font-size='11'>evento 2</text><text x='85' y='130' text-anchor='middle' fill='#FAF8F5' font-size='11'>evento 3</text><rect x='180' y='40' width='90' height='30' rx='4' fill='#FAF8F5' stroke='#C8C2B6'/><rect x='180' y='75' width='90' height='30' rx='4' fill='#FAF8F5' stroke='#C8C2B6'/><rect x='180' y='110' width='90' height='30' rx='4' fill='#FAF8F5' stroke='#C8C2B6'/><text x='225' y='60' text-anchor='middle' fill='#1E2028' font-size='11'>nuevo</text><text x='225' y='95' text-anchor='middle' fill='#1E2028' font-size='11'>nuevo</text><text x='225' y='130' text-anchor='middle' fill='#1E2028' font-size='11'>nuevo</text><line x1='130' y1='80' x2='180' y2='80' stroke='#3A3D4A' stroke-width='2'/><text x='155' y='72' fill='#287D56' font-size='10'>append</text><rect x='330' y='55' width='150' height='70' rx='8' fill='#58498C'/><text x='405' y='82' text-anchor='middle' fill='#FAF8F5' font-size='12'>reproducir</text><text x='405' y='100' text-anchor='middle' fill='#FAF8F5' font-size='11'>→ estado actual</text><line x1='270' y1='90' x2='330' y2='90' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Archivo inexistente al leer: trata como registro vacío o lanza error claro.",
+      "Línea corrupta o vacía en el archivo: se salta y se reporta.",
+      "Ruta con acentos en Windows: siempre encoding='utf-8'.",
+      "Dos procesos escribiendo a la vez: usa locks o un único escritor.",
+      "Modo 'w' por accidente: pérdida total del historial."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Escribir un evento (solo adición)",
+        "explicacion": "Cada evento es una línea JSON independiente. 'a' conserva lo anterior; encoding evita sorpresas.",
+        "codigo": "import json\nfrom pathlib import Path\n\ndef agregar_evento(ruta, evento):\n    linea = json.dumps(evento, ensure_ascii=False)\n    with Path(ruta).open(\"a\", encoding=\"utf-8\") as archivo:\n        archivo.write(linea + \"\\n\")"
+      },
+      {
+        "titulo": "Paso 2 · Leer tolerando datos corruptos",
+        "explicacion": "Un registro viejo puede tener una línea rota: se ignora y se sigue. La lectura no debe depender de que todo esté perfecto.",
+        "codigo": "def leer_eventos(ruta):\n    eventos = []\n    with Path(ruta).open(encoding=\"utf-8\") as archivo:\n        for linea in archivo:\n            linea = linea.strip()\n            if not linea:\n                continue\n            try:\n                eventos.append(json.loads(linea))\n            except json.JSONDecodeError:\n                continue\n    return eventos"
+      },
+      {
+        "titulo": "Paso 3 · Derivar el estado",
+        "explicacion": "El estado no se guarda a mano: se reproduce el registro. Si el registro es correcto, el estado es reconstruible.",
+        "codigo": "def saldo_total(ruta):\n    return sum(e.get(\"monto\", 0) for e in leer_eventos(ruta))"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa agregar_registro(ruta, datos): añade una línea JSON al final del archivo (sin borrar lo anterior) y devuelve cuántas líneas tiene ahora. Y leer_registros(ruta): devuelve la lista de diccionarios, saltando líneas vacías o corruptas; si el archivo no existe, devuelve [].",
+    "plantilla_codigo": "import json\nfrom pathlib import Path\n\n\ndef agregar_registro(ruta, datos):\n    \"\"\"Añade una línea JSON al final y devuelve el total de líneas.\"\"\"\n    pass\n\n\ndef leer_registros(ruta):\n    \"\"\"Lee las líneas JSON válidas; [] si no hay archivo.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "import tempfile, json\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'eventos.jsonl'\n    assert agregar_registro(ruta, {'tipo': 'a', 'n': 1}) == 1, 'El primer registro deja 1 línea'\n    assert agregar_registro(ruta, {'tipo': 'b', 'n': 2}) == 2, 'El segundo registro deja 2 líneas'\n    assert leer_registros(ruta) == [{'tipo': 'a', 'n': 1}, {'tipo': 'b', 'n': 2}], 'Debe leer los dos eventos en orden'",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'nuevo.jsonl'\n    assert leer_registros(ruta) == [], 'Un archivo inexistente debe devolver []'",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'mixto.jsonl'\n    ruta.write_text('{\"a\": 1}\\nlinea rota\\n\\n{\"b\": 2}\\n', encoding='utf-8')\n    assert leer_registros(ruta) == [{'a': 1}, {'b': 2}], 'Debe saltar vacías y corruptas'"
+    ],
+    "pistas": [
+      "Abre con modo 'a', no 'w': 'w' borra el historial.",
+      "Para contar líneas: len(ruta.read_text(...).splitlines()) o cuenta al escribir.",
+      "Envuelve json.loads en try/except json.JSONDecodeError y continúa.",
+      "Comprueba ruta.exists() antes de leer: si no existe, devuelve []."
+    ],
+    "bug_hunt": {
+      "codigo": "def guardar_evento(ruta, evento):\n    with open(ruta, \"w\", encoding=\"utf-8\") as archivo:\n        archivo.write(json.dumps(evento) + \"\\n\")",
+      "pregunta": "Este Cazador de Errores destruye datos. ¿Por qué?",
+      "opciones": [
+        "Abre en modo 'w': cada llamada trunca el archivo y borra los eventos anteriores",
+        "json.dumps no admite diccionarios",
+        "Falta cerrar el archivo",
+        "El encoding debe ser ascii"
+      ],
+      "correcta": 0,
+      "explicacion": "El modo 'w' (write) trunca al abrir. Un registro de eventos debe abrirse en 'a' (append). Este bug es silencioso: el archivo queda válido pero incompleto."
+    }
+  }
+}

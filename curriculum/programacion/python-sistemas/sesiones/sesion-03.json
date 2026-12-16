@@ -1,0 +1,94 @@
+{
+  "id": "sesion-03",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 03",
+  "titulo": "Estado, variables y trazas de ejecución en memoria",
+  "fuentes_consenso": [
+    "Aprende a pensar como un programador",
+    "Python Crash Course",
+    "Introducción a la computación y programación con Python",
+    "De 0 a Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "La rama que nunca se ejecuta porque su condición es imposible se llama…",
+    "opciones": ["Rama muerta", "Bucle infinito", "Excepción", "Iterador"],
+    "correcta": 0,
+    "explicacion": "Una rama muerta es inalcanzable: ninguna combinación de valores cumple su condición. La tabla de verdad la delata."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Una variable es una etiqueta, no una caja",
+        "texto": "En Python, `a = [1, 2]` crea una lista en memoria y pega la etiqueta a. Si haces `b = a`, no copias la lista: pegas una segunda etiqueta al mismo objeto. Mutar por b cambia lo que ves por a. Este es el origen de una enorme familia de errores."
+      },
+      {
+        "titulo": "Trazar es una tabla, no fuerza de voluntad",
+        "texto": "Para cada línea anota el valor de cada variable. Si dos variables apuntan al mismo objeto, anótalo (id compartido). La traza convierte el 'creo que vale X' en un dato verificable."
+      },
+      {
+        "titulo": "Leer los errores de estado",
+        "texto": "IndexError: la posición no existe (recuerda: los índices van de 0 a len - 1). KeyError: la clave no existe. TypeError: operaste tipos incompatibles. Antes de tocar el código, ubica qué variable tenía qué valor en la línea del error."
+      }
+    ],
+    "modelo_mental": "Etiqueta (variable) -> objeto (valor en memoria). Copiar la etiqueta no copia el objeto.",
+    "invariantes": [
+      "Un índice válido cumple 0 <= i < len(secuencia) (o i negativo dentro de rango).",
+      "Si dos nombres comparten objeto, una mutación por uno se ve por el otro.",
+      "Para copiar de forma independiente: lista[:], list(lista), o copy.deepcopy para estructuras anidadas."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Dos etiquetas apuntando a la misma lista'><text x='20' y='50' fill='#1E2028' font-size='14' font-family='monospace'>a</text><text x='20' y='110' fill='#1E2028' font-size='14' font-family='monospace'>b</text><line x1='40' y1='46' x2='150' y2='80' stroke='#58498C' stroke-width='2'/><line x1='40' y1='106' x2='150' y2='80' stroke='#58498C' stroke-width='2'/><rect x='150' y='50' width='180' height='60' rx='8' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='240' y='76' text-anchor='middle' fill='#1E2028' font-size='13'>[1, 2, 3]</text><text x='240' y='96' text-anchor='middle' fill='#C9443E' font-size='10'>un solo objeto en memoria</text><text x='360' y='86' fill='#1E2028' font-size='12'>dos etiquetas,</text><text x='360' y='104' fill='#1E2028' font-size='12'>un mismo objeto</text></svg>",
+    "casos_borde": [
+      "Copias superficiales: lista[:] copia la lista externa pero no las listas internas.",
+      "Argumentos mutables: modificar una lista recibida cambia el estado del llamador.",
+      "Valores por defecto mutables: def f(x=[]) comparte la misma lista entre llamadas."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Traza manual línea por línea",
+        "explicacion": "Antes de ejecutar, predice cada línea. Después compáralo con la realidad: la diferencia entre predicción y realidad es exactamente lo que no entiendes todavía.",
+        "codigo": "a = [1, 2]\nb = a\nb.append(3)   # muta el objeto compartido\nc = a[:]     # copia superficial nueva\nc.append(4)"
+      },
+      {
+        "titulo": "Paso 2 · Verificar con la propia máquina",
+        "explicacion": "En vez de adivinar, pregunta al intérprete. is compara identidad (¿mismo objeto?); == compara contenido.",
+        "codigo": "print(a, b, c)      # [1, 2, 3] [1, 2, 3] [1, 2, 3, 4]\nprint(a is b)       # True\nprint(a is c)       # False\nprint(a == c[:3])   # True (mismo contenido, distinto objeto)"
+      },
+      {
+        "titulo": "Paso 3 · Corregir el bug de alias",
+        "explicacion": "Si querías independencia, copia explícitamente. Si querías compartir, documenta que la función muta su argumento.",
+        "codigo": "def normalizar(registros):\n    limpios = list(registros)   # copia: no muta la original\n    limpios.sort()\n    return limpios"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "traza",
+    "enunciado": "Sigue la traza del programa y responde. Atención: dos variables comparten el mismo objeto.",
+    "tipo": "pasos",
+    "codigo": "a = [1, 2]\nb = a\nb.append(3)\nc = a[:]\nc.append(4)",
+    "pasos": [
+      { "pregunta": "¿Cuántos elementos tiene a después de b.append(3)?", "respuesta": "3", "explicacion": "b es la misma lista que a: la mutación se ve por ambos nombres." },
+      { "pregunta": "¿a is b? Responde V o F", "respuesta": "V", "explicacion": "Son dos etiquetas del mismo objeto en memoria." },
+      { "pregunta": "¿Cuántos elementos tiene c?", "respuesta": "4", "explicacion": "a[:] crea una copia nueva con [1, 2, 3]; append(4) la deja en 4 elementos." },
+      { "pregunta": "¿c is a? Responde V o F", "respuesta": "F", "explicacion": "c es otro objeto: copia superficial, contenido inicial igual." }
+    ],
+    "pistas": [
+      "Dibuja dos etiquetas apuntando a la misma caja después de b = a.",
+      "El slicing a[:] siempre devuelve una lista nueva.",
+      "is pregunta '¿es el mismo objeto?'; == pregunta '¿tienen el mismo contenido?'."
+    ],
+    "bug_hunt": {
+      "codigo": "def ultimo_elemento(lista):\n    return lista[len(lista)]",
+      "pregunta": "Este Cazador de Errores lanza IndexError con cualquier lista no vacía. ¿Cuál es la causa?",
+      "opciones": [
+        "Los índices válidos llegan hasta len(lista) - 1; len(lista) está fuera de rango",
+        "Falta convertir la lista a tupla",
+        "return no funciona con listas",
+        "Hay que usar while en lugar de return"
+      ],
+      "correcta": 0,
+      "explicacion": "Con [10, 20], len es 2 pero los índices válidos son 0 y 1. Soluciones: lista[len(lista) - 1] o, idiomático, lista[-1]."
+    }
+  }
+}

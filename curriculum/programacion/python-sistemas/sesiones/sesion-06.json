@@ -1,0 +1,100 @@
+{
+  "id": "sesion-06",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 01",
+  "titulo": "Secuencias y mutabilidad: listas vs. tuplas y prevención de alias",
+  "fuentes_consenso": [
+    "Python Crash Course",
+    "Fluent Python",
+    "Introducción a la computación y programación con Python",
+    "Grokking Algorithms"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué distingue a una función pura?",
+    "opciones": [
+      "No muta sus argumentos ni produce efectos externos, y su salida depende solo de la entrada",
+      "Siempre devuelve una lista",
+      "Nunca usa print",
+      "Se ejecuta más rápido"
+    ],
+    "correcta": 0,
+    "explicacion": "La pureza es una propiedad del contrato: misma entrada, misma salida, sin efectos observables."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Mutable vs. inmutable",
+        "texto": "Listas, diccionarios y conjuntos son mutables: pueden cambiar sin cambiar de identidad. Tuplas, cadenas y números son inmutables: cualquier 'cambio' crea un objeto nuevo. Las tuplas pueden ser claves de diccionario; las listas no, porque su hash cambiaría."
+      },
+      {
+        "titulo": "Elegir la estructura es una decisión de ingeniería",
+        "texto": "Usa tupla cuando el registro es un valor fijo (coordenada, par clave-valor, fila de un log): comunica 'esto no cambia'. Usa lista cuando habrá una colección que crece o se ordena. Documenta la decisión: el tipo es parte del contrato."
+      },
+      {
+        "titulo": "Alias: dos nombres, un objeto",
+        "texto": "El bug clásico: pasar una lista a una función que la ordena o la añade, y descubrir que la del llamador cambió. Copia explícitamente (list(x), x[:]) o diseña funciones que devuelvan estructuras nuevas."
+      }
+    ],
+    "modelo_mental": "Tupla = registro inmutable de un valor compuesto. Lista = colección mutable. Dict = índice por clave hashable.",
+    "invariantes": [
+      "Una función no muta lo que no documenta que muta.",
+      "Las claves de un diccionario deben ser hashables (inmutables).",
+      "Desempaquetar documenta la forma: producto, cantidad = par.",
+      "Copiar antes de modificar cuando el llamador espera independencia."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Lista mutable y tupla inmutable'><rect x='30' y='40' width='170' height='70' rx='8' fill='#FAF8F5' stroke='#C9443E' stroke-width='2'/><text x='115' y='65' text-anchor='middle' fill='#1E2028' font-size='13'>lista [1, 2]</text><text x='115' y='85' text-anchor='middle' fill='#C9443E' font-size='11'>mutable: append, sort…</text><text x='115' y='100' text-anchor='middle' fill='#1E2028' font-size='10'>no puede ser clave</text><rect x='300' y='40' width='180' height='70' rx='8' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='390' y='65' text-anchor='middle' fill='#1E2028' font-size='13'>tupla (1, 2)</text><text x='390' y='85' text-anchor='middle' fill='#287D56' font-size='11'>inmutable: hashable</text><text x='390' y='100' text-anchor='middle' fill='#1E2028' font-size='10'>sí puede ser clave</text></svg>",
+    "casos_borde": [
+      "Tupla de un elemento: (1,) lleva coma; (1) es solo el número.",
+      "Copia superficial: x[:] no copia listas internas.",
+      "Ordenar con sort() muta; sorted() devuelve nueva.",
+      "Clave de dict con lista: TypeError: unhashable type."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Agregar sin mutar",
+        "explicacion": "Acumular en una estructura nueva mantiene la pureza y evita alias.",
+        "codigo": "def totales(ventas):\n    resultado = {}\n    for producto, cantidad in ventas:\n        resultado[producto] = resultado.get(producto, 0) + cantidad\n    return resultado"
+      },
+      {
+        "titulo": "Paso 2 · Tupla para registros fijos",
+        "explicacion": "Cada venta es (producto, cantidad): un par fijo. Desempaquetarlo en el for documenta la forma.",
+        "codigo": "ventas = [(\"teclado\", 2), (\"mouse\", 1), (\"teclado\", 3)]\nprint(totales(ventas))  # {'teclado': 5, 'mouse': 1}"
+      },
+      {
+        "titulo": "Paso 3 · Comprobar la no-mutación",
+        "explicacion": "Un assert que compara la entrada antes y después convierte la pureza en una prueba ejecutable.",
+        "codigo": "copia = list(ventas)\ntotales(ventas)\nassert ventas == copia"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa totales_por_producto(ventas): recibe una lista de tuplas (producto, cantidad) y devuelve un diccionario producto -> total, sin modificar la lista recibida.",
+    "plantilla_codigo": "def totales_por_producto(ventas):\n    \"\"\"Suma cantidades por producto. No muta ventas.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert totales_por_producto([('A', 2), ('B', 1), ('A', 3)]) == {'A': 5, 'B': 1}, \"Debe acumular las cantidades por producto\"",
+      "assert totales_por_producto([]) == {}, \"Sin ventas debe devolver un diccionario vacío\"",
+      "assert totales_por_producto([('X', 1)]) == {'X': 1}, \"Una sola venta se conserva\"",
+      "datos = [('A', 1), ('A', 2)]\n_ = totales_por_producto(datos)\nassert datos == [('A', 1), ('A', 2)], \"No debes mutar la lista de entrada\""
+    ],
+    "pistas": [
+      "Crea un diccionario vacío al inicio y acumúlalo al final con return.",
+      "Desempaqueta en el for: for producto, cantidad in ventas.",
+      "Usa resultado.get(producto, 0) para no fallar con claves nuevas."
+    ],
+    "bug_hunt": {
+      "codigo": "def agregar(item, carrito=[]):\n    carrito.append(item)\n    return carrito",
+      "pregunta": "¿Qué bug clásico esconde este valor por defecto mutable?",
+      "opciones": [
+        "El valor por defecto [] se crea una sola vez y se comparte entre llamadas: el segundo carrito ya trae al primero",
+        "append devuelve None y rompe el return",
+        "No se puede usar una lista como valor por defecto",
+        "Falta una copia en el return"
+      ],
+      "correcta": 0,
+      "explicacion": "Los valores por defecto se evalúan al definir la función, no en cada llamada. Solución: carrito=None y crear la lista dentro: if carrito is None: carrito = []."
+    }
+  }
+}

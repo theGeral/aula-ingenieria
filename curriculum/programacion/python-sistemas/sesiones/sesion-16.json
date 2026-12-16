@@ -1,0 +1,98 @@
+{
+  "id": "sesion-16",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 01",
+  "titulo": "El Modelo de Datos de Python y los métodos especiales (dunder)",
+  "fuentes_consenso": [
+    "Fluent Python (Luciano Ramalho)",
+    "Inmersión en Python",
+    "Python Programming (3rd Ed.)",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Un Objeto de Valor se compara por…",
+    "opciones": ["Contenido", "Identidad", "Dirección de memoria", "Nombre de la variable"],
+    "correcta": 0,
+    "explicacion": "El valor no tiene identidad propia: dos objetos con el mismo contenido son equivalentes."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Python habla con métodos especiales",
+        "texto": "len(x), x + y, x == y, for i in x e incluso print(x) son protocolos: Python busca métodos 'dunder' (double underscore) en tu objeto. Implementarlos hace que tu clase se integre con el lenguaje en lugar de luchar contra él."
+      },
+      {
+        "titulo": "__repr__ es para depurar; __str__ para el usuario",
+        "texto": "__repr__ debe ser inequívoco y, si es posible, reconstruible: Vector(1, 2). __str__ es la versión legible. Si solo defines uno, define __repr__: es el que aparece en la consola y en las listas."
+      },
+      {
+        "titulo": "__eq__ y __hash__ van de la mano",
+        "texto": "Si defines __eq__ sin __hash__, tu objeto deja de ser hashable (Python pone __hash__ en None). Dos objetos iguales deben tener el mismo hash: si los usas como claves, define ambos."
+      }
+    ],
+    "modelo_mental": "Dunder = tu objeto participando en los protocolos del lenguaje (aritmética, comparación, iteración, contexto).",
+    "invariantes": [
+      "a == b implica hash(a) == hash(b) cuando ambos son hashables.",
+      "__repr__ devuelve un texto inequívoco, idealmente reconstruible.",
+      "__add__ no debe mutar los operandos: devuelve un objeto nuevo.",
+      "Si __eq__ compara por valor, el objeto deja de ser hashable salvo que definas __hash__."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Protocolos dunder'><rect x='200' y='55' width='120' height='40' rx='6' fill='#58498C'/><text x='260' y='80' text-anchor='middle' fill='#FAF8F5' font-size='12'>objeto Vector</text><rect x='20' y='20' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='90' y='40' text-anchor='middle' fill='#1E2028' font-size='11'>len(v) → __len__</text><rect x='20' y='60' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='90' y='80' text-anchor='middle' fill='#1E2028' font-size='11'>v + w → __add__</text><rect x='20' y='100' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='90' y='120' text-anchor='middle' fill='#1E2028' font-size='11'>v == w → __eq__</text><rect x='360' y='20' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='430' y='40' text-anchor='middle' fill='#1E2028' font-size='11'>print(v) → __str__</text><rect x='360' y='60' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='430' y='80' text-anchor='middle' fill='#1E2028' font-size='11'>repr(v) → __repr__</text><rect x='360' y='100' width='140' height='30' rx='5' fill='#FAF8F5' stroke='#3A3D4A'/><text x='430' y='120' text-anchor='middle' fill='#1E2028' font-size='11'>abs(v) → __abs__</text><line x1='160' y1='35' x2='200' y2='60' stroke='#3A3D4A' stroke-width='2'/><line x1='160' y1='75' x2='200' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='160' y1='115' x2='200' y2='90' stroke='#3A3D4A' stroke-width='2'/><line x1='320' y1='60' x2='360' y2='35' stroke='#3A3D4A' stroke-width='2'/><line x1='320' y1='75' x2='360' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='320' y1='90' x2='360' y2='115' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Comparar con otro tipo: __eq__ debe devolver NotImplemented, no False a ciegas.",
+      "Definir __eq__ y olvidar __hash__: el objeto deja de servir como clave.",
+      "Objetos mutables como claves: el hash cambia y el índice se corrompe.",
+      "__repr__ con el id de memoria: imposible de reproducir en un test."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Empezar por __init__ y __repr__",
+        "explicacion": "Sin __repr__, la consola muestra una dirección de memoria inútil. Con él, depurar es leer.",
+        "codigo": "class Vector:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __repr__(self):\n        return f\"Vector({self.x}, {self.y})\""
+      },
+      {
+        "titulo": "Paso 2 · Aritmética y comparación por valor",
+        "explicacion": "__add__ devuelve un Vector nuevo (no muta); __eq__ compara coordenadas y respeta otros tipos.",
+        "codigo": "    def __add__(self, otro):\n        return Vector(self.x + otro.x, self.y + otro.y)\n\n    def __eq__(self, otro):\n        if not isinstance(otro, Vector):\n            return NotImplemented\n        return (self.x, self.y) == (otro.x, otro.y)\n\n    def __abs__(self):\n        return (self.x ** 2 + self.y ** 2) ** 0.5"
+      },
+      {
+        "titulo": "Paso 3 · Verificar el protocolo",
+        "explicacion": "Los asserts usan los operadores normales: si pasan, el objeto habla el idioma de Python.",
+        "codigo": "v = Vector(1, 2) + Vector(3, 4)\nassert v == Vector(4, 6)\nassert repr(Vector(1, 2)) == \"Vector(1, 2)\"\nassert abs(Vector(3, 4)) == 5.0"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa la clase Vector con los métodos especiales: __init__(x, y), __repr__ con formato 'Vector(x, y)', __add__ que sume coordenadas devolviendo otro Vector, __eq__ por valor (NotImplemented si el otro no es Vector) y __abs__ con la longitud euclidiana.",
+    "plantilla_codigo": "class Vector:\n    def __init__(self, x, y):\n        pass\n\n    def __repr__(self):\n        pass\n\n    def __add__(self, otro):\n        pass\n\n    def __eq__(self, otro):\n        pass\n\n    def __abs__(self):\n        pass\n",
+    "pruebas_ocultas": [
+      "assert Vector(1, 2) + Vector(3, 4) == Vector(4, 6), \"La suma debe sumar coordenadas y devolver un Vector\"",
+      "assert repr(Vector(1, 2)) == 'Vector(1, 2)', \"__repr__ debe ser 'Vector(x, y)'\"",
+      "assert abs(Vector(3, 4)) == 5.0, \"La longitud de (3, 4) es 5.0\"",
+      "assert Vector(1, 2) == Vector(1, 2), \"Dos vectores iguales deben comparar iguales\"",
+      "assert Vector(1, 2) != Vector(2, 1), \"Vectores distintos no deben comparar iguales\"",
+      "v = Vector(1, 1)\n_ = v + Vector(2, 2)\nassert v == Vector(1, 1), \"__add__ no debe mutar los operandos\""
+    ],
+    "pistas": [
+      "Guarda x e y en __init__: self.x = x; self.y = y.",
+      "__repr__: return f\"Vector({self.x}, {self.y})\".",
+      "__eq__: comprueba isinstance antes de comparar (self.x, self.y) == (otro.x, otro.y).",
+      "__abs__: (self.x ** 2 + self.y ** 2) ** 0.5."
+    ],
+    "bug_hunt": {
+      "codigo": "class Punto:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\np1 = Punto(1, 2)\np2 = Punto(1, 2)\nprint(p1 == p2)   # False",
+      "pregunta": "¿Por qué p1 == p2 imprime False si tienen los mismos valores?",
+      "opciones": [
+        "Sin __eq__, la comparación usa identidad: son dos objetos distintos en memoria",
+        "Porque los enteros se comparan por referencia",
+        "Porque falta el método __init__",
+        "Porque print convierte a texto"
+      ],
+      "correcta": 0,
+      "explicacion": "El == por defecto de los objetos es 'es el mismo objeto'. Para comparar por valor hay que implementar __eq__ (y __hash__ si se usan como claves)."
+    }
+  }
+}

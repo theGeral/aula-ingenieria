@@ -1,0 +1,617 @@
+/* ============================================================
+   App · enrutador por hash, estado global y control de la interfaz.
+   Rutas:
+     #/                                       Campus
+     #/<catedra>/<asignatura>                 Mapa de mundos
+     #/<catedra>/<asignatura>/<sesion>        Aula en modo foco
+   ============================================================ */
+const App = (() => {
+  const RAIZ = "curriculum/";
+  const cache = new Map();
+  const cursosCargados = new Map();
+  const uiPorSesion = new Map();
+
+  const estado = {
+    manifiesto: null,
+    curso: null,
+    sesion: null,
+    fase: null,
+    ruta: { catedra: null, asignatura: null, sesionId: null },
+    ui: null,
+  };
+
+  function esc(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  async function cargarJson(ruta) {
+    if (cache.has(ruta)) return cache.get(ruta);
+    const respuesta = await fetch(ruta);
+    if (!respuesta.ok) throw new Error(`No se pudo cargar ${ruta} (HTTP ${respuesta.status}). ¿Estás sirviendo la carpeta con un servidor estático?`);
+    const datos = await respuesta.json();
+    cache.set(ruta, datos);
+    return datos;
+  }
+
+  async function manifiesto() {
+    if (!estado.manifiesto) estado.manifiesto = await cargarJson(RAIZ + "manifest.json");
+    return estado.manifiesto;
+  }
+
+  async function cargarCurso(catedraId, asignaturaId) {
+    const datos = await manifiesto();
+    const catedra = datos.catedras.find((c) => c.id === catedraId);
+    const asignatura = catedra?.asignaturas.find((a) => a.id === asignaturaId);
+    if (!catedra || !asignatura) throw new Error("Cátedra o asignatura inexistente.");
+    const curso = await cargarJson(asignatura.curso);
+    cursosCargados.set(`${catedraId}/${asignaturaId}`, curso);
+    return { catedra, asignatura, curso };
+  }
+
+  function baseDeCurso(asignatura) {
+    return asignatura.curso.replace(/curso\.json$/, "");
+  }
+
+  function fasesDisponibles(curso) {
+    return curso.fases.filter((f) => f.disponible).slice().sort((a, b) => a.numero - b.numero);
+  }
+
+  function estadosDe(curso) {
+    const progreso = StorageAdapter.todo();
+    const disponibles = fasesDisponibles(curso);
+    const estados = new Map();
+    for (const fase of curso.fases) {
+      const guardada = progreso.sesiones[fase.id];
+      let valor;
+      if (!fase.disponible) valor = "preparacion";
+      else if (guardada?.estado === "dominado") valor = "dominado";
+      else {
+        const indice = disponibles.findIndex((f) => f.id === fase.id);
+        const previa = indice > 0 ? disponibles[indice - 1] : null;
+        const previaLista = !previa || progreso.sesiones[previa.id]?.estado === "dominado";
+        if (!previaLista) valor = "bloqueado";
+        else if (guardada) valor = "en_curso";
+        else valor = "disponible";
+      }
+      estados.set(fase.id, valor);
+    }
+    return estados;
+  }
+
+  function migas(partes) {
+    const nodo = document.getElementById("migas");
+    if (!nodo) return;
+    nodo.innerHTML = partes
+      .map((parte, indice) => {
+        const contenido = parte.href ? `<a href="${esc(parte.href)}">${esc(parte.texto)}</a>` : `<span>${esc(parte.texto)}</span>`;
+        return (indice ? '<span class="sep">›</span>' : "") + contenido;
+      })
+      .join("");
+  }
+
+  /* ------------------------------ Vistas ------------------------------ */
+  async function vistaCampus() {
+    estado.ruta = { catedra: null, asignatura: null, sesionId: null };
+    estado.curso = null;
+    estado.sesion = null;
+    estado.ui = null;
+    const datos = await manifiesto();
+    const cursos = [];
+    for (const catedra of datos.catedras) {
+      for (const asignatura of catedra.asignaturas) {
+        const curso = await cargarJson(asignatura.curso);
+        cursosCargados.set(`${catedra.id}/${asignatura.id}`, curso);
+        const progreso = StorageAdapter.todo();
+        const disponibles = fasesDisponibles(curso);
+        const dominadas = disponibles.filter((f) => progreso.sesiones[f.id]?.estado === "dominado").length;
+        cursos.push({ clave: `${catedra.id}/${asignatura.id}`, curso, dominadas, total: disponibles.length });
+      }
+    }
+    migas([{ texto: "Campus" }]);
+    document.getElementById("app").innerHTML = Renderer.campus({ manifiesto: datos, cursos, progreso: StorageAdapter.todo() });
+    document.title = "Aula de Ingeniería · Campus";
+  }
+
+  async function vistaMapa(catedraId, asignaturaId) {
+    const { catedra, asignatura, curso } = await cargarCurso(catedraId, asignaturaId);
+    estado.curso = curso;
+    estado.sesion = null;
+    estado.fase = null;
+    estado.ui = null;
+    estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId: null };
+    migas([{ texto: "Campus", href: "#/" }, { texto: catedra.titulo }, { texto: asignatura.titulo }]);
+    document.getElementById("app").innerHTML = Renderer.mapa({ curso, estados: estadosDe(curso) });
+    document.title = `${curso.titulo} · Aula de Ingeniería`;
+  }
+
+  function crearUi(sesion) {
+    return {
+      pizarra: 0,
+      clase: 0,
+      pestana: "laboratorio",
+      codigo: sesion.laboratorio?.plantilla_codigo ?? sesion.tarea_sistemas?.plantilla_codigo ?? "",
+      consola: [],
+      resultados: null,
+      trazaRespuestas: [],
+      trazaResultado: null,
+      bugSeleccion: null,
+      bugComprobado: false,
+      requisitos: new Set(),
+      bitacoraTexto: "",
+      aduanaSeleccion: null,
+      aduanaRespondida: false,
+      carruselActivo: "pizarra",
+      foco: false,
+      mapaMovil: false,
+      ejecutando: false,
+    };
+  }
+
+  async function vistaAula(catedraId, asignaturaId, sesionId) {
+    const { catedra, asignatura, curso } = await cargarCurso(catedraId, asignaturaId);
+    const fase = curso.fases.find((f) => f.id === sesionId);
+    if (!fase) throw new Error(`La sesión ${sesionId} no existe.`);
+    if (!fase.disponible) throw new Error("Esa fase todavía está en preparación.");
+    const estados = estadosDe(curso);
+    if (estados.get(sesionId) === "bloqueado") {
+      history.replaceState(null, "", `#/${catedraId}/${asignaturaId}`);
+      return vistaMapa(catedraId, asignaturaId);
+    }
+
+    const sesion = await cargarJson(baseDeCurso(asignatura) + fase.archivo);
+    estado.curso = curso;
+    estado.sesion = sesion;
+    estado.fase = fase;
+    estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId };
+
+    if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion));
+    estado.ui = uiPorSesion.get(sesionId);
+
+    migas([
+      { texto: "Campus", href: "#/" },
+      { texto: asignatura.titulo, href: `#/${catedraId}/${asignaturaId}` },
+      { texto: sesion.titulo },
+    ]);
+    renderAula();
+    document.title = `${sesion.titulo} · Aula de Ingeniería`;
+
+    const guardada = StorageAdapter.sesion(sesionId);
+    if (!guardada?.aduana && sesion.aduana_repaso) {
+      abrirModal(Renderer.modalAduana({ aduana: sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: estado.ui.aduanaRespondida }));
+    }
+  }
+
+  /* --------------------------- Render y estado --------------------------- */
+  function renderAula() {
+    document.getElementById("app").innerHTML = Renderer.aula({
+      curso: estado.curso,
+      sesion: estado.sesion,
+      fase: estado.fase,
+      estados: estadosDe(estado.curso),
+      guardada: StorageAdapter.sesion(estado.sesion.id),
+      ui: estado.ui,
+    });
+    conectarEditor();
+  }
+
+  function reemplazar(selector, html) {
+    const nodo = document.querySelector(selector);
+    if (nodo) nodo.outerHTML = html;
+  }
+
+  function sincronizarEditor() {
+    const editor = document.getElementById("editor-codigo");
+    if (editor && estado.ui) estado.ui.codigo = editor.value;
+    const bitacora = document.getElementById("bitacora-texto");
+    if (bitacora && estado.ui) estado.ui.bitacoraTexto = bitacora.value;
+  }
+
+  function actualizarEditor() {
+    const editor = document.getElementById("editor-codigo");
+    if (!editor) return;
+    const pre = document.getElementById("editor-resaltado");
+    if (pre) pre.innerHTML = Renderer.resaltar(editor.value) + "\n";
+    const gutter = document.getElementById("editor-gutter");
+    if (gutter) {
+      const total = Math.max(editor.value.split("\n").length, 12);
+      gutter.textContent = Array.from({ length: total }, (_, i) => i + 1).join("\n");
+    }
+  }
+
+  function conectarEditor() {
+    const editor = document.getElementById("editor-codigo");
+    if (!editor) return;
+    actualizarEditor();
+    editor.onscroll = () => {
+      const pre = document.getElementById("editor-resaltado");
+      if (pre) {
+        pre.scrollTop = editor.scrollTop;
+        pre.scrollLeft = editor.scrollLeft;
+      }
+      const gutter = document.getElementById("editor-gutter");
+      if (gutter) gutter.scrollTop = editor.scrollTop;
+    };
+  }
+
+  /* ------------------------------ Modales ------------------------------ */
+  function abrirModal(html) {
+    document.getElementById("modal-raiz").innerHTML = html;
+  }
+
+  function cerrarModal() {
+    document.getElementById("modal-raiz").innerHTML = "";
+  }
+
+  function aviso(titulo, mensaje, tipo = "amarillo") {
+    abrirModal(
+      Renderer.modal({
+        titulo,
+        insignia: Renderer.insignia("AVISO", tipo),
+        cuerpo: `<p>${esc(mensaje)}</p>`,
+        pie: '<button type="button" class="boton boton--primario" data-accion="cerrar-modal">Entendido</button>',
+      })
+    );
+  }
+
+  /* ------------------------------ Acciones ------------------------------ */
+  function moverCarrusel(cual, delta) {
+    if (!estado.ui || !estado.sesion) return;
+    estado.ui.carruselActivo = cual;
+    if (cual === "pizarra") {
+      const total = Renderer.totalPizarra(estado.sesion);
+      estado.ui.pizarra = Math.max(0, Math.min(estado.ui.pizarra + delta, total - 1));
+      reemplazar("#seccion-pizarra", Renderer.pizarra({ sesion: estado.sesion, ui: estado.ui }));
+    } else {
+      const total = Renderer.totalClase(estado.sesion);
+      if (!total) return;
+      estado.ui.clase = Math.max(0, Math.min(estado.ui.clase + delta, total - 1));
+      reemplazar("#seccion-clase", Renderer.claseGuiada({ sesion: estado.sesion, ui: estado.ui }));
+    }
+  }
+
+  async function ejecutarCodigo() {
+    if (!estado.sesion || !estado.ui) return;
+    const lab = estado.sesion.laboratorio || estado.sesion.tarea_sistemas;
+    if (!lab) return;
+    if (estado.ui.ejecutando) return;
+
+    const editor = document.getElementById("editor-codigo");
+    if (editor) estado.ui.codigo = editor.value;
+
+    estado.ui.ejecutando = true;
+    const botonEjecutar = document.querySelector("[data-accion='ejecutar']");
+    if (botonEjecutar) botonEjecutar.disabled = true;
+    estado.ui.consola = [{ tipo: "info", texto: "Ejecutando… (la primera vez se descarga el motor Python; puede tardar unos segundos)" }];
+    reemplazar("#consola", Renderer.consola(estado.ui.consola));
+
+    const motor = RunnerRegistry.obtener(lab.motor);
+    if (!motor) {
+      estado.ui.ejecutando = false;
+      if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = false;
+      estado.ui.consola = [{ tipo: "mal", texto: `No hay motor registrado para "${lab.motor}".` }];
+      reemplazar("#consola", Renderer.consola(estado.ui.consola));
+      return;
+    }
+
+    let resultado;
+    try {
+      resultado = await motor.evaluar({ ...lab, codigo: estado.ui.codigo, pruebas_ocultas: lab.pruebas_ocultas || [] });
+    } catch (error) {
+      resultado = { motor: lab.motor, aprobado: false, salida: "", error: String(error.message || error), diagnostico: "", resultados: [], aviso: null };
+    }
+
+    estado.ui.ejecutando = false;
+    estado.ui.resultados = resultado;
+    const entradas = [];
+    if (resultado.salida) entradas.push({ tipo: "salida", texto: resultado.salida });
+    if (resultado.aviso) entradas.push({ tipo: "aviso", texto: resultado.aviso });
+    if (resultado.error) entradas.push({ tipo: "mal", texto: resultado.error + (resultado.diagnostico ? `\n→ ${resultado.diagnostico}` : "") });
+    if (resultado.aprobado) entradas.push({ tipo: "ok", texto: "APROBADO: todas las pruebas pasaron." });
+    else if (!resultado.error) entradas.push({ tipo: "mal", texto: "FALLÓ: aún hay pruebas sin pasar." });
+    estado.ui.consola = entradas.length ? entradas : [{ tipo: "info", texto: "Sin salida." }];
+
+    StorageAdapter.registrarLaboratorio(estado.sesion.id, resultado.aprobado ? "aprobado" : "fallido");
+    reemplazar("#consola", Renderer.consola(estado.ui.consola));
+    reemplazar("#resultados", Renderer.pruebas(estado.ui.resultados));
+    if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = false;
+  }
+
+  function siguienteFase() {
+    const disponibles = fasesDisponibles(estado.curso);
+    const indice = disponibles.findIndex((f) => f.id === estado.fase.id);
+    return indice >= 0 ? disponibles[indice + 1] || null : null;
+  }
+
+  function irSiguienteFase() {
+    const siguiente = siguienteFase();
+    if (siguiente) location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/${siguiente.id}`;
+  }
+
+  function guardarBitacora() {
+    sincronizarEditor();
+    const texto = (estado.ui.bitacoraTexto || "").trim();
+    if (!texto) {
+      aviso("Bitácora vacía", "Escribe con tus palabras la regla o principio aprendido antes de guardar la partida.");
+      return;
+    }
+    if (estado.fase.tipo === "jefe") {
+      const requisitos = estado.sesion.tarea_sistemas?.requisitos || [];
+      if (requisitos.length && estado.ui.requisitos.size < requisitos.length) {
+        aviso("Requisitos pendientes", `Marca los ${requisitos.length} requisitos del reto antes de guardar (llevas ${estado.ui.requisitos.size}).`);
+        return;
+      }
+    }
+    StorageAdapter.dominar(estado.sesion.id, texto);
+    renderAula();
+    const siguiente = siguienteFase();
+    abrirModal(
+      Renderer.modal({
+        titulo: "¡Fase dominada!",
+        insignia: Renderer.insignia("PARTIDA GUARDADA", "verde"),
+        cuerpo: `<p>Bitácora guardada. ${siguiente ? "La siguiente fase quedó desbloqueada." : "Has completado todo el contenido disponible."}</p>`,
+        pie: `<button type="button" class="boton" data-accion="cerrar-modal">Seguir aquí</button>${siguiente ? '<button type="button" class="boton boton--primario" data-accion="siguiente-fase">Siguiente fase ▸</button>' : ""}`,
+      })
+    );
+  }
+
+  function descargarCartucho() {
+    const blob = new Blob([StorageAdapter.exportar()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = "cartucho-aula-ingenieria.json";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function accionAbrirSesion(elemento) {
+    const id = elemento.dataset.id;
+    if (!id || !estado.ruta.catedra) return;
+    location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/${id}`;
+  }
+
+  function accionRetomar() {
+    const ultima = StorageAdapter.ultima();
+    if (!ultima) return;
+    for (const [clave, curso] of cursosCargados) {
+      const fase = curso.fases.find((f) => f.id === ultima.id);
+      if (fase && fase.disponible) {
+        location.hash = `#/${clave}/${fase.id}`;
+        return;
+      }
+    }
+  }
+
+  function accionPestana(elemento) {
+    sincronizarEditor();
+    estado.ui.pestana = elemento.dataset.pestana;
+    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+  }
+
+  function accionBugOpcion(elemento) {
+    if (estado.ui.bugComprobado) return;
+    estado.ui.bugSeleccion = Number(elemento.dataset.indice);
+    const contenedor = document.getElementById("seccion-laboratorio") || document.getElementById("seccion-jefe");
+    if (contenedor && estado.sesion.laboratorio) {
+      reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    } else if (contenedor && estado.sesion.tarea_sistemas) {
+      reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
+    }
+  }
+
+  function accionBugComprobar() {
+    if (estado.ui.bugSeleccion === null) return;
+    estado.ui.bugComprobado = true;
+    if (estado.sesion.laboratorio) reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    else if (estado.sesion.tarea_sistemas) reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
+  }
+
+  function accionCorregirTraza() {
+    const respuestas = Array.from(document.querySelectorAll("[data-traza]")).map((input) => input.value);
+    estado.ui.trazaRespuestas = respuestas;
+    const runner = RunnerRegistry.obtener("traza");
+    estado.ui.trazaResultado = runner.evaluar(estado.sesion.laboratorio, respuestas);
+    if (estado.ui.trazaResultado.aprobado) StorageAdapter.registrarLaboratorio(estado.sesion.id, "aprobado");
+    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+  }
+
+  function accionAduanaOpcion(elemento) {
+    estado.ui.aduanaSeleccion = Number(elemento.dataset.indice);
+    estado.ui.aduanaRespondida = true;
+    abrirModal(Renderer.modalAduana({ aduana: estado.sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: true }));
+  }
+
+  function accionCerrarAduana() {
+    StorageAdapter.marcarAduana(estado.sesion.id);
+    cerrarModal();
+    renderAula();
+  }
+
+  function manejar(accion, elemento) {
+    switch (accion) {
+      case "ir-campus":
+        location.hash = "#/";
+        break;
+      case "abrir-sesion":
+        accionAbrirSesion(elemento);
+        break;
+      case "retomar":
+        accionRetomar();
+        break;
+      case "exportar":
+        descargarCartucho();
+        break;
+      case "importar":
+        document.getElementById("archivo-cartucho")?.click();
+        break;
+      case "pizarra-siguiente":
+        moverCarrusel("pizarra", 1);
+        break;
+      case "pizarra-anterior":
+        moverCarrusel("pizarra", -1);
+        break;
+      case "clase-siguiente":
+        moverCarrusel("clase", 1);
+        break;
+      case "clase-anterior":
+        moverCarrusel("clase", -1);
+        break;
+      case "pestana":
+        accionPestana(elemento);
+        break;
+      case "bug-opcion":
+        accionBugOpcion(elemento);
+        break;
+      case "bug-comprobar":
+        accionBugComprobar();
+        break;
+      case "corregir-traza":
+        accionCorregirTraza();
+        break;
+      case "ejecutar":
+        ejecutarCodigo();
+        break;
+      case "guardar-bitacora":
+        guardarBitacora();
+        break;
+      case "siguiente-fase":
+        cerrarModal();
+        irSiguienteFase();
+        break;
+      case "foco":
+        sincronizarEditor();
+        estado.ui.foco = !estado.ui.foco;
+        renderAula();
+        break;
+      case "alternar-mapa-movil":
+        document.querySelector(".aula")?.classList.toggle("mapa-abierto");
+        break;
+      case "volver-mapa":
+        location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}`;
+        break;
+      case "abrir-aduana":
+        abrirModal(Renderer.modalAduana({ aduana: estado.sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: estado.ui.aduanaRespondida }));
+        break;
+      case "aduana-opcion":
+        accionAduanaOpcion(elemento);
+        break;
+      case "cerrar-aduana":
+        accionCerrarAduana();
+        break;
+      case "cerrar-modal":
+        cerrarModal();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* ------------------------------ Eventos ------------------------------ */
+  document.addEventListener("click", (evento) => {
+    const elemento = evento.target.closest("[data-accion]");
+    if (!elemento) return;
+    manejar(elemento.dataset.accion, elemento);
+  });
+
+  document.addEventListener("input", (evento) => {
+    if (evento.target.id === "editor-codigo") {
+      estado.ui.codigo = evento.target.value;
+      actualizarEditor();
+    } else if (evento.target.id === "bitacora-texto") {
+      estado.ui.bitacoraTexto = evento.target.value;
+    }
+  });
+
+  document.addEventListener("change", async (evento) => {
+    if (evento.target.matches("[data-accion='requisito']")) {
+      const indice = Number(evento.target.dataset.indice);
+      sincronizarEditor();
+      if (evento.target.checked) estado.ui.requisitos.add(indice);
+      else estado.ui.requisitos.delete(indice);
+      reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
+      return;
+    }
+    if (evento.target.id === "archivo-cartucho") {
+      const archivo = evento.target.files && evento.target.files[0];
+      if (!archivo) return;
+      const texto = await archivo.text();
+      const resultado = StorageAdapter.importar(texto);
+      abrirModal(
+        Renderer.modal({
+          titulo: resultado.ok ? "Cartucho importado" : "No se pudo importar",
+          insignia: Renderer.insignia(resultado.ok ? "OK" : "ERROR", resultado.ok ? "verde" : "rojo"),
+          cuerpo: `<p>${esc(resultado.mensaje)}</p>`,
+          pie: '<button type="button" class="boton boton--primario" data-accion="cerrar-modal">Entendido</button>',
+        })
+      );
+      if (resultado.ok) navegar();
+      evento.target.value = "";
+    }
+  });
+
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") {
+      cerrarModal();
+      return;
+    }
+    if ((evento.ctrlKey || evento.metaKey) && evento.key === "Enter") {
+      if (document.getElementById("editor-codigo")) {
+        evento.preventDefault();
+        ejecutarCodigo();
+      }
+      return;
+    }
+    if (evento.target.id === "editor-codigo" && evento.key === "Tab") {
+      evento.preventDefault();
+      const editor = evento.target;
+      const inicio = editor.selectionStart;
+      const fin = editor.selectionEnd;
+      editor.value = editor.value.slice(0, inicio) + "    " + editor.value.slice(fin);
+      editor.selectionStart = editor.selectionEnd = inicio + 4;
+      estado.ui.codigo = editor.value;
+      actualizarEditor();
+      return;
+    }
+    if (evento.target.matches("input, textarea, select")) return;
+    if (!estado.ruta.sesionId || !estado.ui) return;
+    if (evento.key === "ArrowRight" || evento.key === "ArrowLeft") {
+      const delta = evento.key === "ArrowRight" ? 1 : -1;
+      if (estado.ui.carruselActivo === "clase") moverCarrusel("clase", delta);
+      else moverCarrusel("pizarra", delta);
+    }
+  });
+
+  /* ------------------------------ Router ------------------------------ */
+  async function navegar() {
+    const partes = (location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean);
+    try {
+      if (partes.length === 0) await vistaCampus();
+      else if (partes.length === 2) await vistaMapa(partes[0], partes[1]);
+      else if (partes.length === 3) await vistaAula(partes[0], partes[1], partes[2]);
+      else {
+        location.hash = "#/";
+        return;
+      }
+    } catch (error) {
+      document.getElementById("app").innerHTML = `<div class="ventana"><div class="ventana-cuerpo">
+        <div class="feedback feedback--mal"><strong>No se pudo cargar la vista.</strong><br>${esc(error.message)}</div>
+        <p class="mudo">Recuerda abrir la app desde la carpeta <code>aula-ingenieria</code> con un servidor estático:</p>
+        <pre class="codigo">python -m http.server 8000</pre>
+        <p><a class="boton" href="#/">Volver al campus</a></p>
+      </div></div>`;
+    }
+  }
+
+  window.addEventListener("hashchange", navegar);
+
+  return {
+    iniciar() {
+      navegar();
+    },
+    estado,
+  };
+})();
+
+document.addEventListener("DOMContentLoaded", () => App.iniciar());

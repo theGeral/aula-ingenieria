@@ -1,0 +1,76 @@
+# Aula de Ingeniería · Python & Sistemas
+
+Aula universitaria interactiva de uso personal, con estética Retro 16-bit (Super Famicom) y contenido 100 % en español. Es una plataforma *data-driven*: el motor no sabe nada de Python; todo el contenido vive en `curriculum/`.
+
+## Cómo abrirla
+
+La app carga el currículo con `fetch`, así que necesita un servidor estático (no funciona con doble clic):
+
+```powershell
+cd C:\Users\geral\Documents\Aprendizaje\aula-ingenieria
+python -m http.server 8000
+```
+
+Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel sin configuración extra (todo son rutas relativas y navegación por hash).
+
+## Qué hay dentro
+
+- **Campus** (`#/`): rejilla de cátedras (Programación, Redes, Seguridad, IA), progreso global, retomar última sesión y Exportar/Importar cartucho de progreso.
+- **Mapa de mundos** (`#/programacion/python-sistemas`): 5 mundos y 29 nodos (24 fases + 5 jefes) con estado Bloqueado / Disponible / En curso / Dominado.
+- **El Aula** (`#/programacion/python-sistemas/sesion-01`): Aduana de repaso en modal, La Pizarra en tarjetas secuenciales con diagrama SVG, Clase Guiada paso a paso, Laboratorio (enunciado + Cazador de Errores + pistas a la izquierda; editor con resaltado y consola a la derecha) y Punto de Guardado con bitácora.
+
+### Contenido
+
+- **Mundo 1 completo**: 5 sesiones + Jefe 1 (validador de integridad de registros).
+- **Sesiones representativas** de los Mundos 2-5: `sesion-06`, `sesion-11`, `sesion-16`, `sesion-22`.
+- El resto de fases aparece en el mapa como "En preparación" y se añaden creando su JSON.
+
+## Motores de práctica (`RunnerRegistry`)
+
+- `traza`: evalúa pasos de traza de memoria, tablas de verdad y respuestas numéricas o booleanas.
+- `python`: ejecuta Python real con **Pyodide** (WebAssembly) en un Web Worker con tiempo límite, contra pruebas ocultas, capturando `stdout` y tracebacks, y traduciendo el error a un diagnóstico en español.
+- **Respaldo instantáneo**: si Pyodide no está disponible (sin conexión), un transpilador de un subconjunto de Python a JavaScript evalúa el código. Soporta funciones, ciclos, condicionales, `try/except`, listas, tuplas y diccionarios. **No soporta** clases, imports, archivos ni asincronía: en esos temas el motor lo dice explícitamente.
+
+La primera ejecución necesita conexión para descargar Pyodide desde el CDN.
+
+## Estructura
+
+```
+aula-ingenieria/
+├── index.html
+├── css/sistema-visual.css
+├── js/
+│   ├── app.js                  Enrutador por hash, estado y eventos
+│   ├── renderer.js             Vistas: campus, mapa y aula
+│   ├── storage.js              StorageAdapter (localStorage + cartucho JSON)
+│   └── runners/
+│       ├── registry.js         Registro polimórfico de motores
+│       ├── traza-runner.js     Trazas, lógica y Big-O
+│       ├── python-runner.js    Orquestador Pyodide + respaldo
+│       ├── python-worker.js    Pyodide aislado en Web Worker
+│       └── respaldo.js         Evaluador instantáneo sin Pyodide
+└── curriculum/
+    ├── manifest.json           Índice de cátedras
+    └── programacion/python-sistemas/
+        ├── curso.json          Mundos, fases y metadatos
+        └── sesiones/*.json     Esquema estándar de sesión
+```
+
+## Añadir contenido
+
+1. Crea `sesiones/sesion-XX.json` con el esquema de cualquier sesión existente (`pizarra`, `clase_guiada`, `laboratorio` o `tarea_sistemas`, `aduana_repaso`, `fuentes_consenso`).
+2. Registra la fase en `curso.json` con `"disponible": true`.
+3. Si añades una cátedra nueva, regístrala en `manifest.json`.
+
+No hay build: los JSON se cargan bajo demanda.
+
+## Teclado
+
+- `←` / `→`: avanzar tarjetas de La Pizarra o la Clase Guiada (según la sección activa).
+- `Ctrl + Enter`: ejecutar las pruebas del laboratorio.
+- `Escape`: cerrar modales.
+- `Tab` dentro del editor: inserta 4 espacios.
+
+## Persistencia
+
+El progreso (estado, bitácora, aduana, laboratorio) se guarda en `localStorage` bajo `aula.ingenieria.progreso.v1`. El cartucho exportado es un JSON portable; se puede importar en otro equipo o navegador. `StorageAdapter` es la única capa que toca el almacenamiento: migrar a un backend REST no requiere tocar la UI.

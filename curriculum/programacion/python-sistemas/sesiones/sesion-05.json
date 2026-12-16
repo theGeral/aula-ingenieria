@@ -1,0 +1,100 @@
+{
+  "id": "sesion-05",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 05",
+  "titulo": "Descomposición funcional: funciones puras vs. efectos secundarios",
+  "fuentes_consenso": [
+    "Python Crash Course",
+    "Automate the Boring Stuff with Python",
+    "Inmersión en Python",
+    "Aprende a pensar como un programador"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En un ciclo while, ¿qué elemento garantiza que el ciclo termina?",
+    "opciones": [
+      "El progreso: algo cambia en cada iteración hacia la condición de salida",
+      "El invariante",
+      "El return final",
+      "La inicialización"
+    ],
+    "correcta": 0,
+    "explicacion": "El invariante garantiza la corrección; el progreso garantiza la terminación. Son obligaciones distintas."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Pura: mismo input, mismo output, nada más",
+        "texto": "Una función pura solo depende de sus argumentos y no modifica nada externo: ni archivos, ni listas del llamador, ni pantalla, ni variables globales. Es la pieza más fácil de probar y razonar."
+      },
+      {
+        "titulo": "Efecto secundario: todo lo demás",
+        "texto": "Imprimir, escribir un archivo, mutar un argumento o llamar a la red son efectos secundarios. No son malos: son necesarios. El problema es mezclarlos con el cálculo, porque vuelven la función impredecible y difícil de testear."
+      },
+      {
+        "titulo": "El patrón: núcleo puro + borde impuro",
+        "texto": "Separa el cálculo (puro, testeable) del contacto con el mundo (leer, escribir, imprimir). El borde hace el efecto y el núcleo decide. Así puedes probar el 90% de la lógica con asserts simples."
+      }
+    ],
+    "modelo_mental": "Núcleo puro (decide) + borde impuro (hace). Cuanto más grande el núcleo, más fácil de probar y de reutilizar.",
+    "invariantes": [
+      "Una función pura no muta sus argumentos: los trata como de solo lectura.",
+      "El mismo par de entradas produce siempre la misma salida.",
+      "Los efectos se concentran en las orillas del programa y se declaran en el contrato.",
+      "Si una función imprime, no devuelve lo impreso: son dos responsabilidades."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Núcleo puro rodeado del borde impuro'><rect x='20' y='30' width='480' height='110' rx='10' fill='#FAF8F5' stroke='#C8C2B6' stroke-dasharray='6 4'/><text x='35' y='52' fill='#C9443E' font-size='11'>borde impuro: leer, escribir, imprimir</text><rect x='120' y='65' width='280' height='60' rx='8' fill='#58498C'/><text x='260' y='90' text-anchor='middle' fill='#FAF8F5' font-size='13'>núcleo puro</text><text x='260' y='110' text-anchor='middle' fill='#FAF8F5' font-size='11'>transforma datos sin efectos</text><text x='35' y='145' fill='#287D56' font-size='11'>tests simples: assert igualdad</text></svg>",
+    "casos_borde": [
+      "Listas vacías: el cálculo puro debe definir qué devuelve (None, {}, []) sin lanzar.",
+      "Argumentos mutables: aunque no los modifiques, documenta si los lees o los compartes.",
+      "Funciones que 'parecen puras' pero mutan: sort() muta, sorted() devuelve nueva.",
+      "Efectos ocultos en el print: una función que imprime y además devuelve algo distinto de None confunde."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Detectar la mezcla de responsabilidades",
+        "explicacion": "Esta función calcula y además imprime y muta. Tres responsabilidades en cinco líneas.",
+        "codigo": "def resumen(numeros):\n    numeros.sort()          # muta el argumento\n    promedio = sum(numeros) / len(numeros)\n    print(\"Promedio:\", promedio)  # efecto: pantalla\n    return promedio"
+      },
+      {
+        "titulo": "Paso 2 · Separar núcleo y borde",
+        "explicacion": "El núcleo calcula sin tocar nada; el borde imprime. Cada uno se puede probar y cambiar por separado.",
+        "codigo": "def promedio(numeros):      # puro: no muta, no imprime\n    if not numeros:\n        return None\n    return sum(numeros) / len(numeros)\n\ndef mostrar_promedio(numeros):  # borde: efecto controlado\n    valor = promedio(numeros)\n    print(\"Promedio:\", valor)\n    return valor"
+      },
+      {
+        "titulo": "Paso 3 · Probar el núcleo con asserts",
+        "explicacion": "Sin consola, sin archivos: solo entrada y salida esperada. Esto es lo que ejecutará el motor de práctica.",
+        "codigo": "assert promedio([2, 4]) == 3.0\nassert promedio([]) is None\nassert promedio([5]) == 5.0"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa estadisticas(numeros): devuelve un diccionario con 'minimo', 'maximo' y 'promedio'. No debe modificar la lista recibida (función pura) y, si la lista está vacía, los tres valores son None.",
+    "plantilla_codigo": "def estadisticas(numeros):\n    \"\"\"Devuelve minimo, maximo y promedio sin mutar la lista.\n\n    Lista vacia -> {'minimo': None, 'maximo': None, 'promedio': None}.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert estadisticas([3, 1, 2]) == {'minimo': 1, 'maximo': 3, 'promedio': 2.0}, \"estadisticas([3, 1, 2]) debe dar minimo 1, maximo 3 y promedio 2.0\"",
+      "assert estadisticas([]) == {'minimo': None, 'maximo': None, 'promedio': None}, \"Con lista vacia los tres valores deben ser None\"",
+      "assert estadisticas([7]) == {'minimo': 7, 'maximo': 7, 'promedio': 7.0}, \"Una lista de un elemento repite ese valor\"",
+      "datos = [5, 2, 9]\n_ = estadisticas(datos)\nassert datos == [5, 2, 9], \"estadisticas no debe mutar la lista original\""
+    ],
+    "pistas": [
+      "Empieza con el caso vacío: es el que más bugs esconde.",
+      "min() y max() no mutan; sort() sí. Usa los primeros.",
+      "El promedio de n elementos es sum(numeros) / len(numeros)."
+    ],
+    "bug_hunt": {
+      "codigo": "def ordenar_y_contar(numeros):\n    numeros.sort()\n    return len(numeros)",
+      "pregunta": "La función parece inocente, pero el Cazador detecta un efecto secundario oculto. ¿Cuál?",
+      "opciones": [
+        "numeros.sort() muta la lista del llamador: después de la llamada, su lista cambia de orden",
+        "len no funciona con listas ordenadas",
+        "sort devuelve una lista nueva y desperdicia memoria",
+        "Falta un return explícito"
+      ],
+      "correcta": 0,
+      "explicacion": "sort() ordena in-place. Si querías una función pura, usa sorted(numeros), que devuelve una copia ordenada sin tocar la original."
+    }
+  }
+}

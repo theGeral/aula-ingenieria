@@ -1,0 +1,528 @@
+/* ============================================================
+   Renderer · construye las vistas (campus, mapa de mundos, aula).
+   Devuelve HTML; el estado y los eventos viven en app.js.
+   ============================================================ */
+const Renderer = (() => {
+  const PALABRAS = new Set([
+    "def", "return", "if", "elif", "else", "for", "while", "in", "not", "and", "or",
+    "import", "from", "as", "class", "try", "except", "finally", "raise", "with",
+    "pass", "break", "continue", "lambda", "yield", "assert", "is", "None", "True",
+    "False", "global", "del", "async", "await", "nonlocal",
+  ]);
+  const PATRON = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b)/g;
+
+  function esc(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function resaltar(codigo) {
+    let salida = "";
+    let ultimo = 0;
+    let m;
+    PATRON.lastIndex = 0;
+    const texto = String(codigo ?? "");
+    while ((m = PATRON.exec(texto)) !== null) {
+      salida += esc(texto.slice(ultimo, m.index));
+      const token = m[0];
+      let clase = "";
+      if (token.startsWith("#")) clase = "com";
+      else if (/^["']/.test(token)) clase = "cad";
+      else if (/^\d/.test(token)) clase = "num";
+      else if (PALABRAS.has(token)) clase = /^(None|True|False)$/.test(token) ? "num" : "kw";
+      else if (/^\s*\(/.test(texto.slice(m.index + token.length))) clase = "fn";
+      salida += clase ? `<span class="${clase}">${esc(token)}</span>` : esc(token);
+      ultimo = m.index + token.length;
+    }
+    salida += esc(texto.slice(ultimo));
+    return salida;
+  }
+
+  function codigo(texto) {
+    return `<pre class="codigo"><code>${resaltar(texto)}</code></pre>`;
+  }
+
+  function insignia(texto, tipo = "") {
+    return `<span class="insignia${tipo ? " insignia--" + tipo : ""}">${esc(texto)}</span>`;
+  }
+
+  function ventana({ titulo = "", insignia: bad = "", cuerpo = "", clase = "", id = "", barra = "" }) {
+    return `<section class="ventana ${clase}" ${id ? `id="${id}"` : ""}>
+  ${titulo || bad || barra ? `<div class="ventana-barra">${bad}${titulo ? `<span class="titulo">${esc(titulo)}</span>` : ""}${barra}</div>` : ""}
+  <div class="ventana-cuerpo">${cuerpo}</div>
+</section>`;
+  }
+
+  function barraProgreso(hechos, total, clase = "") {
+    const porcentaje = total > 0 ? Math.round((100 * hechos) / total) : 0;
+    return `<div class="barra-progreso ${clase}" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${hechos}"><span style="width:${porcentaje}%"></span></div>`;
+  }
+
+  const ETIQUETAS_ESTADO = {
+    dominado: "Dominado",
+    disponible: "Disponible",
+    en_curso: "En curso",
+    bloqueado: "Bloqueado",
+    preparacion: "En preparación",
+  };
+
+  const ICONOS_ESTADO = {
+    dominado: "✓",
+    disponible: "▶",
+    en_curso: "◐",
+    bloqueado: "✕",
+    preparacion: "…",
+  };
+
+  function nodoHtml(fase, estado, opciones = {}) {
+    const compacto = Boolean(opciones.compacto);
+    const clases = ["nodo", `nodo--${estado}`];
+    if (fase.tipo === "jefe") clases.push("nodo--jefe");
+    const clicable = estado !== "bloqueado" && estado !== "preparacion";
+    const etiqueta = fase.tipo === "jefe" ? "JEFE" : fase.etiqueta;
+    const titulo = `${ETIQUETAS_ESTADO[estado] || estado}${fase.resumen ? " · " + fase.resumen : ""}`;
+    const contenido = `
+  <span class="etiqueta">${esc(etiqueta)}</span>
+  <span class="info">
+    <strong>${esc(fase.titulo)}</strong>
+    <span>${esc(fase.resumen || "")}</span>
+  </span>
+  <span class="estado-nodo" aria-hidden="true">${ICONOS_ESTADO[estado] || ""} ${ETIQUETAS_ESTADO[estado] || estado}</span>`;
+    if (!clicable) {
+      return `<div class="${clases.join(" ")}" title="${esc(titulo)}" aria-disabled="true">${contenido}</div>`;
+    }
+    return `<button type="button" class="${clases.join(" ")}" title="${esc(titulo)}" data-accion="abrir-sesion" data-id="${esc(fase.id)}" ${compacto ? 'data-compacto="1"' : ""}>${contenido}</button>`;
+  }
+
+  /* ------------------------------ Campus ------------------------------ */
+  function campus({ manifiesto, cursos, progreso }) {
+    const total = cursos.reduce((acc, c) => acc + c.total, 0);
+    const hechas = cursos.reduce((acc, c) => acc + c.dominadas, 0);
+    const ultima = progreso.ultima ? progreso.ultima.id : null;
+
+    const tarjetas = manifiesto.catedras
+      .map((catedra) => {
+        const enlaces = catedra.asignaturas.length
+          ? catedra.asignaturas
+              .map((asignatura) => {
+                const clave = `${catedra.id}/${asignatura.id}`;
+                const datos = cursos.find((c) => c.clave === clave);
+                const avance = datos ? `${datos.dominadas}/${datos.total}` : "";
+                return `<a class="asignatura-enlace" href="#/${esc(clave)}">
+                  <span>${esc(asignatura.titulo)}</span>
+                  <span class="estado">${esc(avance)} ▸</span>
+                </a>`;
+              })
+              .join("")
+          : `<span class="mudo">Sin asignaturas todavía · en preparación</span>`;
+        return `<article class="ventana tarjeta-catedra">
+  <div class="icono" aria-hidden="true">${esc(catedra.icono || "◆")}</div>
+  <h3>${esc(catedra.titulo)}</h3>
+  <p>${esc(catedra.descripcion)}</p>
+  <div class="pie">${enlaces}</div>
+</article>`;
+      })
+      .join("");
+
+    return `
+<div class="panel-progreso-global ventana">
+  ${insignia("PROGRESO GLOBAL", "indigo")}
+  ${barraProgreso(hechas, total)}
+  <span class="dato">${hechas}/${total} fases</span>
+  ${ultima ? `<button class="boton boton--primario boton--pequeno" data-accion="retomar">Retomar última sesión</button>` : ""}
+  <button class="boton boton--pequeno" data-accion="exportar">Exportar cartucho</button>
+  <button class="boton boton--pequeno" data-accion="importar">Importar cartucho</button>
+  <input type="file" id="archivo-cartucho" accept="application/json,.json" class="oculto">
+</div>
+<div class="cabecera-vista">
+  <h1>Campus</h1>
+  <span class="mudo">Elige una cátedra para entrar</span>
+</div>
+<div class="rejilla-catedras">${tarjetas}</div>`;
+  }
+
+  /* --------------------------- Mapa de mundos --------------------------- */
+  function mapa({ curso, estados }) {
+    const bloques = curso.mundos.map((mundo) => {
+      const ids = [...mundo.fases, ...(mundo.jefe ? [mundo.jefe] : [])];
+      const nodos = ids
+        .map((id) => {
+          const fase = curso.fases.find((f) => f.id === id);
+          if (!fase) return "";
+          return nodoHtml(fase, estados.get(id) || "bloqueado");
+        })
+        .join("");
+      return `<section class="ventana mundo">
+  <div class="mundo-encabezado">
+    ${insignia(`MUNDO ${mundo.numero}`, "indigo")}
+    <h2>${esc(mundo.titulo)}</h2>
+    <p class="enfoque">${esc(mundo.enfoque)}</p>
+  </div>
+  <ul class="fases">${nodos}</ul>
+</section>`;
+    });
+    const conectadas = bloques.join('<div class="ruta-conector" aria-hidden="true"><span></span></div>');
+    return `
+<div class="cabecera-vista">
+  <div>
+    ${insignia("ASIGNATURA", "azul")}
+    <h1 style="margin-top:8px">${esc(curso.titulo)}</h1>
+    <p class="mudo" style="margin:0">${esc(curso.descripcion)}</p>
+  </div>
+</div>
+<div class="mundos">${conectadas}</div>`;
+  }
+
+  /* ------------------------------ Aula ------------------------------ */
+  function tarjetasPizarra(pizarra) {
+    const tarjetas = (pizarra.dialogo || []).map(
+      (dialogo, indice) => `
+  <h3><span class="marca-dialogo">DIÁLOGO ${indice + 1}</span> ${esc(dialogo.titulo)}</h3>
+  <div class="lectura"><p>${esc(dialogo.texto)}</p></div>`
+    );
+    if (pizarra.modelo_mental) {
+      tarjetas.push(`<h3><span class="marca-dialogo">MODELO</span> Modelo mental</h3><div class="modelo-mental">${esc(pizarra.modelo_mental)}</div>`);
+    }
+    if (pizarra.diagrama_svg) {
+      tarjetas.push(`<h3><span class="marca-dialogo">DIAGRAMA</span> Diagrama</h3><div class="diagrama">${pizarra.diagrama_svg}</div>`);
+    }
+    if ((pizarra.invariantes || []).length) {
+      tarjetas.push(`<h3><span class="marca-dialogo">INVARIANTES</span> Lo que nunca puede ser falso</h3><ul class="lista-invariantes">${pizarra.invariantes.map((inv) => `<li>${esc(inv)}</li>`).join("")}</ul>`);
+    }
+    if ((pizarra.casos_borde || []).length) {
+      tarjetas.push(`<h3><span class="marca-dialogo">BORDES</span> Casos borde a vigilar</h3><ul class="casos-borde">${pizarra.casos_borde.map((caso) => `<li>${esc(caso)}</li>`).join("")}</ul>`);
+    }
+    return tarjetas;
+  }
+
+  function pizarra({ sesion, ui }) {
+    const tarjetas = tarjetasPizarra(sesion.pizarra);
+    const total = tarjetas.length;
+    const indice = Math.max(0, Math.min(ui.pizarra, total - 1));
+    return `<section class="ventana seccion" id="seccion-pizarra">
+  <div class="seccion-cabecera">
+    ${insignia("LA PIZARRA", "indigo")}
+    <h2>Planteamiento del problema</h2>
+    <span class="contador">${indice + 1} / ${total}</span>
+  </div>
+  <div class="tarjeta-dialogo lectura">
+    ${tarjetas[indice]}
+    <div class="fila" style="justify-content:space-between;margin-top:16px">
+      <button type="button" class="boton boton--pequeno" data-accion="pizarra-anterior" ${indice === 0 ? "disabled" : ""}>◂ Anterior</button>
+      <button type="button" class="boton boton--primario boton--pequeno" data-accion="pizarra-siguiente" ${indice === total - 1 ? "disabled" : ""}>Siguiente ▾</button>
+    </div>
+  </div>
+</section>`;
+  }
+
+  function claseGuiada({ sesion, ui }) {
+    const pasos = sesion.clase_guiada?.pasos || [];
+    if (!pasos.length) return "";
+    const indice = Math.max(0, Math.min(ui.clase, pasos.length - 1));
+    const paso = pasos[indice];
+    return `<section class="ventana seccion" id="seccion-clase">
+  <div class="seccion-cabecera">
+    ${insignia("CLASE GUIADA", "azul")}
+    <h2>De la idea al código limpio</h2>
+    <span class="contador">${indice + 1} / ${pasos.length}</span>
+  </div>
+  <div class="tarjeta-dialogo lectura">
+    <h3>${esc(paso.titulo)}</h3>
+    <p>${esc(paso.explicacion)}</p>
+    ${paso.codigo ? codigo(paso.codigo) : ""}
+    <div class="fila" style="justify-content:space-between;margin-top:16px">
+      <button type="button" class="boton boton--pequeno" data-accion="clase-anterior" ${indice === 0 ? "disabled" : ""}>◂ Anterior</button>
+      <button type="button" class="boton boton--primario boton--pequeno" data-accion="clase-siguiente" ${indice === pasos.length - 1 ? "disabled" : ""}>Siguiente ▾</button>
+    </div>
+  </div>
+</section>`;
+  }
+
+  function editor(codigoInicial) {
+    const lineas = String(codigoInicial || "").split("\n").length;
+    const gutter = Array.from({ length: Math.max(lineas, 12) }, (_, i) => i + 1).join("\n");
+    return `<div class="editor-caja">
+  <div class="editor-gutter" id="editor-gutter">${gutter}</div>
+  <div class="editor-area">
+    <pre class="editor-resaltado" id="editor-resaltado" aria-hidden="true">${resaltar(codigoInicial)}</pre>
+    <textarea class="editor-texto" id="editor-codigo" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Editor de código">${esc(codigoInicial)}</textarea>
+  </div>
+</div>`;
+  }
+
+  function consola(entradas) {
+    const lista = entradas && entradas.length ? entradas : [{ tipo: "info", texto: "La consola está vacía. Ejecuta tu código para ver el resultado." }];
+    return `<div class="consola" id="consola" aria-live="polite">
+  <div class="titulo-consola">CONSOLA</div>
+  ${lista.map((e) => `<div class="linea-${esc(e.tipo)}">${esc(e.texto)}</div>`).join("")}
+</div>`;
+  }
+
+  function pruebas(resultado) {
+    if (!resultado) return `<div id="resultados"></div>`;
+    const motor = resultado.motor === "pyodide" ? "Pyodide (Python real)" : resultado.motor === "respaldo" ? "Motor de respaldo" : "";
+    const filas = (resultado.resultados || [])
+      .map(
+        (r, i) => `<div class="prueba prueba--${r.ok ? "ok" : "mal"}">
+  <span class="marca">${r.ok ? "✓" : "✗"}</span>
+  <span class="texto">Prueba ${i + 1}${r.ok ? " superada" : " fallida"}${r.error ? `<span class="detalle">${esc(r.error)}</span>` : ""}</span>
+</div>`
+      )
+      .join("");
+    return `<div id="resultados" style="margin-top:10px">
+  ${resultado.aprobado ? `<div class="feedback feedback--ok">${insignia("APROBADO", "verde")} Todas las pruebas pasaron${motor ? ` · ${esc(motor)}` : ""}.</div>` : `<div class="feedback feedback--mal">${insignia("FALLÓ", "rojo")} Aún hay pruebas sin pasar${motor ? ` · ${esc(motor)}` : ""}.</div>`}
+  ${resultado.aviso ? `<div class="feedback feedback--aviso">${esc(resultado.aviso)}</div>` : ""}
+  ${resultado.error ? `<div class="feedback feedback--mal"><strong>Error:</strong> ${esc(resultado.error)}${resultado.diagnostico ? `<br><em>${esc(resultado.diagnostico)}</em>` : ""}</div>` : ""}
+  ${filas}
+</div>`;
+  }
+
+  function laboratorioTraza({ laboratorio, ui }) {
+    const pasos = laboratorio.pasos || [];
+    const resultado = ui.trazaResultado;
+    const filas = pasos
+      .map((paso, indice) => {
+        const revision = resultado ? resultado.pasos[indice] : null;
+        const clase = revision ? (revision.ok ? "feedback--ok" : "feedback--mal") : "";
+        return `<div class="${clase}" style="margin:10px 0;padding:10px 12px;border-radius:6px">
+  <label for="traza-${indice}" style="display:block;font-weight:700;margin-bottom:6px">${esc(paso.pregunta)}</label>
+  <input class="campo" id="traza-${indice}" data-traza="${indice}" value="${esc(ui.trazaRespuestas[indice] || "")}" autocomplete="off">
+  ${revision ? `<div style="margin-top:6px;font-size:0.85rem">${revision.ok ? "✓ Correcto." : `✗ Esperado: <strong>${esc(revision.esperada)}</strong> · Tú: ${esc(revision.dada || "(vacío)")}`} ${esc(revision.explicacion)}</div>` : ""}
+</div>`;
+      })
+      .join("");
+    return `${codigo(laboratorio.codigo || "")}
+${filas}
+<button type="button" class="boton boton--primario" data-accion="corregir-traza">Corregir traza</button>
+${resultado ? `<div class="feedback ${resultado.aprobado ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">${resultado.aprobado ? "Traza completa: todos los pasos son correctos." : "Hay pasos incorrectos: revisa la tabla de memoria y vuelve a intentar."}</div>` : ""}`;
+  }
+
+  function bugHunt({ bug, ui }) {
+    if (!bug) return `<p class="mudo">Sin Cazador de Errores en esta sesión.</p>`;
+    const opciones = (bug.opciones || [])
+      .map((opcion, indice) => {
+        let clase = "";
+        if (ui.bugComprobado) {
+          if (indice === bug.correcta) clase = "elegida-ok";
+          else if (indice === ui.bugSeleccion) clase = "elegida-mal";
+        } else if (indice === ui.bugSeleccion) {
+          clase = "elegida-ok";
+        }
+        return `<button type="button" class="aduana-opcion ${clase}" data-accion="bug-opcion" data-indice="${indice}" ${ui.bugComprobado ? "disabled" : ""}>${String.fromCharCode(65 + indice)}) ${esc(opcion)}</button>`;
+      })
+      .join("");
+    return `${codigo(bug.codigo)}
+<p><strong>${esc(bug.pregunta)}</strong></p>
+<div class="aduana-opciones">${opciones}</div>
+<button type="button" class="boton boton--primario boton--pequeno" data-accion="bug-comprobar" ${ui.bugSeleccion === null || ui.bugComprobado ? "disabled" : ""}>Comprobar diagnóstico</button>
+${ui.bugComprobado ? `<div class="feedback ${ui.bugSeleccion === bug.correcta ? "feedback--ok" : "feedback--mal"}" style="margin-top:10px">${ui.bugSeleccion === bug.correcta ? "✓ Diagnóstico correcto." : "✗ Ese no es el fallo principal."} ${esc(bug.explicacion)}</div>` : ""}`;
+  }
+
+  function pistasAcordeon(pistas) {
+    if (!pistas || !pistas.length) return "";
+    return `<details class="acordeon"><summary>Pistas progresivas (${pistas.length})</summary><div class="acordeon-cuerpo"><ol>${pistas.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div></details>`;
+  }
+
+  function laboratorio({ sesion, ui }) {
+    const lab = sesion.laboratorio;
+    if (!lab) return "";
+    const esPython = lab.motor === "python";
+    const izquierda =
+      esPython
+        ? `<div class="pestanas" role="tablist">
+  <button type="button" class="pestana" role="tab" aria-selected="${ui.pestana === "laboratorio"}" data-accion="pestana" data-pestana="laboratorio">Laboratorio</button>
+  <button type="button" class="pestana" role="tab" aria-selected="${ui.pestana === "cazador"}" data-accion="pestana" data-pestana="cazador">Cazador de Errores</button>
+</div>
+${ui.pestana === "cazador" ? bugHunt({ bug: lab.bug_hunt, ui }) : `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>${pistasAcordeon(lab.pistas)}`}`
+        : `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>
+${pistasAcordeon(lab.pistas)}
+<div style="margin-top:16px">${bugHunt({ bug: lab.bug_hunt, ui })}</div>`;
+
+    const derecha = esPython
+      ? `${editor(ui.codigo)}
+<div class="editor-acciones">
+  <button type="button" class="boton boton--exito" data-accion="ejecutar">▶ Ejecutar pruebas</button>
+  <span class="ayuda">Ctrl + Enter también ejecuta</span>
+</div>
+${consola(ui.consola)}
+${pruebas(ui.resultados)}`
+      : laboratorioTraza({ laboratorio: lab, ui });
+
+    return `<section class="ventana seccion" id="seccion-laboratorio">
+  <div class="seccion-cabecera">
+    ${insignia("LABORATORIO", "amarillo")}
+    <h2>Práctica interactiva</h2>
+    ${insignia(esPython ? "MOTOR PYTHON" : "MOTOR TRAZA", esPython ? "azul" : "indigo")}
+  </div>
+  <div class="laboratorio">
+    <div class="lab-izquierda">${izquierda}</div>
+    <div class="lab-derecha">${derecha}</div>
+  </div>
+</section>`;
+  }
+
+  function tareaSistemas({ sesion, ui }) {
+    const tarea = sesion.tarea_sistemas;
+    if (!tarea) return "";
+    const requisitos = tarea.requisitos || [];
+    const cumplidos = requisitos.filter((_, i) => ui.requisitos.has(i)).length;
+    const lista = requisitos
+      .map(
+        (requisito, indice) => `<li class="${ui.requisitos.has(indice) ? "cumplido" : ""}">
+  <input type="checkbox" id="req-${indice}" data-accion="requisito" data-indice="${indice}" ${ui.requisitos.has(indice) ? "checked" : ""}>
+  <label for="req-${indice}">${esc(requisito)}</label>
+</li>`
+      )
+      .join("");
+    return `<section class="ventana seccion" id="seccion-jefe">
+  <div class="seccion-cabecera">
+    ${insignia("JEFE DE MUNDO", "rojo")}
+    <h2>${esc(tarea.titulo)}</h2>
+  </div>
+  <div class="laboratorio">
+    <div class="lab-izquierda">
+      <div class="lectura"><p>${esc(tarea.enunciado)}</p></div>
+      <div class="integridad">
+        <span class="dato">INTEGRIDAD</span>
+        ${barraProgreso(cumplidos, requisitos.length)}
+        <span class="dato">${cumplidos}/${requisitos.length}</span>
+      </div>
+      <h3 style="font-size:0.95rem;margin-top:14px">Requisitos del reto</h3>
+      <ul class="lista-requisitos">${lista}</ul>
+      ${pistasAcordeon(tarea.pistas)}
+    </div>
+    <div class="lab-derecha">
+      ${editor(ui.codigo)}
+      <div class="editor-acciones">
+        <button type="button" class="boton boton--exito" data-accion="ejecutar">▶ Ejecutar pruebas</button>
+        <span class="ayuda">Ctrl + Enter también ejecuta</span>
+      </div>
+      ${consola(ui.consola)}
+      ${pruebas(ui.resultados)}
+    </div>
+  </div>
+</section>`;
+  }
+
+  function bitacora({ sesion, guardada, ui }) {
+    if (guardada && guardada.estado === "dominado") {
+      return `<section class="ventana seccion bitacora" id="seccion-bitacora">
+  <div class="seccion-cabecera">${insignia("PUNTO DE GUARDADO", "verde")}<h2>Bitácora de ingeniería</h2></div>
+  <div class="ventana-cuerpo">
+    <div class="feedback feedback--ok">${insignia("FASE DOMINADA", "verde")} Guardada${guardada.fecha ? ` el ${esc(guardada.fecha.slice(0, 10))}` : ""}.</div>
+    <blockquote class="modelo-mental">${esc(guardada.bitacora || "(sin bitácora)")}</blockquote>
+    <button type="button" class="boton boton--primario" data-accion="siguiente-fase">Ir a la siguiente fase ▸</button>
+  </div>
+</section>`;
+    }
+    return `<section class="ventana seccion bitacora" id="seccion-bitacora">
+  <div class="seccion-cabecera">${insignia("PUNTO DE GUARDADO", "amarillo")}<h2>Estación de guardado</h2></div>
+  <div class="ventana-cuerpo">
+    <p class="lectura" style="margin-top:0">Antes de guardar la partida, explica con tus palabras la regla o principio que aprendiste. Es la diferencia entre reconocer y saber.</p>
+    <label class="etiqueta-campo" for="bitacora-texto">Tu regla o principio, en tus palabras</label>
+    <textarea class="campo" id="bitacora-texto" rows="5" placeholder="Con mis palabras: ...">${esc(ui.bitacoraTexto || "")}</textarea>
+    <div class="pie">
+      <span class="mudo">Guardar desbloquea la siguiente fase.</span>
+      <button type="button" class="boton boton--exito" data-accion="guardar-bitacora">Guardar partida</button>
+    </div>
+  </div>
+</section>`;
+  }
+
+  function aduana({ sesion, guardada }) {
+    const aduana = sesion.aduana_repaso;
+    if (!aduana) return "";
+    return `<section class="ventana seccion" id="seccion-aduana">
+  <div class="seccion-cabecera">${insignia("ADUANA DE REPASO", guardada?.aduana ? "verde" : "amarillo")}<h2>Encuentro de entrada</h2></div>
+  <div class="ventana-cuerpo fila" style="justify-content:space-between">
+    <span class="mudo">${guardada?.aduana ? "Aduana superada. El aula está abierta." : "Un micro-reto de diagnóstico antes de la clase nueva."}</span>
+    ${guardada?.aduana ? "" : `<button type="button" class="boton boton--primario boton--pequeno" data-accion="abrir-aduana">Abrir aduana</button>`}
+  </div>
+</section>`;
+  }
+
+  function aula({ curso, sesion, fase, estados, guardada, ui }) {
+    const compacto = curso.fases
+      .filter((f) => f.mundo === fase.mundo)
+      .map((f) => nodoHtml(f, estados.get(f.id) || "bloqueado", { compacto: true }))
+      .join("");
+    const esJefe = fase.tipo === "jefe";
+    return `<div class="aula ${ui.foco ? "modo-foco" : ""} ${ui.mapaMovil ? "mapa-abierto" : ""}">
+  <aside class="ventana mapa-lateral" aria-label="Mapa del mundo">
+    <div class="mundo-encabezado">
+      ${insignia(`MUNDO ${fase.mundo}`, "indigo")}
+      <h2>${esc(curso.mundos.find((m) => m.numero === fase.mundo)?.titulo || "Mapa")}</h2>
+    </div>
+    <ul class="fases">${compacto}</ul>
+    <div style="padding:10px"><button type="button" class="boton boton--pequeno" data-accion="volver-mapa" style="width:100%">◂ Mapa completo</button></div>
+  </aside>
+  <div class="aula-contenido">
+    <header class="ventana sesion-cabecera">
+      <div class="fila">
+        ${insignia(sesion.mundo_fase, "indigo")}
+        ${guardada?.estado === "dominado" ? insignia("DOMINADA", "verde") : insignia(esJefe ? "JEFE FINAL" : "SESIÓN", "azul")}
+        ${guardada?.laboratorio === "aprobado" ? insignia("LAB APROBADO", "verde") : ""}
+        <span style="margin-left:auto" class="fila">
+          <button type="button" class="boton boton--pequeno" data-accion="foco">${ui.foco ? "Salir de modo foco" : "Modo foco"}</button>
+          <button type="button" class="boton boton--pequeno boton--mapa-movil" data-accion="alternar-mapa-movil">Mapa</button>
+        </span>
+      </div>
+      <h1>${esc(sesion.titulo)}</h1>
+      <div class="fuentes">${(sesion.fuentes_consenso || []).map((f) => `<span class="fuente-chip">${esc(f)}</span>`).join("")}</div>
+    </header>
+    ${aduana({ sesion, guardada })}
+    ${pizarra({ sesion, ui })}
+    ${claseGuiada({ sesion, ui })}
+    ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui })}
+    ${bitacora({ sesion, guardada, ui })}
+  </div>
+</div>`;
+  }
+
+  /* ------------------------------ Modales ------------------------------ */
+  function modal({ titulo = "", insignia: bad = "", cuerpo = "", pie = "", id = "modal-principal" }) {
+    return `<div class="velo" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
+  <div class="ventana modal" id="${esc(id)}">
+    <div class="ventana-barra">${bad}<span class="titulo">${esc(titulo)}</span></div>
+    <div class="ventana-cuerpo">${cuerpo}<div class="modal-pie">${pie}</div></div>
+  </div>
+</div>`;
+  }
+
+  function modalAduana({ aduana, seleccion, respondida }) {
+    const opciones = (aduana.opciones || [])
+      .map((opcion, indice) => {
+        let clase = "";
+        if (respondida) {
+          if (indice === aduana.correcta) clase = "elegida-ok";
+          else if (indice === seleccion) clase = "elegida-mal";
+        } else if (indice === seleccion) {
+          clase = "elegida-ok";
+        }
+        return `<button type="button" class="aduana-opcion ${clase}" data-accion="aduana-opcion" data-indice="${indice}" ${respondida ? "disabled" : ""}>${String.fromCharCode(65 + indice)}) ${esc(opcion)}</button>`;
+      })
+      .join("");
+    return modal({
+      titulo: "Aduana de repaso",
+      insignia: insignia("1 MINUTO", "amarillo"),
+      cuerpo: `<p style="margin-top:0"><strong>${esc(aduana.pregunta)}</strong></p>
+<div class="aduana-opciones">${opciones}</div>
+${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback--ok" : "feedback--mal"}">${seleccion === aduana.correcta ? "✓ Correcto." : "✗ No exactamente."} ${esc(aduana.explicacion)}</div>` : `<p class="mudo">Elige una opción para diagnosticar tu punto de partida.</p>`}`,
+      pie: respondida
+        ? `<button type="button" class="boton boton--primario" data-accion="cerrar-aduana">Entrar al aula</button>`
+        : `<button type="button" class="boton" data-accion="cerrar-modal">Después</button>`,
+      id: "modal-aduana",
+    });
+  }
+
+  function totalPizarra(sesion) {
+    return tarjetasPizarra(sesion.pizarra).length;
+  }
+
+  function totalClase(sesion) {
+    return (sesion.clase_guiada?.pasos || []).length;
+  }
+
+  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, totalPizarra, totalClase, resaltar, insignia };
+})();
+
+window.Renderer = Renderer;

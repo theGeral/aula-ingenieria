@@ -1,0 +1,95 @@
+{
+  "id": "sesion-04",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 04",
+  "titulo": "Control de flujo e invariantes de ciclo",
+  "fuentes_consenso": [
+    "Python Crash Course",
+    "Automate the Boring Stuff with Python",
+    "Lógica de programación",
+    "Inmersión en Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Tras `b = a` (con a una lista), ¿qué devuelve `a is b`?",
+    "opciones": ["True: misma referencia", "False: son copias", "Depende del contenido", "Lanza TypeError"],
+    "correcta": 0,
+    "explicacion": "La asignación copia la etiqueta, no el objeto. is compara identidad, y ambas etiquetas apuntan al mismo objeto."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Todo ciclo tiene cuatro partes",
+        "texto": "Inicialización (estado antes de entrar), condición (cuándo seguir), cuerpo (el trabajo) y progreso (algo cambia para acercarse a la salida). Si falta el progreso, el ciclo es infinito; si la condición es contradictoria, es un ciclo muerto."
+      },
+      {
+        "titulo": "El invariante es la promesa del ciclo",
+        "texto": "Un invariante de ciclo es una afirmación verdadera antes de cada iteración. Ejemplo: al sumar 1..n, 'total = suma de los números ya recorridos'. Si tu código rompe el invariante, aunque termine, el resultado será incorrecto."
+      },
+      {
+        "titulo": "Depurar bucles: tres preguntas",
+        "texto": "1) ¿Se alcanza la condición de salida para todos los valores de entrada? 2) ¿Cada iteración cambia algo hacia esa salida? 3) ¿El invariante se mantiene al inicio y al final de cada vuelta? Con estas tres preguntas se encuentran la mayoría de los bugs de bucles."
+      }
+    ],
+    "modelo_mental": "Ciclo correcto = termina (progreso) + no miente (invariante) + sale cuando debe (condición).",
+    "invariantes": [
+      "Antes de entrar al ciclo, la inicialización hace verdadero el invariante.",
+      "Cada iteración preserva el invariante.",
+      "Al salir, el invariante + la negación de la condición demuestran la postcondición."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Flujo de un ciclo while con invariante'><rect x='30' y='20' width='140' height='40' rx='6' fill='#2B6CB0'/><text x='100' y='45' text-anchor='middle' fill='#FAF8F5' font-size='12'>inicialización</text><rect x='30' y='90' width='140' height='40' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='100' y='115' text-anchor='middle' fill='#1E2028' font-size='12'>¿condición?</text><rect x='250' y='90' width='140' height='40' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='320' y='115' text-anchor='middle' fill='#1E2028' font-size='12'>cuerpo + progreso</text><rect x='250' y='20' width='140' height='40' rx='6' fill='#287D56'/><text x='320' y='45' text-anchor='middle' fill='#FAF8F5' font-size='12'>resultado</text><line x1='100' y1='60' x2='100' y2='90' stroke='#3A3D4A' stroke-width='2'/><line x1='170' y1='110' x2='250' y2='110' stroke='#3A3D4A' stroke-width='2'/><line x1='320' y1='90' x2='320' y2='60' stroke='#287D56' stroke-width='2'/><line x1='320' y1='130' x2='100' y2='130' stroke='#3A3D4A' stroke-width='2'/><line x1='100' y1='130' x2='100' y2='130' stroke='#3A3D4A' stroke-width='2'/><text x='410' y='110' fill='#1E2028' font-size='11'>si condición:</text><text x='410' y='126' fill='#1E2028' font-size='11'>repetir y progresar</text><text x='190' y='70' fill='#C9443E' font-size='11'>invariante verdadero</text></svg>",
+    "casos_borde": [
+      "Cero iteraciones: la condición es falsa desde el inicio (límite 0 o negativo).",
+      "Una sola iteración: el límite justo en el primer valor.",
+      "Actualización antes o después de usar el acumulador: cambia el resultado.",
+      "Bucle infinito: el progreso no acerca a la condición de salida."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Contrato del acumulador",
+        "explicacion": "Problema: sumar 1..n. Contrato: recibe un entero; devuelve la suma; con n <= 0 devuelve 0. Invariante propuesto: total = suma de 1..actual-1.",
+        "codigo": "def sumar_hasta(limite):\n    # post: suma de 1..limite; 0 si limite <= 0\n    # inv:  total = 1 + 2 + ... + (actual - 1)\n    total = 0\n    actual = 1"
+      },
+      {
+        "titulo": "Paso 2 · Ciclo que mantiene el invariante",
+        "explicacion": "Cada vuelta suma actual y lo incrementa: el invariante se preserva y el valor actual crece hacia limite + 1.",
+        "codigo": "    while actual <= limite:\n        total = total + actual   # preserva el invariante\n        actual = actual + 1     # progreso\n    return total"
+      },
+      {
+        "titulo": "Paso 3 · Demostración de la postcondición",
+        "explicacion": "Al salir, actual = limite + 1, y por el invariante total = 1 + ... + limite. La condición falsa + invariante verdadero prueban la postcondición.",
+        "codigo": "print(sumar_hasta(5))    # 15 = 1+2+3+4+5\nprint(sumar_hasta(0))    # 0: cero iteraciones\nprint(sumar_hasta(-3))   # 0"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa sumar_hasta(limite): suma los enteros de 1 a limite inclusive y devuelve 0 si limite <= 0. Escribe un while que mantenga el invariante total = suma de 1..actual-1.",
+    "plantilla_codigo": "def sumar_hasta(limite):\n    \"\"\"Suma 1..limite. Devuelve 0 si limite <= 0.\"\"\"\n    total = 0\n    actual = 1\n    # escribe aquí tu ciclo while\n    pass\n",
+    "pruebas_ocultas": [
+      "assert sumar_hasta(5) == 15, \"sumar_hasta(5) debe devolver 15\"",
+      "assert sumar_hasta(1) == 1, \"sumar_hasta(1) debe devolver 1\"",
+      "assert sumar_hasta(0) == 0, \"sumar_hasta(0) debe devolver 0\"",
+      "assert sumar_hasta(-3) == 0, \"sumar_hasta(-3) debe devolver 0\"",
+      "assert sumar_hasta(100) == 5050, \"sumar_hasta(100) debe devolver 5050\""
+    ],
+    "pistas": [
+      "La condición del while debe comparar actual con limite.",
+      "Dentro del ciclo: acumula actual en total y luego incrementa actual.",
+      "El caso limite <= 0 no necesita un if: el while simplemente no entra."
+    ],
+    "bug_hunt": {
+      "codigo": "def contar_hasta(n):\n    i = 1\n    total = 0\n    while i <= n:\n        total = total + i\n    return total",
+      "pregunta": "Este ciclo no termina nunca con n >= 1. ¿Qué falta?",
+      "opciones": [
+        "Actualizar i dentro del ciclo para acercarse a la condición de salida",
+        "Cambiar while por for obligatoriamente",
+        "Inicializar total en 1",
+        "Poner return dentro del while"
+      ],
+      "correcta": 0,
+      "explicacion": "El progreso es parte del contrato del ciclo: si i nunca cambia, la condición i <= n nunca deja de ser verdadera. Añade i = i + 1 al cuerpo."
+    }
+  }
+}
