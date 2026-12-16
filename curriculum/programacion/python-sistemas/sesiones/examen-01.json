@@ -1,0 +1,31 @@
+{
+  "id": "examen-01",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · EXAMEN",
+  "titulo": "Examen del Mundo 1 · Certificación integradora",
+  "fuentes_consenso": [
+    "Python Crash Course",
+    "Aprende a pensar como un programador",
+    "Grokking Algorithms",
+    "Lógica de programación"
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Sin pistas. Implementa es_balanceado(texto): devuelve True si los paréntesis (), corchetes [] y llaves {} de un texto están correctamente abiertos y cerrados (cada cierre corresponde al último abierto), y False en caso contrario. Los demás caracteres se ignoran. Texto vacío es válido. Integra contrato, condiciones, estado (pila) e invariante de ciclo: en todo momento la pila no está vacía si vas a cerrar, y el último abierto debe coincidir.",
+    "plantilla_codigo": "def es_balanceado(texto):\n    \"\"\"Devuelve True si (), [] y {} estan balanceados.\n\n    Pre:  texto es un str (puede ser vacio).\n    Post: True si cada cierre corresponde al ultimo abierto.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert es_balanceado('([]{})'), \"Los anidamientos correctos son True\"",
+      "assert es_balanceado(''), \"El texto vacio es valido\"",
+      "assert not es_balanceado('(()'), \"Un abierto sin cerrar es False\"",
+      "assert not es_balanceado('(]'), \"El cierre debe coincidir con el tipo del ultimo abierto\"",
+      "assert es_balanceado('texto (con) [varias] {llaves}'), \"Los caracteres que no son delimitadores se ignoran\"",
+      "assert not es_balanceado(')('), \"Un cierre sin abierto previo es False\"",
+      "assert es_balanceado('[{()}]'), \"Anidamiento profundo correcto\"",
+      "assert not es_balanceado('[(])'), \"El orden importa: el ] cierra un [ aunque haya un ( pendiente\""
+    ],
+    "solucion_razonada": {
+      "explicacion": "Una pila mantiene el invariante 'pila = delimitadores abiertos sin cerrar'. Al abrir se apila; al cerrar, si la pila está vacía o el tope no coincide, el invariante se rompe y el resultado es False. Al final, solo es válido si la pila quedó vacía. Es O(n) en tiempo y O(n) en el peor caso de memoria.",
+      "codigo": "def es_balanceado(texto):\n    pares = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    abiertas = []\n    for caracter in texto:\n        if caracter in \"([{\":\n            abiertas.append(caracter)\n        elif caracter in \")]}\":\n            if not abiertas or abiertas[-1] != pares[caracter]:\n                return False\n            abiertas.pop()\n    return not abiertas"
+    }
+  }
+}

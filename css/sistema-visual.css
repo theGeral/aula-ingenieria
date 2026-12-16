@@ -338,6 +338,8 @@ button.nodo:active { transform: translateY(1px); }
 .nodo--bloqueado, .nodo--preparacion { opacity: 0.6; cursor: not-allowed; }
 .nodo--jefe { border-width: 2px; border-style: double; }
 .nodo--jefe .etiqueta { background: var(--rojo); color: var(--papel); border-color: #8e2c28; }
+.nodo--examen { border-style: dashed; }
+.nodo--examen .etiqueta { background: var(--borde-fuerte); color: var(--papel); }
 
 .estado-nodo { font-size: 0.72rem; color: #77796f; white-space: nowrap; }
 
@@ -364,6 +366,8 @@ button.nodo:active { transform: translateY(1px); }
 .sesion-cabecera h1 { margin: 0; font-size: 1.45rem; }
 .fuentes { display: flex; flex-wrap: wrap; gap: 6px; }
 .fuente-chip { font-size: 0.72rem; padding: 3px 8px; border: 1px solid var(--borde-suave); border-radius: 20px; background: var(--lienzo); color: #55575f; }
+.fuente-chip--boton { font-family: inherit; cursor: pointer; }
+.fuente-chip--boton:hover { border-color: var(--indigo); color: var(--indigo); }
 
 .seccion { }
 .seccion-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: var(--lienzo); border-bottom: 2px solid var(--borde-fuerte); }
@@ -472,6 +476,9 @@ pre.codigo .fn { color: #82aaff; }
 }
 .pestana[aria-selected="true"] { background: var(--indigo); color: var(--papel); }
 .pestana:focus-visible { outline: 3px solid var(--azul); }
+
+.niveles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.niveles .nivel[aria-selected="true"] { background: var(--verde); color: var(--papel); }
 
 .acordeon { border: 2px solid var(--borde-suave); border-radius: 6px; margin-top: 10px; background: var(--papel); }
 .acordeon summary { cursor: pointer; padding: 8px 12px; font-weight: 700; font-size: 0.85rem; }

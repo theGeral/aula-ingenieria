@@ -140,6 +140,31 @@
     "solucion_razonada": {
       "explicacion": "setdefault crea la lista solo la primera vez y devuelve siempre la existente: por eso acumula en orden. Descartar las líneas vacías antes de split evita desempaquetados de longitud incorrecta.",
       "codigo": "def agrupar_por_ip(lineas):\n    grupos = {}\n    for linea in lineas:\n        if not linea.strip():\n            continue\n        ip, ruta = linea.split()\n        grupos.setdefault(ip, []).append(ruta)\n    return grupos"
-    }
+    },
+    "niveles": [
+      {
+        "titulo": "Semi-guiado",
+        "plantilla_codigo": "def agrupar_por_ip(lineas):\n    \"\"\"Agrupa rutas por IP. Ignora lineas vacias.\"\"\"\n    grupos = {}\n    for linea in lineas:\n        if not linea.strip():\n            continue\n        # separa y acumula\n        pass\n    return grupos\n",
+        "pistas": [
+          "ip, ruta = linea.split() y luego grupos.setdefault(ip, []).append(ruta)."
+        ]
+      },
+      {
+        "titulo": "Reto libre",
+        "enunciado": "Sin guía: completa rutas_unicas_por_ip(lineas): devuelve un diccionario ip -> cantidad de rutas DISTINTAS que pidió. Ignora líneas vacías. Usa conjuntos para no contar repetidas.",
+        "plantilla_codigo": "def rutas_unicas_por_ip(lineas):\n    \"\"\"dict ip -> numero de rutas distintas.\"\"\"\n    pass\n",
+        "pruebas_ocultas": [
+          "assert rutas_unicas_por_ip(['10.0.0.1 /a', '10.0.0.1 /a', '10.0.0.1 /b']) == {'10.0.0.1': 2}, \"La ruta repetida cuenta una vez\"",
+          "assert rutas_unicas_por_ip([]) == {}, \"Sin lineas, dict vacio\"",
+          "assert rutas_unicas_por_ip(['', '   ']) == {}, \"Las vacias se ignoran\"",
+          "assert rutas_unicas_por_ip(['1.1.1.1 /x', '2.2.2.2 /x']) == {'1.1.1.1': 1, '2.2.2.2': 1}, \"Cada IP cuenta sus propias rutas\""
+        ],
+        "pistas": [],
+        "solucion_razonada": {
+          "explicacion": "Un dict de conjuntos: la clave es la IP y el valor, un set de rutas. Al final se convierte cada conjunto en su tamaño. Es el patrón índice + pertenencia O(1) combinado.",
+          "codigo": "def rutas_unicas_por_ip(lineas):\n    por_ip = {}\n    for linea in lineas:\n        if not linea.strip():\n            continue\n        ip, ruta = linea.split()\n        if ip not in por_ip:\n            por_ip[ip] = set()\n        por_ip[ip].add(ruta)\n    resultado = {}\n    for ip, rutas in por_ip.items():\n        resultado[ip] = len(rutas)\n    return resultado"
+        }
+      }
+    ]
   }
 }

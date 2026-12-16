@@ -101,7 +101,32 @@
     "solucion_razonada": {
       "explicacion": "Una función pura no imprime, no muta y depende solo de sus argumentos. min/max/sum no mutan la lista; devolver un dict nuevo mantiene la independencia. El caso vacío se decide explícitamente: None en los tres valores.",
       "codigo": "def estadisticas(numeros):\n    if not numeros:\n        return {\"minimo\": None, \"maximo\": None, \"promedio\": None}\n    return {\n        \"minimo\": min(numeros),\n        \"maximo\": max(numeros),\n        \"promedio\": sum(numeros) / len(numeros),\n    }"
-    }
+    },
+    "niveles": [
+      {
+        "titulo": "Semi-guiado",
+        "plantilla_codigo": "def estadisticas(numeros):\n    \"\"\"Devuelve minimo, maximo y promedio sin mutar la lista.\"\"\"\n    # 1. caso vacio primero (los tres None)\n    # 2. construye el dict con min, max y sum/len\n    pass\n",
+        "pistas": [
+          "Decide el caso vacío antes de calcular: if not numeros: return {...}. Para el resto, min/max/sum no mutan la lista."
+        ]
+      },
+      {
+        "titulo": "Reto libre",
+        "enunciado": "Sin guía: completa mediana(numeros): devuelve la mediana (con la lista ordenada mentalmente, sin mutar la original). Con longitud impar es el centro; con par, el promedio de los dos centrales. Lista vacía devuelve None.",
+        "plantilla_codigo": "def mediana(numeros):\n    \"\"\"Mediana de la lista. None si esta vacia. No muta numeros.\"\"\"\n    pass\n",
+        "pruebas_ocultas": [
+          "assert mediana([]) is None, \"Lista vacia -> None\"",
+          "assert mediana([3, 1, 2]) == 2, \"Impar: el centro\"",
+          "assert mediana([4, 1, 3, 2]) == 2.5, \"Par: promedio de los dos centrales\"",
+          "datos = [5, 2, 9]\n_ = mediana(datos)\nassert datos == [5, 2, 9], \"No debes mutar la lista original\""
+        ],
+        "pistas": [],
+        "solucion_razonada": {
+          "explicacion": "Ordenar una copia (sorted no muta) y elegir el centro según la paridad. El caso vacío se decide primero, como en cualquier contrato.",
+          "codigo": "def mediana(numeros):\n    if not numeros:\n        return None\n    ordenados = sorted(numeros)\n    mitad = len(ordenados) // 2\n    if len(ordenados) % 2 == 1:\n        return ordenados[mitad]\n    return (ordenados[mitad - 1] + ordenados[mitad]) / 2"
+        }
+      }
+    ]
   },
   "lecturas_recomendadas": [
     {

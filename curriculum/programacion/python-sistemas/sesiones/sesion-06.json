@@ -99,6 +99,31 @@
     "solucion_razonada": {
       "explicacion": "Agrupar en un dict nuevo con get(k, 0) mantiene la pureza: la lista de tuplas no se toca. Desempaquetar (producto, cantidad) documenta la forma del registro inmutable.",
       "codigo": "def totales_por_producto(ventas):\n    resultado = {}\n    for producto, cantidad in ventas:\n        resultado[producto] = resultado.get(producto, 0) + cantidad\n    return resultado"
-    }
+    },
+    "niveles": [
+      {
+        "titulo": "Semi-guiado",
+        "plantilla_codigo": "def totales_por_producto(ventas):\n    \"\"\"Suma cantidades por producto. No muta ventas.\"\"\"\n    resultado = {}\n    for producto, cantidad in ventas:\n        # acumula en el diccionario\n        pass\n    return resultado\n",
+        "pistas": [
+          "Para acumular: resultado[producto] = resultado.get(producto, 0) + cantidad."
+        ]
+      },
+      {
+        "titulo": "Reto libre",
+        "enunciado": "Sin guía: completa agrupar_por_longitud(palabras): devuelve un diccionario longitud -> lista de palabras, conservando el orden original y con las listas en orden de aparición. No muta la lista.",
+        "plantilla_codigo": "def agrupar_por_longitud(palabras):\n    \"\"\"Agrupa palabras por su longitud (dict[int, list[str]]).\"\"\"\n    pass\n",
+        "pruebas_ocultas": [
+          "assert agrupar_por_longitud(['ana', 'luis', 'sol', 'pedro']) == {3: ['ana', 'sol'], 4: ['luis'], 5: ['pedro']}, \"Agrupa por longitud en orden\"",
+          "assert agrupar_por_longitud([]) == {}, \"Sin palabras, diccionario vacio\"",
+          "assert agrupar_por_longitud(['']) == {0: ['']}, \"La cadena vacia mide 0\"",
+          "palabras = ['a', 'bb']\n_ = agrupar_por_longitud(palabras)\nassert palabras == ['a', 'bb'], \"No debes mutar la lista\""
+        ],
+        "pistas": [],
+        "solucion_razonada": {
+          "explicacion": "La longitud es una clave entera: setdefault crea la lista solo la primera vez y append conserva el orden. El dict resultante tiene una entrada por longitud vista.",
+          "codigo": "def agrupar_por_longitud(palabras):\n    grupos = {}\n    for palabra in palabras:\n        grupos.setdefault(len(palabra), []).append(palabra)\n    return grupos"
+        }
+      }
+    ]
   }
 }

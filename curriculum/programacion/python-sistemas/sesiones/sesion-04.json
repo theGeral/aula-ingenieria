@@ -101,7 +101,32 @@
     "solucion_razonada": {
       "explicacion": "El while mantiene total = 1 + ... + (actual - 1) y actual crece en cada vuelta, así que termina. Para limite <= 0 el ciclo no entra y total queda 0: el caso borde se cubre sin un if extra.",
       "codigo": "def sumar_hasta(limite):\n    total = 0\n    actual = 1\n    while actual <= limite:\n        total = total + actual\n        actual = actual + 1\n    return total"
-    }
+    },
+    "niveles": [
+      {
+        "titulo": "Semi-guiado",
+        "plantilla_codigo": "def sumar_hasta(limite):\n    \"\"\"Suma 1..limite. Devuelve 0 si limite <= 0.\"\"\"\n    total = 0\n    actual = 1\n    # escribe el while: condición, acumular y progresar\n    pass\n    return total\n",
+        "pistas": [
+          "El ciclo debe ejecutarse mientras actual no supere a limite; dentro: total = total + actual y actual = actual + 1."
+        ]
+      },
+      {
+        "titulo": "Reto libre",
+        "enunciado": "Sin guía: completa sumar_digitos(n): suma los dígitos de un entero n >= 0 usando aritmética (sin convertir a str). Mantén el invariante 'suma + dígitos restantes = total original'. 0 devuelve 0.",
+        "plantilla_codigo": "def sumar_digitos(n):\n    \"\"\"Suma los digitos de n (>= 0) con aritmetica, sin usar str.\"\"\"\n    pass\n",
+        "pruebas_ocultas": [
+          "assert sumar_digitos(0) == 0, \"0 tiene suma 0\"",
+          "assert sumar_digitos(123) == 6, \"1 + 2 + 3 = 6\"",
+          "assert sumar_digitos(999) == 27, \"9 + 9 + 9 = 27\"",
+          "assert sumar_digitos(10) == 1, \"1 + 0 = 1\""
+        ],
+        "pistas": [],
+        "solucion_razonada": {
+          "explicacion": "El último dígito es n % 10 y el resto es n // 10. Cada vuelta reduce n, así que el ciclo termina; el invariante es 'suma + suma de los dígitos de n = suma de los dígitos originales'.",
+          "codigo": "def sumar_digitos(n):\n    suma = 0\n    while n > 0:\n        suma = suma + n % 10\n        n = n // 10\n    return suma"
+        }
+      }
+    ]
   },
   "lecturas_recomendadas": [
     {

@@ -66,7 +66,7 @@ const App = (() => {
   }
 
   function fasesDisponibles(curso) {
-    return curso.fases.filter((f) => f.disponible).slice().sort((a, b) => a.numero - b.numero);
+    return curso.fases.filter((f) => f.disponible);
   }
 
   function estadosDe(curso) {
@@ -144,6 +144,8 @@ const App = (() => {
       pizarra: 0,
       clase: 0,
       pestana: "laboratorio",
+      nivel: 0,
+      codigoPorNivel: {},
       codigo: guardada?.borrador ? guardada.borrador : (sesion.laboratorio?.plantilla_codigo ?? sesion.tarea_sistemas?.plantilla_codigo ?? ""),
       consola: [],
       resultados: null,
@@ -291,7 +293,7 @@ const App = (() => {
 
   async function ejecutarCodigo() {
     if (!estado.sesion || !estado.ui) return;
-    const lab = estado.sesion.laboratorio || estado.sesion.tarea_sistemas;
+    const lab = laboratorioActivo();
     if (!lab) return;
     if (estado.ui.ejecutando) return;
 
@@ -349,12 +351,35 @@ const App = (() => {
     return indice >= 0 ? disponibles[indice + 1] || null : null;
   }
 
+  function laboratorioActivo() {
+    const base = estado.sesion?.laboratorio || estado.sesion?.tarea_sistemas;
+    if (!base) return null;
+    const indice = estado.ui?.nivel || 0;
+    if (!base.niveles || !indice) return base;
+    const extra = base.niveles[indice - 1];
+    return extra ? { ...base, ...extra } : base;
+  }
+
+  function cambiarNivel(indice) {
+    if (!estado.ui || !estado.sesion) return;
+    const editor = document.getElementById("editor-codigo");
+    if (editor) estado.ui.codigoPorNivel[estado.ui.nivel] = editor.value;
+    estado.ui.nivel = indice;
+    const lab = laboratorioActivo();
+    estado.ui.codigo = estado.ui.codigoPorNivel[indice] ?? lab?.plantilla_codigo ?? "";
+    estado.ui.resultados = null;
+    estado.ui.trazaResultado = null;
+    estado.ui.trazaRespuestas = [];
+    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    conectarEditor();
+  }
+
   function irSiguienteFase() {
     const siguiente = siguienteFase();
     if (siguiente) location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/${siguiente.id}`;
   }
 
-  function guardarBitacora() {
+  function guardarBitacora(forzado = false) {
     sincronizarEditor();
     const texto = (estado.ui.bitacoraTexto || "").trim();
     if (!texto) {
@@ -365,6 +390,22 @@ const App = (() => {
       const requisitos = estado.sesion.tarea_sistemas?.requisitos || [];
       if (requisitos.length && estado.ui.requisitos.size < requisitos.length) {
         aviso("Requisitos pendientes", `Marca los ${requisitos.length} requisitos del reto antes de guardar (llevas ${estado.ui.requisitos.size}).`);
+        return;
+      }
+    }
+    if (!forzado) {
+      const lab = laboratorioActivo();
+      const aprobado = estado.ui.resultados?.aprobado || estado.ui.trazaResultado?.aprobado;
+      if (lab && !aprobado) {
+        abrirModal(
+          Renderer.modal({
+            titulo: "Laboratorio sin aprobar",
+            insignia: Renderer.insignia("¿SEGURO?", "amarillo"),
+            cuerpo: "<p>Aún no apruebas el laboratorio de esta fase. Puedes volver a intentarlo o guardar la bitácora de todos modos.</p>",
+            pie: `<button type="button" class="boton" data-accion="cerrar-modal">Volver al laboratorio</button>
+<button type="button" class="boton boton--primario" data-accion="guardar-forzado">Guardar de todos modos</button>`,
+          })
+        );
         return;
       }
     }
@@ -503,6 +544,13 @@ const App = (() => {
         break;
       case "guardar-bitacora":
         guardarBitacora();
+        break;
+      case "guardar-forzado":
+        cerrarModal();
+        guardarBitacora(true);
+        break;
+      case "nivel":
+        cambiarNivel(Number(elemento.dataset.nivel));
         break;
       case "siguiente-fase":
         cerrarModal();

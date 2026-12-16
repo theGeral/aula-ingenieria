@@ -16,8 +16,10 @@ Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel s
 ## Qué hay dentro
 
 - **Campus** (`#/`): rejilla de cátedras (Programación, Redes, Seguridad, IA), progreso global, retomar última sesión y Exportar/Importar cartucho de progreso.
-- **Mapa de mundos** (`#/programacion/python-sistemas`): 5 mundos y 29 nodos (24 fases + 5 jefes) con estado Bloqueado / Disponible / En curso / Dominado.
-- **El Aula** (`#/programacion/python-sistemas/sesion-01`): Aduana de repaso en modal, La Pizarra en tarjetas secuenciales con diagrama SVG, Clase Guiada paso a paso, Laboratorio (enunciado + Cazador de Errores + pistas a la izquierda; editor con resaltado y consola a la derecha) y Punto de Guardado con bitácora.
+- **Mapa de mundos** (`#/programacion/python-sistemas`): 5 mundos y 34 nodos (24 fases + 5 jefes + 5 exámenes) con estado Bloqueado / Disponible / En curso / Dominado, y Modo repaso para reforzar fases ya dominadas.
+- **El Aula** (`#/programacion/python-sistemas/sesion-01`): Aduana de repaso en modal, La Pizarra en tarjetas secuenciales con diagrama SVG, Clase Guiada paso a paso, lecturas de la biblioteca local, Laboratorio (enunciado + Cazador de Errores + pistas a la izquierda; editor con resaltado y consola a la derecha) y Punto de Guardado con bitácora.
+- **Tres niveles por sesión** (donde el contenido los define): 1 · Guiado, 2 · Semi-guiado y 3 · Reto libre, cada uno con su plantilla, pruebas y pistas.
+- **Examen de mundo** tras cada jefe: prueba integradora sin pistas que certifica la etapa antes de pasar a la siguiente.
 
 ### Contenido
 

@@ -90,6 +90,7 @@ const Renderer = (() => {
     const compacto = Boolean(opciones.compacto);
     const clases = ["nodo", `nodo--${estado}`];
     if (fase.tipo === "jefe") clases.push("nodo--jefe");
+    if (fase.tipo === "examen") clases.push("nodo--examen");
     const clicable = estado !== "bloqueado" && estado !== "preparacion";
     const etiqueta = fase.tipo === "jefe" ? "JEFE" : fase.etiqueta;
     const titulo = `${ETIQUETAS_ESTADO[estado] || estado}${fase.resumen ? " · " + fase.resumen : ""}`;
@@ -156,7 +157,7 @@ const Renderer = (() => {
   /* --------------------------- Mapa de mundos --------------------------- */
   function mapa({ curso, estados, puedeRepaso = false }) {
     const bloques = curso.mundos.map((mundo) => {
-      const ids = [...mundo.fases, ...(mundo.jefe ? [mundo.jefe] : [])];
+      const ids = [...mundo.fases, ...(mundo.jefe ? [mundo.jefe] : []), ...(mundo.examen ? [mundo.examen] : [])];
       const nodos = ids
         .map((id) => {
           const fase = curso.fases.find((f) => f.id === id);
@@ -345,20 +346,39 @@ ${ui.bugComprobado ? `<div class="feedback ${ui.bugSeleccion === bug.correcta ? 
     return `<details class="acordeon"><summary>Pistas progresivas (${pistas.length})</summary><div class="acordeon-cuerpo"><ol>${pistas.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div></details>`;
   }
 
-  function laboratorio({ sesion, ui }) {
-    const lab = sesion.laboratorio;
-    if (!lab) return "";
+  const NOMBRES_NIVEL = ["Guiado", "Semi-guiado", "Reto libre"];
+
+  function resolverNivel(laboratorio, indice) {
+    if (!laboratorio || !laboratorio.niveles || !indice) return laboratorio;
+    const extra = laboratorio.niveles[indice - 1];
+    return extra ? { ...laboratorio, ...extra } : laboratorio;
+  }
+
+  function selectorNiveles(base, ui) {
+    if (!base.niveles || !base.niveles.length) return "";
+    const total = 1 + base.niveles.length;
+    const botones = Array.from({ length: total }, (_, i) =>
+      `<button type="button" class="pestana nivel" role="tab" aria-selected="${(ui.nivel || 0) === i}" data-accion="nivel" data-nivel="${i}">${i + 1} · ${NOMBRES_NIVEL[i] || "Nivel " + (i + 1)}</button>`
+    ).join("");
+    return `<div class="niveles" role="tablist" aria-label="Nivel de práctica">${botones}</div>`;
+  }
+
+  function laboratorio({ sesion, ui, examen = false }) {
+    const base = sesion.laboratorio;
+    if (!base) return "";
+    const lab = resolverNivel(base, ui.nivel || 0);
     const esPython = lab.motor === "python";
-    const izquierda =
-      esPython
-        ? `<div class="pestanas" role="tablist">
+    const izquierda = examen
+      ? `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>`
+      : esPython
+        ? `${selectorNiveles(base, ui)}<div class="pestanas" role="tablist">
   <button type="button" class="pestana" role="tab" aria-selected="${ui.pestana === "laboratorio"}" data-accion="pestana" data-pestana="laboratorio">Laboratorio</button>
   <button type="button" class="pestana" role="tab" aria-selected="${ui.pestana === "cazador"}" data-accion="pestana" data-pestana="cazador">Cazador de Errores</button>
 </div>
-${ui.pestana === "cazador" ? bugHunt({ bug: lab.bug_hunt, ui }) : `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>${pistasAcordeon(lab.pistas)}`}`
-        : `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>
+${ui.pestana === "cazador" ? bugHunt({ bug: base.bug_hunt, ui }) : `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>${pistasAcordeon(lab.pistas)}`}`
+        : `${selectorNiveles(base, ui)}<div class="lectura"><p>${esc(lab.enunciado)}</p></div>
 ${pistasAcordeon(lab.pistas)}
-<div style="margin-top:16px">${bugHunt({ bug: lab.bug_hunt, ui })}</div>`;
+<div style="margin-top:16px">${bugHunt({ bug: base.bug_hunt, ui })}</div>`;
 
     const derecha = esPython
       ? `${editor(ui.codigo)}
@@ -373,8 +393,8 @@ ${pruebas(ui.resultados)}
 
     return `<section class="ventana seccion" id="seccion-laboratorio">
   <div class="seccion-cabecera">
-    ${insignia("LABORATORIO", "amarillo")}
-    <h2>Práctica interactiva</h2>
+    ${insignia(examen ? "EXAMEN" : "LABORATORIO", examen ? "rojo" : "amarillo")}
+    <h2>${examen ? "Certificación sin pistas" : "Práctica interactiva"}</h2>
     ${insignia(esPython ? "MOTOR PYTHON" : "MOTOR TRAZA", esPython ? "azul" : "indigo")}
   </div>
   <div class="laboratorio">
@@ -509,6 +529,7 @@ ${pruebas(ui.resultados)}
       .map((f) => nodoHtml(f, estados.get(f.id) || "bloqueado", { compacto: true }))
       .join("");
     const esJefe = fase.tipo === "jefe";
+    const esExamen = fase.tipo === "examen";
     return `<div class="aula ${ui.foco ? "modo-foco" : ""} ${ui.mapaMovil ? "mapa-abierto" : ""}">
   <aside class="ventana mapa-lateral" aria-label="Mapa del mundo">
     <div class="mundo-encabezado">
@@ -536,14 +557,15 @@ ${pruebas(ui.resultados)}
       <h1>${esc(sesion.titulo)}</h1>
       <div class="fuentes">${(sesion.fuentes_consenso || []).map((fuente) => {
         const libro = libroDe(fuente, biblioteca);
-        return `<span class="fuente-chip" ${libro ? `title="${esc(libro.archivo)}"` : ""}>${esc(fuente)}</span>`;
+        if (!libro) return `<span class="fuente-chip">${esc(fuente)}</span>`;
+        return `<button type="button" class="fuente-chip fuente-chip--boton" title="${esc(libro.archivo)}" data-accion="ruta-libro" data-titulo="${esc(libro.titulo)}" data-archivo="${esc(libro.archivo)}" data-carpeta="${esc(biblioteca.carpeta)}" data-paginas="">${esc(fuente)}</button>`;
       }).join("")}</div>
     </header>
-    ${aduana({ sesion, guardada })}
-    ${pizarra({ sesion, ui })}
-    ${claseGuiada({ sesion, ui })}
-    ${lecturas({ sesion, biblioteca })}
-    ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui })}
+    ${esExamen ? "" : aduana({ sesion, guardada })}
+    ${esExamen ? "" : pizarra({ sesion, ui })}
+    ${esExamen ? "" : claseGuiada({ sesion, ui })}
+    ${esExamen ? "" : lecturas({ sesion, biblioteca })}
+    ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui, examen: esExamen })}
     ${bitacora({ sesion, guardada, ui })}
   </div>
 </div>`;

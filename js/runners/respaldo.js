@@ -15,6 +15,7 @@ const pyStr = (x) => x === null || x === undefined ? "None"
   : String(x);
 const pyPrint = (...xs) => { __salida.push(xs.map(pyStr).join(" ")); };
 const pyLen = (x) => x == null ? 0
+  : x instanceof Set ? x.size
   : (typeof x === "object" && !Array.isArray(x) && typeof x !== "string") ? Object.keys(x).length
   : x.length;
 const pyRange = (a, b, c) => {
@@ -54,7 +55,8 @@ const pyRound = (x, n) => { const f = Math.pow(10, n || 0); return Math.round(x 
 const pyIter = (x) => Array.isArray(x) || typeof x === "string" ? x
   : x != null && typeof x[Symbol.iterator] === "function" ? x
   : Object.keys(x);
-const pyIn = (x, y) => Array.isArray(y) ? y.some((e) => pyEq(e, x))
+const pyIn = (x, y) => y instanceof Set ? y.has(x)
+  : Array.isArray(y) ? y.some((e) => pyEq(e, x))
   : typeof y === "string" ? y.includes(x)
   : y != null && Object.prototype.hasOwnProperty.call(Object(y), x);
 const pyItems = (o) => Object.entries(o);
@@ -106,6 +108,63 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
       }
     }
     return { codigo: linea, comentario: "" };
+  }
+
+  function traducirDivisionEntera(texto) {
+    let salida = "";
+    let i = 0;
+    let comilla = null;
+    while (i < texto.length) {
+      const c = texto[i];
+      if (comilla) {
+        if (c === "\\" && i + 1 < texto.length) { salida += c + texto[i + 1]; i += 2; continue; }
+        if (c === comilla) comilla = null;
+        salida += c;
+        i++;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") { comilla = c; salida += c; i++; continue; }
+      if (c !== "/" || texto[i + 1] !== "/") { salida += c; i++; continue; }
+
+      // operando izquierdo: retrocede sobre espacios, paréntesis balanceados y \w.
+      let finIzq = i;
+      while (finIzq > 0 && texto[finIzq - 1] === " ") finIzq--;
+      let inicioIzq = finIzq;
+      let profundidad = 0;
+      while (inicioIzq > 0) {
+        const anterior = texto[inicioIzq - 1];
+        if (anterior === ")" || anterior === "]") { profundidad++; inicioIzq--; }
+        else if (anterior === "(" || anterior === "[") {
+          if (profundidad === 0) break;
+          profundidad--;
+          inicioIzq--;
+        } else if (profundidad > 0) inicioIzq--;
+        else if (/[\w.]/.test(anterior)) inicioIzq--;
+        else break;
+      }
+
+      // operando derecho
+      let inicioDer = i + 2;
+      while (inicioDer < texto.length && texto[inicioDer] === " ") inicioDer++;
+      let finDer = inicioDer;
+      if (texto[finDer] === "(") {
+        let prof = 0;
+        while (finDer < texto.length) {
+          if (texto[finDer] === "(") prof++;
+          else if (texto[finDer] === ")") { prof--; if (prof === 0) { finDer++; break; } }
+          finDer++;
+        }
+      } else {
+        while (finDer < texto.length && /[\w.]/.test(texto[finDer])) finDer++;
+      }
+
+      const izquierda = texto.slice(inicioIzq, finIzq);
+      const derecha = texto.slice(inicioDer, finDer);
+      if (!izquierda || !derecha) { salida += "//"; i += 2; continue; }
+      salida = salida.slice(0, salida.length - (i - inicioIzq)) + `pyFloor(${izquierda}, ${derecha})`;
+      i = finDer;
+    }
+    return salida;
   }
 
   function traducirExpresion(expr) {
@@ -172,9 +231,11 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     });
     s = s.replace(/(\w+)\[(-\d+)\]/g, "pyAt($1, $2)");
 
-    // división entera simple
-    s = s.replace(/\(([^()]+)\)\s*\/\/\s*(\d+)/g, "pyFloor($1, $2)");
-    s = s.replace(/(\w+)\s*\/\/\s*(\d+)/g, "pyFloor($1, $2)");
+    // división entera: analiza operandos reales (respeta paréntesis y comillas)
+    s = traducirDivisionEntera(s);
+
+    // conjunto vacío
+    s = s.replace(/\bset\(\)/g, "new Set()");
 
     return s;
   }
