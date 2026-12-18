@@ -10,6 +10,7 @@ const App = (() => {
   const cache = new Map();
   const cursosCargados = new Map();
   const uiPorSesion = new Map();
+  let relojExamen = null;
 
   const estado = {
     manifiesto: null,
@@ -17,6 +18,7 @@ const App = (() => {
     sesion: null,
     fase: null,
     biblioteca: null,
+    baseCurso: null,
     repaso: false,
     ruta: { catedra: null, asignatura: null, sesionId: null },
     ui: null,
@@ -104,9 +106,11 @@ const App = (() => {
 
   /* ------------------------------ Vistas ------------------------------ */
   async function vistaCampus() {
+    detenerReloj();
     estado.ruta = { catedra: null, asignatura: null, sesionId: null };
     estado.curso = null;
     estado.sesion = null;
+    estado.fase = null;
     estado.ui = null;
     const datos = await manifiesto();
     const cursos = [];
@@ -126,6 +130,7 @@ const App = (() => {
   }
 
   async function vistaMapa(catedraId, asignaturaId) {
+    detenerReloj();
     const { catedra, asignatura, curso } = await cargarCurso(catedraId, asignaturaId);
     estado.curso = curso;
     estado.sesion = null;
@@ -156,8 +161,13 @@ const App = (() => {
       bugDiagnostico: "",
       requisitos: new Set(),
       bitacoraTexto: "",
+      aduanaCola: null,
+      aduanaIndice: 0,
       aduanaSeleccion: null,
       aduanaRespondida: false,
+      examenIniciado: false,
+      examenFin: null,
+      examenAgotado: false,
       carruselActivo: "pizarra",
       foco: false,
       mapaMovil: false,
@@ -166,6 +176,7 @@ const App = (() => {
   }
 
   async function vistaAula(catedraId, asignaturaId, sesionId) {
+    detenerReloj();
     const { catedra, asignatura, curso } = await cargarCurso(catedraId, asignaturaId);
     const fase = curso.fases.find((f) => f.id === sesionId);
     if (!fase) throw new Error(`La sesión ${sesionId} no existe.`);
@@ -180,12 +191,26 @@ const App = (() => {
     estado.curso = curso;
     estado.sesion = sesion;
     estado.fase = fase;
+    estado.baseCurso = baseDeCurso(asignatura);
     estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId };
 
     if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion, StorageAdapter.sesion(sesionId)));
     estado.ui = uiPorSesion.get(sesionId);
     estado.biblioteca = await bibliotecaDatos();
     estado.repaso = window.sessionStorage.getItem("aula.repaso") === sesionId;
+    const guardada = StorageAdapter.sesion(sesionId);
+
+    const esExamen = fase.tipo === "examen";
+    const limite = esExamen ? Number(sesion.laboratorio?.tiempo_limite_segundos || 0) : 0;
+    if (limite) {
+      if (!estado.ui.examenIniciado && guardada?.examenInicio) {
+        estado.ui.examenIniciado = true;
+        estado.ui.examenFin = guardada.examenInicio + limite * 1000;
+      }
+      if (estado.ui.examenIniciado && (estado.ui.examenFin || 0) <= Date.now()) {
+        estado.ui.examenAgotado = true;
+      }
+    }
 
     migas([
       { texto: "Campus", href: "#/" },
@@ -195,9 +220,14 @@ const App = (() => {
     renderAula();
     document.title = `${sesion.titulo} · Aula de Ingeniería`;
 
-    const guardada = StorageAdapter.sesion(sesionId);
-    if (!guardada?.aduana && sesion.aduana_repaso) {
-      abrirModal(Renderer.modalAduana({ aduana: sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: estado.ui.aduanaRespondida }));
+    if (limite && estado.ui.examenIniciado && !estado.ui.examenAgotado) {
+      arrancarReloj();
+    } else if (limite && estado.ui.examenAgotado && !estado.ui.resultados) {
+      ejecutarCodigo({ porTiempo: true });
+    }
+
+    if (!esExamen && !guardada?.aduana && sesion.aduana_repaso) {
+      await mostrarAduanaAdaptativa();
     }
   }
 
@@ -275,6 +305,141 @@ const App = (() => {
     );
   }
 
+  function htmlLaboratorio() {
+    return Renderer.laboratorio({
+      sesion: estado.sesion,
+      ui: estado.ui,
+      examen: estado.fase?.tipo === "examen",
+      guardada: StorageAdapter.sesion(estado.sesion.id),
+    });
+  }
+
+  /* ----------------------- Aduana con repaso espaciado ----------------------- */
+  function claveAduana(sesionId, indice = 0) {
+    return `${sesionId}#${indice}`;
+  }
+
+  function aduanaPreguntaActual() {
+    const cola = estado.ui?.aduanaCola || [];
+    return cola[estado.ui?.aduanaIndice || 0] || null;
+  }
+
+  async function cargarAduanaDe(sesionId) {
+    const fase = estado.curso?.fases.find((f) => f.id === sesionId);
+    if (!fase || !fase.disponible || !fase.archivo || !estado.baseCurso) return null;
+    try {
+      const documento = await cargarJson(estado.baseCurso + fase.archivo);
+      return documento.aduana_repaso || null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /* Cola de la aduana: hasta 2 preguntas pendientes de repaso espaciado
+     (falladas antes y ya vencidas) + la pregunta propia de esta sesión. */
+  async function prepararColaAduana() {
+    if (estado.ui.aduanaCola) return;
+    const cola = [];
+    let revisadas = 0;
+    for (const pendiente of StorageAdapter.repasoPendientes()) {
+      if (revisadas >= 2) break;
+      if (pendiente.sesionId === estado.sesion.id) continue;
+      const aduana = await cargarAduanaDe(pendiente.sesionId);
+      if (!aduana) continue;
+      cola.push({ clave: pendiente.clave, sesionId: pendiente.sesionId, indice: pendiente.indice, aduana, deRepaso: true });
+      revisadas += 1;
+    }
+    if (estado.sesion.aduana_repaso) {
+      cola.push({ clave: claveAduana(estado.sesion.id, 0), sesionId: estado.sesion.id, indice: 0, aduana: estado.sesion.aduana_repaso, deRepaso: false });
+    }
+    estado.ui.aduanaCola = cola;
+    estado.ui.aduanaIndice = 0;
+    estado.ui.aduanaSeleccion = null;
+    estado.ui.aduanaRespondida = false;
+  }
+
+  function pintarModalAduana() {
+    const actual = aduanaPreguntaActual();
+    if (!actual) return;
+    abrirModal(
+      Renderer.modalAduana({
+        aduana: actual.aduana,
+        seleccion: estado.ui.aduanaSeleccion,
+        respondida: estado.ui.aduanaRespondida,
+        indice: estado.ui.aduanaIndice,
+        total: estado.ui.aduanaCola.length,
+        deRepaso: actual.deRepaso,
+      })
+    );
+  }
+
+  async function mostrarAduanaAdaptativa() {
+    if (!estado.ui || !estado.sesion) return;
+    await prepararColaAduana();
+    if (!estado.ui.aduanaCola?.length) return;
+    pintarModalAduana();
+  }
+
+  /* ------------------------ Examen cronometrado ------------------------ */
+  function detenerReloj() {
+    if (relojExamen) {
+      clearInterval(relojExamen);
+      relojExamen = null;
+    }
+  }
+
+  function actualizarReloj() {
+    if (!estado.ui || !estado.sesion || estado.fase?.tipo !== "examen") return;
+    const restante = (estado.ui.examenFin || 0) - Date.now();
+    const nodo = document.getElementById("examen-reloj");
+    if (nodo && !estado.ui.examenAgotado) nodo.textContent = Renderer.formatearTiempo(restante);
+    if (restante <= 0 && !estado.ui.examenAgotado) agotarTiempo();
+  }
+
+  function arrancarReloj() {
+    detenerReloj();
+    if (!estado.ui?.examenIniciado || estado.ui.examenAgotado) return;
+    if (estado.fase?.tipo !== "examen" || !estado.sesion?.laboratorio?.tiempo_limite_segundos) return;
+    relojExamen = setInterval(actualizarReloj, 500);
+    actualizarReloj();
+  }
+
+  function agotarTiempo() {
+    if (!estado.ui || estado.ui.examenAgotado) return;
+    estado.ui.examenAgotado = true;
+    estado.ui.examenIniciado = true;
+    detenerReloj();
+    sincronizarEditor();
+    renderAula();
+    if (estado.sesion?.laboratorio?.motor === "traza") {
+      if (estado.ui.trazaResultado) {
+        const pasos = estado.ui.trazaResultado.pasos || [];
+        StorageAdapter.registrarExamen(estado.sesion.id, {
+          aprobadas: pasos.filter((paso) => paso.ok).length,
+          total: pasos.length,
+          agotado: !estado.ui.trazaResultado.aprobado,
+        });
+      }
+      return;
+    }
+    ejecutarCodigo({ porTiempo: true });
+  }
+
+  function iniciarExamen() {
+    if (!estado.ui || !estado.sesion || estado.fase?.tipo !== "examen") return;
+    const limite = Number(estado.sesion.laboratorio?.tiempo_limite_segundos || 0);
+    if (!limite) return;
+    const ahora = Date.now();
+    estado.ui.examenIniciado = true;
+    estado.ui.examenFin = ahora + limite * 1000;
+    estado.ui.examenAgotado = false;
+    estado.ui.resultados = null;
+    StorageAdapter.iniciarExamen(estado.sesion.id, ahora);
+    sincronizarEditor();
+    renderAula();
+    arrancarReloj();
+  }
+
   /* ------------------------------ Acciones ------------------------------ */
   function moverCarrusel(cual, delta) {
     if (!estado.ui || !estado.sesion) return;
@@ -291,25 +456,28 @@ const App = (() => {
     }
   }
 
-  async function ejecutarCodigo() {
+  async function ejecutarCodigo(opciones = {}) {
     if (!estado.sesion || !estado.ui) return;
     const lab = laboratorioActivo();
     if (!lab) return;
     if (estado.ui.ejecutando) return;
+    if (estado.ui.examenAgotado && !opciones.porTiempo) return;
 
     const editor = document.getElementById("editor-codigo");
     if (editor) estado.ui.codigo = editor.value;
+    const esExamen = estado.fase?.tipo === "examen";
+    const totalEsperado = esExamen ? (lab.pruebas_ocultas || []).length : 0;
 
     estado.ui.ejecutando = true;
     const botonEjecutar = document.querySelector("[data-accion='ejecutar']");
     if (botonEjecutar) botonEjecutar.disabled = true;
-    estado.ui.consola = [{ tipo: "info", texto: "Ejecutando… (la primera vez se descarga el motor Python; puede tardar unos segundos)" }];
+    estado.ui.consola = [{ tipo: "info", texto: opciones.porTiempo ? "Tiempo agotado: corrigiendo tu último código…" : "Ejecutando… (la primera vez se descarga el motor Python; puede tardar unos segundos)" }];
     reemplazar("#consola", Renderer.consola(estado.ui.consola));
 
     const motor = RunnerRegistry.obtener(lab.motor);
     if (!motor) {
       estado.ui.ejecutando = false;
-      if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = false;
+      if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = Boolean(estado.ui.examenAgotado);
       estado.ui.consola = [{ tipo: "mal", texto: `No hay motor registrado para "${lab.motor}".` }];
       reemplazar("#consola", Renderer.consola(estado.ui.consola));
       return;
@@ -333,9 +501,28 @@ const App = (() => {
     estado.ui.consola = entradas.length ? entradas : [{ tipo: "info", texto: "Sin salida." }];
 
     StorageAdapter.registrarLaboratorio(estado.sesion.id, resultado.aprobado ? "aprobado" : "fallido");
+
+    if (esExamen) {
+      const filas = resultado.resultados || [];
+      const aprobadas = filas.filter((r) => r.ok).length;
+      const total = Math.max(totalEsperado, filas.length);
+      StorageAdapter.registrarExamen(estado.sesion.id, {
+        aprobadas,
+        total,
+        agotado: Boolean(estado.ui.examenAgotado) && !resultado.aprobado,
+      });
+      if (resultado.aprobado) {
+        estado.ui.examenIniciado = false;
+        estado.ui.examenFin = null;
+        estado.ui.examenAgotado = false;
+        StorageAdapter.terminarExamen(estado.sesion.id);
+        detenerReloj();
+      }
+    }
+
     reemplazar("#consola", Renderer.consola(estado.ui.consola));
-    reemplazar("#resultados", Renderer.pruebas(estado.ui.resultados));
-    if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = false;
+    reemplazar("#resultados", Renderer.pruebas(estado.ui.resultados, totalEsperado));
+    if (botonEjecutar && botonEjecutar.isConnected) botonEjecutar.disabled = Boolean(estado.ui.examenAgotado);
 
     const bloque = estado.sesion.laboratorio || estado.sesion.tarea_sistemas;
     const contenedorSolucion = document.getElementById("solucion-razonada");
@@ -370,7 +557,7 @@ const App = (() => {
     estado.ui.resultados = null;
     estado.ui.trazaResultado = null;
     estado.ui.trazaRespuestas = [];
-    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    reemplazar("#seccion-laboratorio", htmlLaboratorio());
     conectarEditor();
   }
 
@@ -455,7 +642,7 @@ const App = (() => {
   function accionPestana(elemento) {
     sincronizarEditor();
     estado.ui.pestana = elemento.dataset.pestana;
-    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    reemplazar("#seccion-laboratorio", htmlLaboratorio());
   }
 
   function accionBugOpcion(elemento) {
@@ -463,7 +650,7 @@ const App = (() => {
     estado.ui.bugSeleccion = Number(elemento.dataset.indice);
     const contenedor = document.getElementById("seccion-laboratorio") || document.getElementById("seccion-jefe");
     if (contenedor && estado.sesion.laboratorio) {
-      reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+      reemplazar("#seccion-laboratorio", htmlLaboratorio());
     } else if (contenedor && estado.sesion.tarea_sistemas) {
       reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
     }
@@ -473,7 +660,7 @@ const App = (() => {
     if (estado.ui.bugSeleccion === null) return;
     if ((estado.ui.bugDiagnostico || "").trim().length < 10) return;
     estado.ui.bugComprobado = true;
-    if (estado.sesion.laboratorio) reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    if (estado.sesion.laboratorio) reemplazar("#seccion-laboratorio", htmlLaboratorio());
     else if (estado.sesion.tarea_sistemas) reemplazar("#seccion-jefe", Renderer.tareaSistemas({ sesion: estado.sesion, ui: estado.ui }));
   }
 
@@ -483,17 +670,42 @@ const App = (() => {
     const runner = RunnerRegistry.obtener("traza");
     estado.ui.trazaResultado = runner.evaluar(estado.sesion.laboratorio, respuestas);
     if (estado.ui.trazaResultado.aprobado) StorageAdapter.registrarLaboratorio(estado.sesion.id, "aprobado");
-    reemplazar("#seccion-laboratorio", Renderer.laboratorio({ sesion: estado.sesion, ui: estado.ui }));
+    if (estado.fase?.tipo === "examen") {
+      const pasos = estado.ui.trazaResultado.pasos || [];
+      StorageAdapter.registrarExamen(estado.sesion.id, {
+        aprobadas: pasos.filter((paso) => paso.ok).length,
+        total: pasos.length,
+        agotado: Boolean(estado.ui.examenAgotado) && !estado.ui.trazaResultado.aprobado,
+      });
+    }
+    reemplazar("#seccion-laboratorio", htmlLaboratorio());
   }
 
   function accionAduanaOpcion(elemento) {
-    estado.ui.aduanaSeleccion = Number(elemento.dataset.indice);
+    if (!estado.ui || estado.ui.aduanaRespondida) return;
+    const actual = aduanaPreguntaActual();
+    if (!actual) return;
+    const indice = Number(elemento.dataset.indice);
+    estado.ui.aduanaSeleccion = indice;
     estado.ui.aduanaRespondida = true;
-    abrirModal(Renderer.modalAduana({ aduana: estado.sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: true }));
+    StorageAdapter.registrarAduana(actual.clave, indice === actual.aduana.correcta);
+    pintarModalAduana();
+  }
+
+  function accionAduanaSiguiente() {
+    if (!estado.ui?.aduanaCola) return;
+    estado.ui.aduanaIndice += 1;
+    estado.ui.aduanaSeleccion = null;
+    estado.ui.aduanaRespondida = false;
+    pintarModalAduana();
   }
 
   function accionCerrarAduana() {
     StorageAdapter.marcarAduana(estado.sesion.id);
+    estado.ui.aduanaCola = null;
+    estado.ui.aduanaIndice = 0;
+    estado.ui.aduanaSeleccion = null;
+    estado.ui.aduanaRespondida = false;
     cerrarModal();
     renderAula();
   }
@@ -552,6 +764,9 @@ const App = (() => {
       case "nivel":
         cambiarNivel(Number(elemento.dataset.nivel));
         break;
+      case "iniciar-examen":
+        iniciarExamen();
+        break;
       case "siguiente-fase":
         cerrarModal();
         irSiguienteFase();
@@ -568,10 +783,13 @@ const App = (() => {
         location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}`;
         break;
       case "abrir-aduana":
-        abrirModal(Renderer.modalAduana({ aduana: estado.sesion.aduana_repaso, seleccion: estado.ui.aduanaSeleccion, respondida: estado.ui.aduanaRespondida }));
+        mostrarAduanaAdaptativa();
         break;
       case "aduana-opcion":
         accionAduanaOpcion(elemento);
+        break;
+      case "aduana-siguiente":
+        accionAduanaSiguiente();
         break;
       case "cerrar-aduana":
         accionCerrarAduana();

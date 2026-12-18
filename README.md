@@ -19,7 +19,8 @@ Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel s
 - **Mapa de mundos** (`#/programacion/python-sistemas`): 5 mundos y 34 nodos (24 fases + 5 jefes + 5 exámenes) con estado Bloqueado / Disponible / En curso / Dominado, y Modo repaso para reforzar fases ya dominadas.
 - **El Aula** (`#/programacion/python-sistemas/sesion-01`): Aduana de repaso en modal, La Pizarra en tarjetas secuenciales con diagrama SVG, Clase Guiada paso a paso, lecturas de la biblioteca local, Laboratorio (enunciado + Cazador de Errores + pistas a la izquierda; editor con resaltado y consola a la derecha) y Punto de Guardado con bitácora.
 - **Tres niveles por sesión** (donde el contenido los define): 1 · Guiado, 2 · Semi-guiado y 3 · Reto libre, cada uno con su plantilla, pruebas y pistas.
-- **Examen de mundo** tras cada jefe: prueba integradora sin pistas que certifica la etapa antes de pasar a la siguiente.
+- **Aduana adaptativa**: además de la pregunta de la sesión, repasa hasta 2 preguntas falladas antes (repaso espaciado: 1 día tras el primer acierto, 7 tras el segundo seguido; dos aciertos seguidos la retiran).
+- **Examen de mundo** tras cada jefe: prueba integradora sin pistas que certifica la etapa antes de pasar a la siguiente, con puntuación X/Y, mejor marca e intentos. El examen 1 es cronometrado (15 min, opcional por contenido): el cronómetro persiste al recargar y al agotarse se corrige el último código y se bloquea el editor.
 
 ### Contenido
 
@@ -75,4 +76,4 @@ No hay build: los JSON se cargan bajo demanda.
 
 ## Persistencia
 
-El progreso (estado, bitácora, aduana, laboratorio) se guarda en `localStorage` bajo `aula.ingenieria.progreso.v1`. El cartucho exportado es un JSON portable; se puede importar en otro equipo o navegador. `StorageAdapter` es la única capa que toca el almacenamiento: migrar a un backend REST no requiere tocar la UI.
+El progreso (estado, bitácora, aduana, laboratorio, puntuaciones de examen y repaso espaciado) se guarda en `localStorage` bajo `aula.ingenieria.progreso.v1`. El cartucho exportado es un JSON portable; se puede importar en otro equipo o navegador. `StorageAdapter` es la única capa que toca el almacenamiento: migrar a un backend REST no requiere tocar la UI.

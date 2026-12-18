@@ -252,16 +252,23 @@ const Renderer = (() => {
 </section>`;
   }
 
-  function editor(codigoInicial) {
+  function editor(codigoInicial, soloLectura = false) {
     const lineas = String(codigoInicial || "").split("\n").length;
     const gutter = Array.from({ length: Math.max(lineas, 12) }, (_, i) => i + 1).join("\n");
     return `<div class="editor-caja">
   <div class="editor-gutter" id="editor-gutter">${gutter}</div>
   <div class="editor-area">
     <pre class="editor-resaltado" id="editor-resaltado" aria-hidden="true">${resaltar(codigoInicial)}</pre>
-    <textarea class="editor-texto" id="editor-codigo" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Editor de código">${esc(codigoInicial)}</textarea>
+    <textarea class="editor-texto" id="editor-codigo" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Editor de código"${soloLectura ? " readonly aria-readonly=\"true\"" : ""}>${esc(codigoInicial)}</textarea>
   </div>
 </div>`;
+  }
+
+  function formatearTiempo(ms) {
+    const total = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
+    const minutos = Math.floor(total / 60);
+    const segundos = total % 60;
+    return `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
   }
 
   function consola(entradas) {
@@ -272,7 +279,7 @@ const Renderer = (() => {
 </div>`;
   }
 
-  function pruebas(resultado) {
+  function pruebas(resultado, totalEsperado = 0) {
     if (!resultado) return `<div id="resultados"></div>`;
     const motor = resultado.motor === "pyodide" ? "Pyodide (Python real)" : resultado.motor === "respaldo" ? "Motor de respaldo" : "";
     const filas = (resultado.resultados || [])
@@ -283,8 +290,23 @@ const Renderer = (() => {
 </div>`
       )
       .join("");
+    const total = Math.max(Number(totalEsperado) || 0, (resultado.resultados || []).length);
+    const aprobadas = (resultado.resultados || []).filter((r) => r.ok).length;
+    const porcentaje = total ? Math.round((100 * aprobadas) / total) : 0;
+    const puntuacion = totalEsperado > 0
+      ? `<div class="puntuacion ${resultado.aprobado ? "puntuacion--ok" : ""}">
+  <span>Puntuación del examen</span>
+  <strong>${aprobadas}/${total}</strong>
+  <em>${porcentaje} %</em>
+</div>`
+      : "";
+    const examenNota = totalEsperado > 0
+      ? `<p class="mudo" style="margin:6px 0 0">${resultado.aprobado ? "Certificado: todas las pruebas del examen están superadas." : "Para certificar el examen necesitas superar todas las pruebas."}</p>`
+      : "";
     return `<div id="resultados" style="margin-top:10px">
+  ${puntuacion}
   ${resultado.aprobado ? `<div class="feedback feedback--ok">${insignia("APROBADO", "verde")} Todas las pruebas pasaron${motor ? ` · ${esc(motor)}` : ""}.</div>` : `<div class="feedback feedback--mal">${insignia("FALLÓ", "rojo")} Aún hay pruebas sin pasar${motor ? ` · ${esc(motor)}` : ""}.</div>`}
+  ${examenNota}
   ${resultado.aviso ? `<div class="feedback feedback--aviso">${esc(resultado.aviso)}</div>` : ""}
   ${resultado.error ? `<div class="feedback feedback--mal"><strong>Error:</strong> ${esc(resultado.error)}${resultado.diagnostico ? `<br><em>${esc(resultado.diagnostico)}</em>` : ""}</div>` : ""}
   ${filas}
@@ -363,13 +385,20 @@ ${ui.bugComprobado ? `<div class="feedback ${ui.bugSeleccion === bug.correcta ? 
     return `<div class="niveles" role="tablist" aria-label="Nivel de práctica">${botones}</div>`;
   }
 
-  function laboratorio({ sesion, ui, examen = false }) {
+  function laboratorio({ sesion, ui, examen = false, guardada = null }) {
     const base = sesion.laboratorio;
     if (!base) return "";
     const lab = resolverNivel(base, ui.nivel || 0);
     const esPython = lab.motor === "python";
+    const limite = examen && base.tiempo_limite_segundos ? Number(base.tiempo_limite_segundos) : 0;
+    const bloqueado = Boolean(examen && ui.examenAgotado);
+    const sinIniciar = Boolean(examen && limite && !ui.examenIniciado && !bloqueado);
+    const mejor = examen ? guardada?.examen?.mejor : null;
+    const historial = examen
+      ? `<p class="examen-historial mudo">${mejor ? `Mejor puntuación: <strong>${mejor.aprobadas}/${mejor.total}</strong> · ${guardada.examen.intentos} intento${guardada.examen.intentos === 1 ? "" : "s"}.` : "Aún no hay intentos registrados para este examen."}</p>`
+      : "";
     const izquierda = examen
-      ? `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>`
+      ? `<div class="lectura"><p>${esc(lab.enunciado)}</p></div>${historial}`
       : esPython
         ? `${selectorNiveles(base, ui)}<div class="pestanas" role="tablist">
   <button type="button" class="pestana" role="tab" aria-selected="${ui.pestana === "laboratorio"}" data-accion="pestana" data-pestana="laboratorio">Laboratorio</button>
@@ -380,21 +409,40 @@ ${ui.pestana === "cazador" ? bugHunt({ bug: base.bug_hunt, ui }) : `<div class="
 ${pistasAcordeon(lab.pistas)}
 <div style="margin-top:16px">${bugHunt({ bug: base.bug_hunt, ui })}</div>`;
 
+    const reloj = limite && !sinIniciar
+      ? `<div class="examen-cronometro${bloqueado ? " examen-cronometro--agotado" : ""}" role="timer" aria-label="Tiempo restante del examen">
+  <span class="etiqueta-cronometro">TIEMPO RESTANTE</span>
+  <strong id="examen-reloj">${bloqueado ? "00:00" : formatearTiempo((ui.examenFin || 0) - Date.now())}</strong>
+</div>`
+      : "";
+    const panelInicio = `<div class="examen-inicio">
+  <h3>Examen cronometrado</h3>
+  <p>Dispones de <strong>${formatearTiempo(limite * 1000)}</strong> para resolver el reto. El cronómetro empieza al pulsar el botón: cuando llegue a cero se corregirá tu último código y el editor quedará bloqueado.</p>
+  <p class="mudo">Sin pistas ni ayudas. Certificas el mundo si superas todas las pruebas.</p>
+  <button type="button" class="boton boton--primario" data-accion="iniciar-examen">Comenzar examen</button>
+</div>`;
+    const avisoAgotado = bloqueado
+      ? `<div class="feedback feedback--mal">${insignia("TIEMPO AGOTADO", "rojo")} Se acabó el tiempo. Tu último código quedó corregido y ya no se puede editar.</div>`
+      : "";
+
     const derecha = esPython
-      ? `${editor(ui.codigo)}
+      ? sinIniciar
+        ? panelInicio
+        : `${reloj}${avisoAgotado}${editor(ui.codigo, bloqueado)}
 <div class="editor-acciones">
-  <button type="button" class="boton boton--exito" data-accion="ejecutar">▶ Ejecutar pruebas</button>
-  <span class="ayuda">Ctrl + Enter también ejecuta</span>
+  <button type="button" class="boton boton--exito" data-accion="ejecutar"${bloqueado ? " disabled" : ""}>▶ Ejecutar pruebas</button>
+  <span class="ayuda">${bloqueado ? "Tiempo agotado" : "Ctrl + Enter también ejecuta"}</span>
 </div>
 ${consola(ui.consola)}
-${pruebas(ui.resultados)}
+${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
 <div id="solucion-razonada">${solucionRazonada(lab.solucion_razonada, ui.resultados?.aprobado)}</div>`
-      : laboratorioTraza({ laboratorio: lab, ui });
+      : `${reloj}${avisoAgotado}${laboratorioTraza({ laboratorio: lab, ui })}`;
 
+    const subtitulo = sinIniciar ? "Examen cronometrado" : bloqueado ? "Examen finalizado por tiempo" : "Certificación sin pistas";
     return `<section class="ventana seccion" id="seccion-laboratorio">
   <div class="seccion-cabecera">
     ${insignia(examen ? "EXAMEN" : "LABORATORIO", examen ? "rojo" : "amarillo")}
-    <h2>${examen ? "Certificación sin pistas" : "Práctica interactiva"}</h2>
+    <h2>${subtitulo}</h2>
     ${insignia(esPython ? "MOTOR PYTHON" : "MOTOR TRAZA", esPython ? "azul" : "indigo")}
   </div>
   <div class="laboratorio">
@@ -565,7 +613,7 @@ ${pruebas(ui.resultados)}
     ${esExamen ? "" : pizarra({ sesion, ui })}
     ${esExamen ? "" : claseGuiada({ sesion, ui })}
     ${esExamen ? "" : lecturas({ sesion, biblioteca })}
-    ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui, examen: esExamen })}
+    ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui, examen: esExamen, guardada })}
     ${bitacora({ sesion, guardada, ui })}
   </div>
 </div>`;
@@ -581,28 +629,38 @@ ${pruebas(ui.resultados)}
 </div>`;
   }
 
-  function modalAduana({ aduana, seleccion, respondida }) {
+  function modalAduana({ aduana, seleccion, respondida, indice = 0, total = 1, deRepaso = false }) {
     const opciones = (aduana.opciones || [])
-      .map((opcion, indice) => {
+      .map((opcion, i) => {
         let clase = "";
         if (respondida) {
-          if (indice === aduana.correcta) clase = "elegida-ok";
-          else if (indice === seleccion) clase = "elegida-mal";
-        } else if (indice === seleccion) {
+          if (i === aduana.correcta) clase = "elegida-ok";
+          else if (i === seleccion) clase = "elegida-mal";
+        } else if (i === seleccion) {
           clase = "elegida-ok";
         }
-        return `<button type="button" class="aduana-opcion ${clase}" data-accion="aduana-opcion" data-indice="${indice}" ${respondida ? "disabled" : ""}>${String.fromCharCode(65 + indice)}) ${esc(opcion)}</button>`;
+        return `<button type="button" class="aduana-opcion ${clase}" data-accion="aduana-opcion" data-indice="${i}" ${respondida ? "disabled" : ""}>${String.fromCharCode(65 + i)}) ${esc(opcion)}</button>`;
       })
       .join("");
+    const progreso = total > 1
+      ? `<p class="aduana-progreso"><span>Pregunta ${indice + 1} de ${total}</span><span class="aduana-puntos" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < indice ? "hecha" : i === indice ? "actual" : ""}"></i>`).join("")}</span></p>`
+      : "";
+    const notaRepaso = deRepaso
+      ? `<p class="aduana-repaso-aviso">${insignia("REPASO ESPACIADO", "indigo")} Esta pregunta vuelve porque falló en una aduana anterior. Un acierto la aplaza; dos aciertos seguidos la retiran del repaso.</p>`
+      : "";
+    const pie = respondida
+      ? indice + 1 < total
+        ? `<button type="button" class="boton boton--primario" data-accion="aduana-siguiente">Siguiente pregunta →</button>`
+        : `<button type="button" class="boton boton--primario" data-accion="cerrar-aduana">Entrar al aula</button>`
+      : `<button type="button" class="boton" data-accion="cerrar-modal">Después</button>`;
     return modal({
       titulo: "Aduana de repaso",
-      insignia: insignia("1 MINUTO", "amarillo"),
-      cuerpo: `<p style="margin-top:0"><strong>${esc(aduana.pregunta)}</strong></p>
+      insignia: insignia(total > 1 ? "ADAPTATIVA" : "1 MINUTO", "amarillo"),
+      cuerpo: `${progreso}${notaRepaso}
+<p style="margin-top:0"><strong>${esc(aduana.pregunta)}</strong></p>
 <div class="aduana-opciones">${opciones}</div>
-${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback--ok" : "feedback--mal"}">${seleccion === aduana.correcta ? "✓ Correcto." : "✗ No exactamente."} ${esc(aduana.explicacion)}</div>` : `<p class="mudo">Elige una opción para diagnosticar tu punto de partida.</p>`}`,
-      pie: respondida
-        ? `<button type="button" class="boton boton--primario" data-accion="cerrar-aduana">Entrar al aula</button>`
-        : `<button type="button" class="boton" data-accion="cerrar-modal">Después</button>`,
+${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback--ok" : "feedback--mal"}">${seleccion === aduana.correcta ? "✓ Correcto." : "✗ No exactamente."} ${esc(aduana.explicacion)}</div>${seleccion === aduana.correcta ? "" : `<p class="mudo">Esta pregunta quedó anotada y volverá en una próxima aduana hasta que la aciertes dos veces seguidas.</p>`}` : `<p class="mudo">Elige una opción para diagnosticar tu punto de partida.</p>`}`,
+      pie,
       id: "modal-aduana",
     });
   }
@@ -615,7 +673,7 @@ ${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback
     return (sesion.clase_guiada?.pasos || []).length;
   }
 
-  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, solucionRazonada, totalPizarra, totalClase, resaltar, insignia };
+  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, solucionRazonada, totalPizarra, totalClase, resaltar, insignia, formatearTiempo };
 })();
 
 window.Renderer = Renderer;

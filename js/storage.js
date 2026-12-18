@@ -6,11 +6,49 @@
    ============================================================ */
 const StorageAdapter = (() => {
   const CLAVE = "aula.ingenieria.progreso.v1";
-  const VERSION = 1;
+  const VERSION = 2;
+  const DIA_MS = 24 * 60 * 60 * 1000;
   let memoria = null;
 
   function vacio() {
-    return { version: VERSION, sesiones: {}, ultima: null, actualizado: null };
+    return { version: VERSION, sesiones: {}, repaso: {}, ultima: null, actualizado: null };
+  }
+
+  function normalizarRepaso(repaso) {
+    if (!repaso || typeof repaso !== "object") return {};
+    const salida = {};
+    for (const [clave, valor] of Object.entries(repaso)) {
+      if (!valor || typeof valor !== "object") continue;
+      const numero = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Math.floor(Number(x))) : 0);
+      salida[clave] = {
+        fallos: numero(valor.fallos),
+        aciertos: numero(valor.aciertos),
+        racha: numero(valor.racha),
+        proximo: Number.isFinite(Number(valor.proximo)) ? Number(valor.proximo) : 0,
+      };
+    }
+    return salida;
+  }
+
+  function normalizarExamen(valor) {
+    if (!valor || typeof valor !== "object") return null;
+    const intento = (x) =>
+      x && typeof x === "object"
+        ? {
+            aprobadas: Math.max(0, Math.floor(Number(x.aprobadas) || 0)),
+            total: Math.max(0, Math.floor(Number(x.total) || 0)),
+            agotado: Boolean(x.agotado),
+            fecha: typeof x.fecha === "string" ? x.fecha : null,
+          }
+        : null;
+    const mejor = valor.mejor && typeof valor.mejor === "object"
+      ? { aprobadas: Math.max(0, Math.floor(Number(valor.mejor.aprobadas) || 0)), total: Math.max(0, Math.floor(Number(valor.mejor.total) || 0)) }
+      : null;
+    return {
+      intentos: Math.max(0, Math.floor(Number(valor.intentos) || 0)),
+      ultimo: intento(valor.ultimo),
+      mejor,
+    };
   }
 
   function normalizar(datos) {
@@ -32,11 +70,14 @@ const StorageAdapter = (() => {
               : null,
         borrador: typeof valor.borrador === "string" ? valor.borrador : "",
         fecha: typeof valor.fecha === "string" ? valor.fecha : null,
+        examen: normalizarExamen(valor.examen),
+        examenInicio: Number.isFinite(Number(valor.examenInicio)) ? Number(valor.examenInicio) : null,
       };
     }
     return {
       version: VERSION,
       sesiones,
+      repaso: normalizarRepaso(datos.repaso),
       ultima: typeof datos.ultima === "string" ? datos.ultima : null,
       actualizado: typeof datos.actualizado === "string" ? datos.actualizado : null,
     };
@@ -74,6 +115,8 @@ const StorageAdapter = (() => {
         laboratorio: null,
         borrador: "",
         fecha: null,
+        examen: null,
+        examenInicio: null,
       };
     }
     return { datos, sesion: datos.sesiones[id] };
@@ -94,6 +137,73 @@ const StorageAdapter = (() => {
       const { datos, sesion } = registro(id);
       sesion.aduana = true;
       escribir(datos);
+    },
+    /* Repaso espaciado de la aduana: cada pregunta se guarda por clave
+       "<sesionId>#<indice>". Un fallo la deja pendiente para la próxima
+       aduana; cada acierto la aplaza (1 día tras el primero, 7 tras el
+       segundo seguido). Dos aciertos seguidos la retiran del repaso. */
+    registrarAduana(clave, correcta) {
+      const datos = leer();
+      const previo = datos.repaso[clave] || { fallos: 0, aciertos: 0, racha: 0, proximo: 0 };
+      const ahora = Date.now();
+      if (correcta) {
+        previo.aciertos += 1;
+        previo.racha += 1;
+        const espera = previo.racha >= 2 ? 7 * DIA_MS : DIA_MS;
+        previo.proximo = ahora + espera;
+      } else {
+        previo.fallos += 1;
+        previo.racha = 0;
+        previo.proximo = ahora;
+      }
+      datos.repaso[clave] = previo;
+      escribir(datos);
+      return previo;
+    },
+    repasoPendientes(ahora = Date.now()) {
+      const datos = leer();
+      return Object.entries(datos.repaso)
+        .filter(([, valor]) => valor && valor.fallos > 0 && valor.racha < 2 && valor.proximo <= ahora)
+        .map(([clave, valor]) => {
+          const corte = clave.lastIndexOf("#");
+          return {
+            clave,
+            sesionId: clave.slice(0, corte),
+            indice: Number(clave.slice(corte + 1)) || 0,
+            fallos: valor.fallos,
+            racha: valor.racha,
+            proximo: valor.proximo,
+          };
+        })
+        .sort((a, b) => a.proximo - b.proximo || b.fallos - a.fallos);
+    },
+    repasoEstado() {
+      return normalizarRepaso(leer().repaso);
+    },
+    iniciarExamen(id, ts = Date.now()) {
+      const { datos, sesion } = registro(id);
+      sesion.examenInicio = ts;
+      escribir(datos);
+    },
+    terminarExamen(id) {
+      const { datos, sesion } = registro(id);
+      sesion.examenInicio = null;
+      escribir(datos);
+    },
+    registrarExamen(id, { aprobadas = 0, total = 0, agotado = false } = {}) {
+      const { datos, sesion } = registro(id);
+      const previo = sesion.examen || { intentos: 0, ultimo: null, mejor: null };
+      const puntaje = total > 0 ? aprobadas / total : 0;
+      const mejor = previo.mejor && puntaje <= previo.mejor.aprobadas / Math.max(1, previo.mejor.total)
+        ? previo.mejor
+        : { aprobadas, total };
+      sesion.examen = {
+        intentos: previo.intentos + 1,
+        ultimo: { aprobadas, total, agotado: Boolean(agotado), fecha: new Date().toISOString() },
+        mejor,
+      };
+      escribir(datos);
+      return sesion.examen;
     },
     registrarLaboratorio(id, estado) {
       const { datos, sesion } = registro(id);

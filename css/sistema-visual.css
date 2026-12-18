@@ -451,6 +451,50 @@ pre.codigo .fn { color: #82aaff; }
 .aduana-opcion.elegida-ok { border-color: var(--verde); background: #f1f7f3; }
 .aduana-opcion.elegida-mal { border-color: var(--rojo); background: #fbf1f0; }
 .aduana-opcion:disabled { cursor: default; opacity: 0.85; }
+.aduana-progreso { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #55575f; }
+.aduana-puntos { display: inline-flex; gap: 4px; }
+.aduana-puntos i { display: block; width: 10px; height: 10px; border: 2px solid var(--borde-fuerte); background: var(--papel); }
+.aduana-puntos i.actual { background: var(--amarillo); }
+.aduana-puntos i.hecha { background: var(--verde); }
+.aduana-repaso-aviso { margin: 0 0 10px; padding: 8px 10px; border: 2px dashed var(--indigo); border-radius: 6px; background: #f2effa; font-size: 0.85rem; color: #2f2a4a; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Examen: cronómetro y puntuación */
+.examen-historial { margin: 12px 0 0; font-size: 0.88rem; }
+.examen-cronometro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--editor);
+  color: var(--editor-texto);
+  border: 2px solid var(--borde-fuerte);
+  border-radius: 6px;
+}
+.etiqueta-cronometro { font-family: var(--fuente-pixel); font-size: 0.6rem; letter-spacing: 0.08em; color: #f2b95d; }
+#examen-reloj { font-family: var(--fuente-codigo); font-size: 1.6rem; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.examen-cronometro--agotado { border-color: var(--rojo); }
+.examen-cronometro--agotado #examen-reloj { color: #ff9a94; }
+.examen-inicio { border: 2px dashed var(--rojo); border-radius: 6px; background: var(--papel); padding: 18px; }
+.examen-inicio h3 { font-family: var(--fuente-pixel); font-size: 0.72rem; letter-spacing: 0.04em; margin-bottom: 10px; }
+.examen-inicio p { margin: 0 0 10px; }
+.puntuacion {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--borde-fuerte);
+  border-radius: 6px;
+  background: var(--papel);
+  margin-bottom: 10px;
+}
+.puntuacion span { font-family: var(--fuente-pixel); font-size: 0.62rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.puntuacion strong { font-family: var(--fuente-codigo); font-size: 1.7rem; line-height: 1; color: var(--rojo); }
+.puntuacion em { font-style: normal; font-weight: 700; color: #55575f; }
+.puntuacion--ok { border-color: var(--verde); background: #f1f7f3; }
+.puntuacion--ok strong { color: var(--verde); }
 
 .feedback { padding: 10px 14px; border-radius: 6px; margin: 10px 0; border: 2px solid; }
 .feedback--ok { border-color: var(--verde); background: #f1f7f3; }
