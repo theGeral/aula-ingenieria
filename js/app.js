@@ -10,6 +10,7 @@ const App = (() => {
   const cache = new Map();
   const cursosCargados = new Map();
   const uiPorSesion = new Map();
+  const uiProyectos = new Map();
   let uiRepaso = null;
   let relojExamen = null;
 
@@ -18,6 +19,8 @@ const App = (() => {
     curso: null,
     sesion: null,
     fase: null,
+    taller: null,
+    proyecto: null,
     biblioteca: null,
     baseCurso: null,
     repaso: false,
@@ -112,6 +115,7 @@ const App = (() => {
     estado.curso = null;
     estado.sesion = null;
     estado.fase = null;
+    estado.proyecto = null;
     estado.ui = null;
     const datos = await manifiesto();
     const cursos = [];
@@ -141,6 +145,7 @@ const App = (() => {
     estado.curso = curso;
     estado.sesion = null;
     estado.fase = null;
+    estado.proyecto = null;
     estado.ui = null;
     estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId: null };
     migas([{ texto: "Campus", href: "#/" }, { texto: catedra.titulo }, { texto: asignatura.titulo }]);
@@ -257,6 +262,7 @@ const App = (() => {
     estado.curso = null;
     estado.sesion = null;
     estado.fase = null;
+    estado.proyecto = null;
     estado.ui = null;
     if (!uiRepaso) uiRepaso = crearUiRepaso();
     if (!uiRepaso.items) uiRepaso.items = await construirRepasoDiario();
@@ -321,6 +327,197 @@ const App = (() => {
     if (area && uiRepaso) uiRepaso.texto = area.value;
   }
 
+  /* ---------------------------- Taller de proyectos ---------------------------- */
+  async function cargarIndiceTaller(asignatura) {
+    return cargarJson(baseDeCurso(asignatura) + "talleres/indice.json");
+  }
+
+  function crearUiProyecto(proyecto, guardado) {
+    const hitos = proyecto.hitos || [];
+    const primero = hitos.length ? hitos[0].id : "libre";
+    let hitoId = primero;
+    if (guardado?.hitoActual && (!hitos.length || hitos.some((hito) => hito.id === guardado.hitoActual))) {
+      hitoId = guardado.hitoActual;
+    }
+    const hito = hitos.find((h) => h.id === hitoId);
+    const borrador = guardado?.hitos?.[hitoId]?.borrador;
+    return {
+      hitoId,
+      codigo: typeof borrador === "string" ? borrador : (hito?.plantilla_codigo ?? proyecto.plantilla_codigo ?? ""),
+      consola: [],
+      resultados: null,
+      ejecutando: false,
+    };
+  }
+
+  async function vistaTaller(catedraId, asignaturaId) {
+    detenerReloj();
+    const { asignatura } = await cargarCurso(catedraId, asignaturaId);
+    estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId: null };
+    estado.curso = null;
+    estado.sesion = null;
+    estado.fase = null;
+    estado.proyecto = null;
+    estado.ui = null;
+    estado.taller = await cargarIndiceTaller(asignatura);
+    const detalles = {};
+    for (const entrada of estado.taller.proyectos || []) {
+      try {
+        const proyecto = await cargarJson(baseDeCurso(asignatura) + entrada.archivo);
+        detalles[entrada.id] = { total: entrada.tipo === "guiado" ? (proyecto.hitos || []).length : (proyecto.rubrica || []).length };
+      } catch (error) {
+        detalles[entrada.id] = { total: 0 };
+      }
+    }
+    migas([
+      { texto: "Campus", href: "#/" },
+      { texto: asignatura.titulo, href: `#/${catedraId}/${asignaturaId}` },
+      { texto: "Taller" },
+    ]);
+    document.getElementById("app").innerHTML = Renderer.taller({ indice: estado.taller, progreso: StorageAdapter.proyectos(), detalles });
+    document.title = "Taller de proyectos · Aula de Ingeniería";
+  }
+
+  async function vistaProyecto(catedraId, asignaturaId, proyectoId) {
+    detenerReloj();
+    const { asignatura } = await cargarCurso(catedraId, asignaturaId);
+    const indice = await cargarIndiceTaller(asignatura);
+    const entrada = (indice.proyectos || []).find((p) => p.id === proyectoId);
+    if (!entrada) throw new Error(`El proyecto ${proyectoId} no existe.`);
+    const proyecto = await cargarJson(baseDeCurso(asignatura) + entrada.archivo);
+    estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId: null };
+    estado.taller = indice;
+    estado.proyecto = proyecto;
+    estado.curso = null;
+    estado.sesion = null;
+    estado.fase = null;
+    estado.biblioteca = await bibliotecaDatos();
+    if (!uiProyectos.has(proyectoId)) uiProyectos.set(proyectoId, crearUiProyecto(proyecto, StorageAdapter.proyecto(proyectoId)));
+    estado.ui = uiProyectos.get(proyectoId);
+    migas([
+      { texto: "Campus", href: "#/" },
+      { texto: asignatura.titulo, href: `#/${catedraId}/${asignaturaId}` },
+      { texto: "Taller", href: `#/${catedraId}/${asignaturaId}/taller` },
+      { texto: proyecto.titulo },
+    ]);
+    renderProyecto();
+    document.title = `${proyecto.titulo} · Taller`;
+  }
+
+  function renderProyecto() {
+    document.getElementById("app").innerHTML = Renderer.proyecto({
+      proyecto: estado.proyecto,
+      ui: estado.ui,
+      guardado: StorageAdapter.proyecto(estado.proyecto.id),
+      biblioteca: estado.biblioteca,
+    });
+    conectarEditor();
+  }
+
+  function cambiarHito(hitoId) {
+    if (!estado.proyecto || !estado.ui) return;
+    sincronizarEditor();
+    StorageAdapter.guardarHitoProyecto(estado.proyecto.id, estado.ui.hitoId, { borrador: estado.ui.codigo });
+    const hito = (estado.proyecto.hitos || []).find((h) => h.id === hitoId);
+    estado.ui.hitoId = hitoId;
+    const guardado = StorageAdapter.proyecto(estado.proyecto.id);
+    const borrador = guardado?.hitos?.[hitoId]?.borrador;
+    estado.ui.codigo = typeof borrador === "string" ? borrador : (hito?.plantilla_codigo || "");
+    estado.ui.resultados = null;
+    estado.ui.consola = [];
+    StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hitoId, { borrador: estado.ui.codigo, actual: true });
+    renderProyecto();
+  }
+
+  async function ejecutarProyecto() {
+    if (!estado.proyecto || !estado.ui || estado.ui.ejecutando) return;
+    const hito = (estado.proyecto.hitos || []).find((h) => h.id === estado.ui.hitoId);
+    if (!hito) return;
+    const editor = document.getElementById("editor-codigo");
+    if (editor) estado.ui.codigo = editor.value;
+    const motor = RunnerRegistry.obtener(hito.motor || "python");
+    if (!motor) {
+      aviso("Motor no disponible", `No hay motor registrado para "${hito.motor || "python"}".`);
+      return;
+    }
+    estado.ui.ejecutando = true;
+    let resultado;
+    try {
+      resultado = await motor.evaluar({ ...hito, codigo: estado.ui.codigo, pruebas_ocultas: hito.pruebas_ocultas || [] });
+    } catch (error) {
+      resultado = { motor: hito.motor || "python", aprobado: false, salida: "", error: String(error.message || error), diagnostico: "", resultados: [], aviso: null };
+    }
+    estado.ui.ejecutando = false;
+    estado.ui.resultados = resultado;
+    const entradas = [];
+    if (resultado.salida) entradas.push({ tipo: "salida", texto: resultado.salida });
+    if (resultado.aviso) entradas.push({ tipo: "aviso", texto: resultado.aviso });
+    if (resultado.error) entradas.push({ tipo: "mal", texto: resultado.error + (resultado.diagnostico ? `\n→ ${resultado.diagnostico}` : "") });
+    if (resultado.aprobado) entradas.push({ tipo: "ok", texto: "HITO APROBADO: todas las pruebas pasaron." });
+    else if (!resultado.error) entradas.push({ tipo: "mal", texto: "HITO SIN APROBAR: aún hay pruebas sin pasar." });
+    estado.ui.consola = entradas.length ? entradas : [{ tipo: "info", texto: "Sin salida." }];
+    const guardado = StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hito.id, {
+      borrador: estado.ui.codigo,
+      aprobado: resultado.aprobado,
+      actual: true,
+    });
+    if (resultado.aprobado) {
+      const todos = (estado.proyecto.hitos || []).every((h) => guardado.hitos[h.id]?.aprobado);
+      if (todos) StorageAdapter.completarProyecto(estado.proyecto.id);
+    }
+    renderProyecto();
+  }
+
+  function guardarProyecto() {
+    if (!estado.proyecto || !estado.ui) return;
+    sincronizarEditor();
+    StorageAdapter.guardarHitoProyecto(estado.proyecto.id, estado.ui.hitoId, { borrador: estado.ui.codigo, actual: true });
+    const reflexion = document.getElementById("proyecto-reflexion");
+    if (reflexion) StorageAdapter.guardarReflexionProyecto(estado.proyecto.id, reflexion.value);
+    aviso("Borrador guardado", "Tu código y tu reflexión quedaron en el cartucho de progreso.");
+  }
+
+  function exportarProyecto() {
+    if (!estado.proyecto || !estado.ui) return;
+    sincronizarEditor();
+    const blob = new Blob([estado.ui.codigo], { type: "text/x-python" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = `${estado.proyecto.id}-${estado.ui.hitoId}.py`;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function alternarRubrica(elemento) {
+    if (!estado.proyecto) return;
+    const indice = Number(elemento.dataset.indice);
+    const guardado = StorageAdapter.proyecto(estado.proyecto.id);
+    const rubrica = (guardado?.rubrica || []).slice();
+    rubrica[indice] = elemento.checked;
+    StorageAdapter.guardarRubricaProyecto(estado.proyecto.id, rubrica);
+    const total = (estado.proyecto.rubrica || []).length;
+    const hechos = rubrica.filter(Boolean).length;
+    const boton = document.getElementById("boton-completar-proyecto");
+    if (boton) boton.disabled = hechos < total;
+  }
+
+  function completarProyecto() {
+    if (!estado.proyecto) return;
+    const guardado = StorageAdapter.proyecto(estado.proyecto.id);
+    const total = (estado.proyecto.rubrica || []).length;
+    const hechos = (guardado?.rubrica || []).filter(Boolean).length;
+    if (total && hechos < total) {
+      aviso("Rúbrica incompleta", "Marca todos los criterios antes de cerrar el proyecto: la rúbrica es tu contrato contigo mismo.");
+      return;
+    }
+    StorageAdapter.completarProyecto(estado.proyecto.id);
+    renderProyecto();
+    aviso("Proyecto completado", "Quedó registrado en el cartucho. Exporta tu artefacto y guárdalo junto al README.");
+  }
+
   function crearUi(sesion, guardada) {
     return {
       pizarra: 0,
@@ -368,6 +565,7 @@ const App = (() => {
     estado.curso = curso;
     estado.sesion = sesion;
     estado.fase = fase;
+    estado.proyecto = null;
     estado.baseCurso = baseDeCurso(asignatura);
     estado.ruta = { catedra: catedraId, asignatura: asignaturaId, sesionId };
 
@@ -977,6 +1175,33 @@ const App = (() => {
       case "abrir-repaso":
         location.hash = "#/repaso";
         break;
+      case "abrir-taller":
+        if (estado.ruta.catedra && estado.ruta.asignatura) location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/taller`;
+        break;
+      case "abrir-proyecto":
+        if (estado.ruta.catedra && estado.ruta.asignatura) location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/taller/${elemento.dataset.id}`;
+        break;
+      case "volver-taller":
+        if (estado.ruta.catedra && estado.ruta.asignatura) location.hash = `#/${estado.ruta.catedra}/${estado.ruta.asignatura}/taller`;
+        break;
+      case "hito":
+        cambiarHito(elemento.dataset.id);
+        break;
+      case "ejecutar-proyecto":
+        ejecutarProyecto();
+        break;
+      case "guardar-proyecto":
+        guardarProyecto();
+        break;
+      case "exportar-proyecto":
+        exportarProyecto();
+        break;
+      case "rubrica":
+        alternarRubrica(elemento);
+        break;
+      case "completar-proyecto":
+        completarProyecto();
+        break;
       case "repaso-opcion":
         responderRepaso(Number(elemento.dataset.indice));
         break;
@@ -1057,9 +1282,12 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
 
   document.addEventListener("input", (evento) => {
     if (evento.target.id === "editor-codigo") {
-      estado.ui.codigo = evento.target.value;
+      if (estado.ui) estado.ui.codigo = evento.target.value;
       actualizarEditor();
-      if (estado.sesion) StorageAdapter.guardarBorrador(estado.sesion.id, evento.target.value);
+      if (estado.sesion && estado.ui) StorageAdapter.guardarBorrador(estado.sesion.id, evento.target.value);
+      else if (estado.proyecto && estado.ui) StorageAdapter.guardarHitoProyecto(estado.proyecto.id, estado.ui.hitoId, { borrador: evento.target.value });
+    } else if (evento.target.id === "proyecto-reflexion" && estado.proyecto) {
+      StorageAdapter.guardarReflexionProyecto(estado.proyecto.id, evento.target.value);
     } else if (evento.target.id === "bitacora-texto") {
       estado.ui.bitacoraTexto = evento.target.value;
     } else if (evento.target.id === "repaso-texto") {
@@ -1108,7 +1336,8 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
     if ((evento.ctrlKey || evento.metaKey) && evento.key === "Enter") {
       if (document.getElementById("editor-codigo")) {
         evento.preventDefault();
-        ejecutarCodigo();
+        if (estado.proyecto) ejecutarProyecto();
+        else ejecutarCodigo();
       }
       return;
     }
@@ -1138,6 +1367,8 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
     try {
       if (partes.length === 0) await vistaCampus();
       else if (partes.length === 1 && partes[0] === "repaso") await vistaRepaso();
+      else if (partes.length === 3 && partes[2] === "taller") await vistaTaller(partes[0], partes[1]);
+      else if (partes.length === 4 && partes[2] === "taller") await vistaProyecto(partes[0], partes[1], partes[3]);
       else if (partes.length === 2) await vistaMapa(partes[0], partes[1]);
       else if (partes.length === 3) await vistaAula(partes[0], partes[1], partes[2]);
       else {

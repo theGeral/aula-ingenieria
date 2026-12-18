@@ -97,6 +97,11 @@ con Node sin renderizar una sola vista.
   y no conoce al intérprete.
 - **Biblioteca**: `biblioteca.json` es la configuración que relaciona una obra
   citada con su archivo real; la UI no tiene rutas de PDF hardcodeadas.
+- **Taller de proyectos**: el mismo patrón otra vez. `talleres/indice.json` es
+  la configuración del catálogo; cada proyecto es contenido; los hitos se
+  ejecutan con `RunnerRegistry`; borradores, hitos aprobados y rúbrica se
+  persisten por `StorageAdapter`. No hay un motor nuevo: hay un caso de uso
+  nuevo sobre los puertos existentes.
 
 **Modo degradado**: si Pyodide no está disponible, el adaptador de respaldo
 intenta ejecutar el subconjunto soportado y, cuando no puede, lo dice

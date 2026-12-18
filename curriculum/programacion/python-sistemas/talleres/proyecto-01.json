@@ -1,0 +1,134 @@
+{
+  "id": "proyecto-01",
+  "tipo": "guiado",
+  "titulo": "Analizador de bitácoras HTTP",
+  "resumen": "Pipeline parser tolerante → resumen por estado → IP dominante.",
+  "contexto": "Un servidor real escribe líneas como '10.0.0.1 GET /index.html 200 512'. La mitad de las líneas llegan rotas: un corte de red, un proceso que escribió a medias, un campo con basura. Un analizador útil no se cae con una línea mala: la descarta, la cuenta si hace falta y sigue. Este proyecto construye ese pipeline en tres hitos: parsear, resumir y encontrar la IP dominante.",
+  "objetivo": "Al terminar tendrás tres funciones con contratos claros y pruebas de aceptación que puedes reutilizar en cualquier log real.",
+  "entregables": [
+    "Hito 1: parsear_linea(linea) tolerante.",
+    "Hito 2: resumir(registros) con conteo por estado, IPs únicas y bytes.",
+    "Hito 3: top_ip(registros) determinista con desempate por primera aparición."
+  ],
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
+    "Python Crash Course",
+    "Designing Data-Intensive Applications"
+  ],
+  "hitos": [
+    {
+      "id": "hito-1",
+      "titulo": "Hito 1 · Parser tolerante de una línea",
+      "descripcion": "Implementa parsear_linea(linea): convierte 'ip metodo ruta estado bytes' en {'ip', 'metodo', 'ruta', 'estado': int, 'bytes': int}. Si la línea no es un str, está vacía, no tiene exactamente 5 campos, el estado o los bytes no son enteros, el estado no está entre 100 y 599 o los bytes son negativos, devuelve None. Nunca lanza excepción por datos sucios.",
+      "criterios": [
+        "Una línea válida produce un dict con los cinco campos y tipos correctos.",
+        "Cualquier línea inválida produce None, no una excepción.",
+        "No imprime nada ni modifica la línea original."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def parsear_linea(linea):\n    \"\"\"Convierte una línea de log HTTP en un dict, o None si es inválida.\"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "assert parsear_linea('10.0.0.1 GET /index.html 200 512') == {'ip': '10.0.0.1', 'metodo': 'GET', 'ruta': '/index.html', 'estado': 200, 'bytes': 512}, \"Línea válida completa\"",
+        "assert parsear_linea('') is None, \"Línea vacía\"\nassert parsear_linea('   ') is None, \"Solo espacios\"",
+        "assert parsear_linea('10.0.0.1 GET / 200') is None, \"Faltan campos\"\nassert parsear_linea('10.0.0.1 GET / 200 10 extra') is None, \"Sobran campos\"",
+        "assert parsear_linea('10.0.0.1 GET / abc 10') is None, \"Estado no numérico\"\nassert parsear_linea('10.0.0.1 GET / 200 cinco') is None, \"Bytes no numéricos\"",
+        "assert parsear_linea('10.0.0.1 GET / 99 10') is None, \"Estado fuera de rango\"\nassert parsear_linea('10.0.0.1 GET / 200 -5') is None, \"Bytes negativos\"",
+        "assert parsear_linea(None) is None, \"No es texto\"\nassert parsear_linea(123) is None, \"No es texto\""
+      ],
+      "pistas": [
+        "Empieza comprobando isinstance(linea, str): lo que no es texto no se parsea.",
+        "partes = linea.split(): si len(partes) != 5, no hay nada que convertir.",
+        "Convierte estado y bytes dentro de un try/except ValueError.",
+        "Valida los rangos después de convertir, no antes."
+      ],
+      "solucion_razonada": {
+        "explicacion": "La tolerancia se construye por capas: primero la forma (texto, cinco campos), después la conversión (try/except) y por último el dominio (rango de estado, bytes no negativos). Cada capa descarta con None en vez de lanzar, porque el llamador espera una línea mala, no una excepción.",
+        "codigo": "def parsear_linea(linea):\n    if not isinstance(linea, str):\n        return None\n    partes = linea.split()\n    if len(partes) != 5:\n        return None\n    try:\n        estado = int(partes[3])\n        tamano = int(partes[4])\n    except ValueError:\n        return None\n    if estado < 100 or estado > 599 or tamano < 0:\n        return None\n    return {'ip': partes[0], 'metodo': partes[1], 'ruta': partes[2], 'estado': estado, 'bytes': tamano}"
+      }
+    },
+    {
+      "id": "hito-2",
+      "titulo": "Hito 2 · Resumen por estado, IPs y bytes",
+      "descripcion": "Implementa resumir(registros): recibe una lista de registros ya parseados y devuelve {'total': int, 'por_estado': {estado: cuenta}, 'ips_unicas': int, 'bytes_total': int}. Descarta los registros que no sean dicts o que no tengan 'ip', 'estado' y 'bytes' válidos (estado y bytes enteros). No muta la lista recibida.",
+      "criterios": [
+        "Total cuenta solo registros válidos.",
+        "por_estado agrupa por código entero.",
+        "ips_unicas usa un conjunto: cada IP una vez.",
+        "bytes_total suma los bytes de los válidos.",
+        "La entrada queda intacta."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def resumir(registros):\n    \"\"\"Resume registros HTTP ya parseados.\n\n    Devuelve total, por_estado, ips_unicas y bytes_total.\n    \"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "registros = [{'ip': '10.0.0.1', 'estado': 200, 'bytes': 10}, {'ip': '10.0.0.2', 'estado': 404, 'bytes': 5}, {'ip': '10.0.0.1', 'estado': 200, 'bytes': 7}]\nassert resumir(registros) == {'total': 3, 'por_estado': {200: 2, 404: 1}, 'ips_unicas': 2, 'bytes_total': 22}, \"Conteo, IPs únicas y bytes\"",
+        "assert resumir([]) == {'total': 0, 'por_estado': {}, 'ips_unicas': 0, 'bytes_total': 0}, \"Lista vacía produce el resumen vacío\"",
+        "registros = [{'ip': '1.1.1.1', 'estado': 200, 'bytes': 1}, {'ip': '2.2.2.2'}, 'roto', {'estado': 500, 'bytes': 3}, {'ip': '3.3.3.3', 'estado': '200', 'bytes': 4}]\nassert resumir(registros) == {'total': 1, 'por_estado': {200: 1}, 'ips_unicas': 1, 'bytes_total': 1}, \"Descarta registros malformados\"",
+        "registros = [{'ip': '1.1.1.1', 'estado': 200, 'bytes': 1}]\ncopia = [{'ip': '1.1.1.1', 'estado': 200, 'bytes': 1}]\nresumir(registros)\nassert registros == copia, \"No muta la entrada\""
+      ],
+      "pistas": [
+        "Valida cada registro al principio del ciclo y usa continue.",
+        "Un set para las IPs y un dict para por_estado.",
+        "Acumula total, bytes_total y las cuentas en el mismo recorrido.",
+        "Comprueba que estado y bytes sean int con isinstance."
+      ],
+      "solucion_razonada": {
+        "explicacion": "Un solo recorrido mantiene los cuatro índices. La validación por registro evita que un dato sucio contamine los acumuladores; el conjunto garantiza unicidad de IPs y el dict agrupa por estado. Es la misma forma de un pipeline de agregación: filtrar, acumular, derivar.",
+        "codigo": "def resumir(registros):\n    total = 0\n    por_estado = {}\n    ips = set()\n    bytes_total = 0\n    for registro in registros:\n        if not isinstance(registro, dict):\n            continue\n        if 'ip' not in registro or 'estado' not in registro or 'bytes' not in registro:\n            continue\n        estado = registro['estado']\n        tamano = registro['bytes']\n        if not isinstance(estado, int) or not isinstance(tamano, int):\n            continue\n        total = total + 1\n        por_estado[estado] = por_estado.get(estado, 0) + 1\n        ips.add(registro['ip'])\n        bytes_total = bytes_total + tamano\n    return {'total': total, 'por_estado': por_estado, 'ips_unicas': len(ips), 'bytes_total': bytes_total}"
+      }
+    },
+    {
+      "id": "hito-3",
+      "titulo": "Hito 3 · IP dominante con desempate determinista",
+      "descripcion": "Implementa top_ip(registros): devuelve la IP más repetida entre los registros válidos (dict con 'ip' no vacía). Si hay empate, gana la que apareció primero. Si no hay registros válidos, devuelve None. No uses sorted con clave: recorre el dict de frecuencias en orden de inserción y compara con > estricto.",
+      "criterios": [
+        "Cuenta solo registros válidos con IP no vacía.",
+        "El empate se resuelve por primera aparición.",
+        "Sin datos válidos devuelve None.",
+        "No muta la entrada."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def top_ip(registros):\n    \"\"\"IP más repetida; en empate, la primera en aparecer. None si no hay.\"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "registros = [{'ip': '1.1.1.1'}, {'ip': '2.2.2.2'}, {'ip': '1.1.1.1'}]\nassert top_ip(registros) == '1.1.1.1', \"La más repetida gana\"",
+        "registros = [{'ip': '2.2.2.2'}, {'ip': '1.1.1.1'}, {'ip': '2.2.2.2'}, {'ip': '1.1.1.1'}]\nassert top_ip(registros) == '2.2.2.2', \"En empate gana la primera aparición\"",
+        "assert top_ip([]) is None, \"Sin registros\"\nassert top_ip([{'ip': ''}, 'roto', {'x': 1}]) is None, \"Sin registros válidos\"",
+        "registros = [{'ip': '   '}, {'ip': '9.9.9.9'}, {'ip': '9.9.9.9'}, {'ip': '   '}]\nassert top_ip(registros) == '9.9.9.9', \"Las IPs vacías no cuentan\"",
+        "registros = [{'ip': '1.1.1.1'}]\ncopia = [{'ip': '1.1.1.1'}]\ntop_ip(registros)\nassert registros == copia, \"No muta la entrada\""
+      ],
+      "pistas": [
+        "Construye un dict de frecuencias en orden de inserción.",
+        "Recorre el dict con for ip in frecuencia y compara con > estricto.",
+        "Inicializa mejor en None y máximo en 0: así el vacío devuelve None.",
+        "Limpia la IP con strip() antes de contarla."
+      ],
+      "solucion_razonada": {
+        "explicacion": "El dict conserva el orden de primera aparición, así que un recorrido con comparación estricta (> ) resuelve el empate a favor del primero sin ordenar nada. La complejidad es O(n) en tiempo y O(k) en memoria para k IPs distintas.",
+        "codigo": "def top_ip(registros):\n    frecuencia = {}\n    for registro in registros:\n        if not isinstance(registro, dict):\n            continue\n        ip = str(registro.get('ip', '')).strip()\n        if not ip:\n            continue\n        frecuencia[ip] = frecuencia.get(ip, 0) + 1\n    mejor = None\n    maximo = 0\n    for ip in frecuencia:\n        if frecuencia[ip] > maximo:\n            maximo = frecuencia[ip]\n            mejor = ip\n    return mejor"
+      }
+    }
+  ],
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Top 20 System Design Concepts You Should Know",
+      "paginas": "134-135",
+      "por_que": "El mapa de conceptos donde viven logs, caché, índices y monitoreo: el vocabulario del proyecto.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 18 · CSV, JSON, and XML Files",
+      "paginas": "439-462",
+      "por_que": "Leer y escribir registros estructurados: el mismo patrón de datos sucios que resuelve el parser.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 3 · Storage and Retrieval",
+      "paginas": "70-77",
+      "por_que": "Un log de solo adición como estructura de datos: por qué el orden de aparición importa.",
+      "cita": "an append-only sequence of records"
+    }
+  ]
+}

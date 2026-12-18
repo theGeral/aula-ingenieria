@@ -1,0 +1,33 @@
+{
+  "titulo": "Taller de proyectos",
+  "introduccion": "Aquí no se estudia: se construye. Los proyectos guiados te dan hitos con pruebas de aceptación y andamiaje que se retira; los libres te dan un brief, criterios y una rúbrica para que decidas tú. El objetivo es transferir: usar lo aprendido en algo que no se parece a un ejercicio.",
+  "proyectos": [
+    {
+      "id": "proyecto-01",
+      "tipo": "guiado",
+      "titulo": "Analizador de bitácoras HTTP",
+      "resumen": "Pipeline parser tolerante → resumen por estado → IP dominante. Integra diccionarios, conjuntos y determinismo del Mundo 2.",
+      "dificultad": "Intermedia",
+      "horas": "3-4 h",
+      "archivo": "talleres/proyecto-01.json"
+    },
+    {
+      "id": "proyecto-02",
+      "tipo": "guiado",
+      "titulo": "Núcleo de reservas con repositorio",
+      "resumen": "Objetos de valor, detección de solapamientos y un caso de uso que depende de un repositorio. Integra el Mundo 3.",
+      "dificultad": "Avanzada",
+      "horas": "4-5 h",
+      "archivo": "talleres/proyecto-02.json"
+    },
+    {
+      "id": "proyecto-03",
+      "tipo": "libre",
+      "titulo": "Tu herramienta de estudio",
+      "resumen": "Diseña y construye una herramienta pequeña que te sirva de verdad: brief, criterios de aceptación, rúbrica y exportación del artefacto.",
+      "dificultad": "Abierta",
+      "horas": "4-8 h",
+      "archivo": "talleres/proyecto-03.json"
+    }
+  ]
+}

@@ -472,6 +472,22 @@ pre.codigo .fn { color: #82aaff; }
 .rejilla-resumen strong { display: block; font-family: var(--fuente-codigo); font-size: 1.6rem; line-height: 1.2; }
 .rejilla-resumen span { font-size: 0.8rem; color: #55575f; }
 
+/* Taller de proyectos */
+.rejilla-talleres { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.tarjeta-taller { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.tarjeta-taller h3 { margin: 0; font-size: 1.05rem; }
+.tarjeta-taller p { margin: 0; color: #55575f; font-size: 0.92rem; }
+.hitos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hito-item { border: 2px solid var(--borde-suave); border-radius: 6px; background: var(--papel); }
+.hito-item--activo { border-color: var(--indigo); }
+.hito-boton { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 8px 10px; cursor: pointer; }
+.hito-marca { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--lienzo); border: 2px solid var(--borde-fuerte); font-size: 0.75rem; flex: none; }
+.hito-item--activo .hito-marca { background: var(--indigo); color: var(--papel); border-color: var(--indigo); }
+.lista-rubrica { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lista-rubrica li { display: flex; gap: 8px; align-items: flex-start; }
+.lista-rubrica input { margin-top: 5px; flex: none; }
+.lista-rubrica label { font-size: 0.92rem; }
+
 /* Examen: cronómetro y puntuación */
 .examen-historial { margin: 12px 0 0; font-size: 0.88rem; }
 .examen-cronometro {

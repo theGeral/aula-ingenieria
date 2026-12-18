@@ -1,0 +1,139 @@
+{
+  "id": "proyecto-02",
+  "tipo": "guiado",
+  "titulo": "Núcleo de reservas con repositorio",
+  "resumen": "Objetos de valor, solapamientos y huecos libres sobre un repositorio en memoria.",
+  "contexto": "Una sala de estudio se reserva por franjas. El sistema debe validar la reserva antes de existir (un objeto de valor inválido no se construye), impedir dos reservas solapadas del mismo recurso y responder la pregunta inversa: dado un rango, ¿qué huecos quedan libres? Es el núcleo de dominio del Mundo 3 sin base de datos: el repositorio es un dict y las reglas viven en funciones.",
+  "objetivo": "Construir tres piezas que se prueban por separado y se integran: creación validada, agregado con repositorio y consulta de disponibilidad.",
+  "entregables": [
+    "Hito 1: crear_reserva(recurso, inicio, fin) con invariantes.",
+    "Hito 2: reservar(reserva, repositorio) sin solapamientos.",
+    "Hito 3: huecos_libres(reservas, recurso, desde, hasta)."
+  ],
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Domain-Driven Design (Eric Evans)",
+    "Clean Architecture",
+    "Python Architecture Patterns"
+  ],
+  "hitos": [
+    {
+      "id": "hito-1",
+      "titulo": "Hito 1 · Objeto de valor: la reserva válida",
+      "descripcion": "Implementa crear_reserva(recurso, inicio, fin): normaliza recurso con strip (no vacío), exige inicio y fin enteros (no bool) con inicio >= 0 y fin > inicio, y devuelve {'recurso', 'inicio', 'fin', 'duracion'}. Si algo no cumple, lanza ValueError con un mensaje del dominio. Nunca devuelve una reserva inválida.",
+      "criterios": [
+        "El recurso se normaliza y no puede quedar vacío.",
+        "inicio y fin son enteros; fin es estrictamente mayor.",
+        "duracion = fin - inicio.",
+        "No hay excepciones genéricas: ValueError con mensaje."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def crear_reserva(recurso, inicio, fin):\n    \"\"\"Crea una reserva validada.\n\n    Devuelve {'recurso', 'inicio', 'fin', 'duracion'}.\n    \"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "assert crear_reserva(' Sala A ', 10, 12) == {'recurso': 'Sala A', 'inicio': 10, 'fin': 12, 'duracion': 2}, \"Normaliza el recurso y calcula la duración\"",
+        "assert crear_reserva('A', 0, 1)['duracion'] == 1, \"Duración mínima de 1\"",
+        "for args in [('', 1, 2), ('A', 5, 5), ('A', 6, 5)]:\n    try:\n        crear_reserva(args[0], args[1], args[2])\n        raise AssertionError('reserva inválida aceptada: ' + str(args))\n    except ValueError:\n        pass",
+        "for args in [('A', 1.5, 2), ('A', True, 2), ('A', '1', 2)]:\n    try:\n        crear_reserva(args[0], args[1], args[2])\n        raise AssertionError('tipo inválido aceptado: ' + str(args))\n    except ValueError:\n        pass",
+        "try:\n    crear_reserva('A', -1, 2)\n    raise AssertionError('inicio negativo')\nexcept ValueError:\n    pass"
+      ],
+      "pistas": [
+        "Normaliza primero: recurso = str(recurso).strip().",
+        "Valida tipos con isinstance(x, int) pero excluye bool: isinstance(True, int) es True en Python.",
+        "Comprueba los rangos después de los tipos.",
+        "Construye el dict solo al final, cuando todo es válido."
+      ],
+      "solucion_razonada": {
+        "explicacion": "El objeto de valor se valida al nacer: normaliza, comprueba tipo y rango, y solo entonces construye el dict. La duración se deriva y no se acepta como entrada (sería una invariante duplicada y potencialmente inconsistente).",
+        "codigo": "def crear_reserva(recurso, inicio, fin):\n    recurso = str(recurso).strip()\n    if not recurso:\n        raise ValueError('el recurso no puede estar vacío')\n    if isinstance(inicio, bool) or not isinstance(inicio, int):\n        raise ValueError('inicio debe ser un entero')\n    if isinstance(fin, bool) or not isinstance(fin, int):\n        raise ValueError('fin debe ser un entero')\n    if inicio < 0:\n        raise ValueError('inicio no puede ser negativo')\n    if fin <= inicio:\n        raise ValueError('fin debe ser mayor que inicio')\n    return {'recurso': recurso, 'inicio': inicio, 'fin': fin, 'duracion': fin - inicio}"
+      }
+    },
+    {
+      "id": "hito-2",
+      "titulo": "Hito 2 · Agregado y repositorio: sin solapamientos",
+      "descripcion": "Implementa reservar(reserva, repositorio): valida que reserva sea un dict con 'recurso' no vacío, 'inicio' y 'fin' enteros con fin > inicio; luego comprueba que no se solape con ninguna reserva existente del mismo recurso (dos franjas se solapan si inicio < existente['fin'] y existente['inicio'] < fin). Si se solapa o es inválida, lanza ValueError y no toca el repositorio. Si es válida, asigna id = secuencia + 1, guarda {'id', 'recurso', 'inicio', 'fin'}, actualiza la secuencia y devuelve el registro. repositorio = {'reservas': [...], 'secuencia': int}.",
+      "criterios": [
+        "Una reserva inválida o solapada no modifica el repositorio.",
+        "El id sale de la secuencia del repositorio, no de un contador global.",
+        "Franjas adyacentes (fin == siguiente inicio) no se solapan.",
+        "Dos recursos distintos pueden compartir franja.",
+        "No muta el dict de la reserva recibida."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def reservar(reserva, repositorio):\n    \"\"\"Valida y guarda una reserva sin solapamientos.\n\n    repositorio = {'reservas': [], 'secuencia': 0}\n    Devuelve {'id', 'recurso', 'inicio', 'fin'}.\n    \"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "repo = {'reservas': [], 'secuencia': 0}\nr = reservar({'recurso': 'A', 'inicio': 10, 'fin': 12}, repo)\nassert r == {'id': 1, 'recurso': 'A', 'inicio': 10, 'fin': 12}, \"Primer registro con id 1\"\nassert repo['secuencia'] == 1, \"La secuencia avanza\"\nassert len(repo['reservas']) == 1, \"Queda guardado\"",
+        "repo = {'reservas': [], 'secuencia': 0}\nreservar({'recurso': 'A', 'inicio': 10, 'fin': 12}, repo)\nr2 = reservar({'recurso': 'A', 'inicio': 12, 'fin': 14}, repo)\nassert r2['id'] == 2, \"Franjas adyacentes no se solapan\"\nassert len(repo['reservas']) == 2, \"Ambas quedan guardadas\"",
+        "repo = {'reservas': [{'id': 1, 'recurso': 'A', 'inicio': 10, 'fin': 20}], 'secuencia': 1}\nantes = {'reservas': [{'id': 1, 'recurso': 'A', 'inicio': 10, 'fin': 20}], 'secuencia': 1}\ntry:\n    reservar({'recurso': 'A', 'inicio': 15, 'fin': 25}, repo)\n    raise AssertionError('solapamiento debería lanzar ValueError')\nexcept ValueError:\n    pass\nassert repo == antes, \"Un rechazo no toca el repositorio\"",
+        "repo = {'reservas': [{'id': 1, 'recurso': 'A', 'inicio': 10, 'fin': 20}], 'secuencia': 1}\nr = reservar({'recurso': 'B', 'inicio': 10, 'fin': 20}, repo)\nassert r['id'] == 2, \"Otro recurso puede usar la misma franja\"",
+        "repo = {'reservas': [], 'secuencia': 3}\nfor mala in [{'recurso': '', 'inicio': 1, 'fin': 2}, {'recurso': 'A', 'inicio': 2, 'fin': 2}, {'recurso': 'A', 'inicio': 1}, 'roto']:\n    try:\n        reservar(mala, repo)\n        raise AssertionError('reserva inválida aceptada: ' + str(mala))\n    except ValueError:\n        pass\nassert repo == {'reservas': [], 'secuencia': 3}, \"Ninguna inválida consumió id\""
+      ],
+      "pistas": [
+        "Valida la reserva antes de mirar el repositorio: falla temprano.",
+        "Para el solapamiento, compara solo contra reservas del mismo recurso.",
+        "Usa dos if anidados (inicio < existente.fin y existente.inicio < fin) para no pelear con la precedencia.",
+        "Asigna el id y actualiza la secuencia solo cuando ya decidiste guardar."
+      ],
+      "solucion_razonada": {
+        "explicacion": "El caso de uso valida la entrada, comprueba la invariante del agregado (no solapamiento por recurso) y solo entonces reserva id y persiste. El repositorio es la única puerta de escritura: un rechazo deja el estado exactamente igual, lo que hace el sistema seguro ante reintentos.",
+        "codigo": "def reservar(reserva, repositorio):\n    if not isinstance(reserva, dict):\n        raise ValueError('la reserva debe ser un dict')\n    if 'recurso' not in reserva or 'inicio' not in reserva or 'fin' not in reserva:\n        raise ValueError('faltan campos de la reserva')\n    recurso = str(reserva['recurso']).strip()\n    inicio = reserva['inicio']\n    fin = reserva['fin']\n    if not recurso:\n        raise ValueError('el recurso no puede estar vacío')\n    if isinstance(inicio, bool) or not isinstance(inicio, int):\n        raise ValueError('inicio debe ser un entero')\n    if isinstance(fin, bool) or not isinstance(fin, int):\n        raise ValueError('fin debe ser un entero')\n    if fin <= inicio:\n        raise ValueError('fin debe ser mayor que inicio')\n    for existente in repositorio['reservas']:\n        if existente['recurso'] != recurso:\n            continue\n        if inicio < existente['fin']:\n            if existente['inicio'] < fin:\n                raise ValueError('la franja se solapa con otra reserva')\n    siguiente_id = repositorio['secuencia'] + 1\n    registro = {'id': siguiente_id, 'recurso': recurso, 'inicio': inicio, 'fin': fin}\n    repositorio['reservas'].append(registro)\n    repositorio['secuencia'] = siguiente_id\n    return registro"
+      }
+    },
+    {
+      "id": "hito-3",
+      "titulo": "Hito 3 · Consulta inversa: huecos libres",
+      "descripcion": "Implementa huecos_libres(reservas, recurso, desde, hasta): devuelve la lista de franjas [inicio, fin] libres del recurso dentro de la ventana [desde, hasta), ordenadas. Ignora reservas de otros recursos, recorta las que sobresalen y fusiona reservas adyacentes. Si desde o hasta no son enteros o desde >= hasta, lanza ValueError. Las reservas de entrada pueden venir desordenadas.",
+      "criterios": [
+        "Ventana inválida lanza ValueError.",
+        "Solo considera reservas del recurso pedido.",
+        "Recorta reservas que sobresalen de la ventana.",
+        "No devuelve huecos de longitud cero.",
+        "El resultado no depende del orden de entrada."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def huecos_libres(reservas, recurso, desde, hasta):\n    \"\"\"Franjas libres del recurso dentro de [desde, hasta).\"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "assert huecos_libres([], 'A', 0, 10) == [[0, 10]], \"Sin reservas, toda la ventana está libre\"",
+        "reservas = [{'recurso': 'A', 'inicio': 2, 'fin': 4}, {'recurso': 'A', 'inicio': 7, 'fin': 9}]\nassert huecos_libres(reservas, 'A', 0, 10) == [[0, 2], [4, 7], [9, 10]], \"Dos huecos entre reservas\"",
+        "reservas = [{'recurso': 'A', 'inicio': 2, 'fin': 4}]\nassert huecos_libres(reservas, 'B', 0, 10) == [[0, 10]], \"Otros recursos no ocupan\"",
+        "assert huecos_libres([{'recurso': 'A', 'inicio': -5, 'fin': 3}], 'A', 0, 10) == [[3, 10]], \"Se recorta al inicio de la ventana\"\nassert huecos_libres([{'recurso': 'A', 'inicio': -1, 'fin': 20}], 'A', 0, 10) == [], \"Cubre toda la ventana\"",
+        "reservas = [{'recurso': 'A', 'inicio': 2, 'fin': 4}, {'recurso': 'A', 'inicio': 4, 'fin': 6}]\nassert huecos_libres(reservas, 'A', 0, 10) == [[0, 2], [6, 10]], \"Reservas adyacentes se fusionan\"",
+        "reservas = [{'recurso': 'A', 'inicio': 7, 'fin': 9}, {'recurso': 'A', 'inicio': 2, 'fin': 4}]\nassert huecos_libres(reservas, 'A', 0, 10) == [[0, 2], [4, 7], [9, 10]], \"El orden de entrada no importa\"",
+        "try:\n    huecos_libres([], 'A', 5, 5)\n    raise AssertionError('ventana vacía')\nexcept ValueError:\n    pass"
+      ],
+      "pistas": [
+        "Valida la ventana primero: enteros y desde < hasta.",
+        "Recorta cada reserva: inicio = max(reserva.inicio, desde), fin = min(reserva.fin, hasta).",
+        "Guarda por inicio el fin recortado y ordena solo la lista de inicios.",
+        "Recorre con un cursor: si el inicio supera al cursor, hay hueco; luego avanza el cursor al fin.",
+        "Al final, si el cursor no llegó a hasta, queda un último hueco."
+      ],
+      "solucion_razonada": {
+        "explicacion": "Se proyectan las reservas del recurso sobre la ventana, se ordenan por inicio (solo números) y se recorre con un cursor que representa 'hasta aquí está ocupado'. Cada inicio mayor que el cursor produce un hueco; el fin máximo visto mueve el cursor. El cierre de la ventana se añade al final. Tiempo O(n log n) por el orden; espacio O(n) para los huecos.",
+        "codigo": "def huecos_libres(reservas, recurso, desde, hasta):\n    if isinstance(desde, bool) or not isinstance(desde, int):\n        raise ValueError('desde debe ser un entero')\n    if isinstance(hasta, bool) or not isinstance(hasta, int):\n        raise ValueError('hasta debe ser un entero')\n    if desde >= hasta:\n        raise ValueError('la ventana debe tener longitud positiva')\n    por_inicio = {}\n    inicios = []\n    for reserva in reservas:\n        if not isinstance(reserva, dict):\n            continue\n        if reserva.get('recurso') != recurso:\n            continue\n        inicio = max(reserva.get('inicio', desde), desde)\n        fin = min(reserva.get('fin', hasta), hasta)\n        if inicio >= fin:\n            continue\n        if inicio in por_inicio:\n            if fin > por_inicio[inicio]:\n                por_inicio[inicio] = fin\n        else:\n            por_inicio[inicio] = fin\n            inicios.append(inicio)\n    inicios = sorted(inicios)\n    huecos = []\n    cursor = desde\n    for inicio in inicios:\n        fin = por_inicio[inicio]\n        if inicio > cursor:\n            huecos.append([cursor, inicio])\n        if fin > cursor:\n            cursor = fin\n    if cursor < hasta:\n        huecos.append([cursor, hasta])\n    return huecos"
+      }
+    }
+  ],
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Key Terms in Domain-Driven Design",
+      "paginas": "272-273",
+      "por_que": "Agregado, repositorio y evento: el vocabulario del núcleo que estás construyendo.",
+      "cita": "Aggregate: a collection of Entities that are bounded together by Aggregate Root (which is also an entity)."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Clean Architecture Works?",
+      "paginas": "264-265",
+      "por_que": "La regla de dependencia aplicada a este proyecto: el repositorio es un detalle en el borde.",
+      "cita": "The dependencies between these layers always point inward."
+    },
+    {
+      "obra": "Domain-Driven Design",
+      "capitulo": "Agregados e invariantes",
+      "paginas": "",
+      "por_que": "La frontera de consistencia que protege el no-solapamiento.",
+      "cita": null
+    }
+  ]
+}

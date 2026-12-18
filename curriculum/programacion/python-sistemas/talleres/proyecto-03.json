@@ -1,0 +1,69 @@
+{
+  "id": "proyecto-03",
+  "tipo": "libre",
+  "titulo": "Tu herramienta de estudio",
+  "resumen": "Diseña y construye una herramienta pequeña que te sirva de verdad.",
+  "brief": "Detecta una fricción real de tu forma de estudiar (repasar vocabulario, cronometrar sesiones, buscar apuntes, generar preguntas, registrar errores) y construye una herramienta de línea de comandos en Python que la resuelva. No es un ejercicio: debe ser algo que tú usarías la semana que viene. Restricciones: solo biblioteca estándar, sin internet, máximo ~200 líneas legibles, y un README de 10 líneas que diga qué hace, cómo se ejecuta y qué NO hace.",
+  "objetivo": "Practicar el ciclo completo de un proyecto pequeño: problema → contrato → implementación → pruebas → documentación → reflexión, sin pruebas automáticas que te digan cuándo parar.",
+  "entregables": [
+    "herramienta.py ejecutable con un punto de entrada claro.",
+    "Al menos 5 pruebas propias (asserts o unittest) que cubran casos borde.",
+    "README.md de 10 líneas con alcance y límites.",
+    "Reflexión escrita: decisiones, descartes y siguiente paso."
+  ],
+  "criterios_aceptacion": [
+    "Un usuario concreto y un problema descritos en una frase.",
+    "CLI con al menos un argumento o un menú; sin interacción escondida.",
+    "Entrada y salida claras: nada de prints de depuración sueltos.",
+    "Al menos 3 casos borde manejados (archivo ausente, entrada vacía, dato inválido).",
+    "Pruebas propias que pueden fallar (no solo el camino feliz).",
+    "Funciona offline y sin dependencias externas.",
+    "README honesto: qué hace, cómo se usa y qué no hace."
+  ],
+  "rubrica": [
+    "Problema real y acotado: cabe en una frase y tiene un usuario concreto.",
+    "Contrato claro: qué recibe, qué devuelve y qué errores reporta.",
+    "Frontera robusta: archivo ausente, dato inválido y entrada vacía no rompen el programa.",
+    "Pruebas con casos borde, no solo el camino feliz.",
+    "Código legible: nombres que explican, funciones pequeñas y sin duplicación evidente.",
+    "Reflexión honesta: qué descartaste y qué harías con más tiempo."
+  ],
+  "plantilla_codigo": "\"\"\"Herramienta de estudio: <nombre>.\n\nQué hace: <una frase>.\nCómo se ejecuta: python herramienta.py <argumento>\n\"\"\"\nimport sys\n\n\ndef main(argumentos):\n    \"\"\"Punto de entrada: valida argumentos y ejecuta la herramienta.\"\"\"\n    pass\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1:])\n",
+  "reflexion_pregunta": "¿Qué decidiste, qué descartaste y qué probarías con más tiempo?",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Clean Architecture",
+    "Python Crash Course",
+    "Automate the Boring Stuff with Python"
+  ],
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The Testing Pyramid",
+      "paginas": "294",
+      "por_que": "Tú eres el pipeline de este proyecto: decide qué pruebas unitarias escribes y qué dejas para probar a mano.",
+      "cita": "Unit tests are fast, isolated, and low-cost to write and maintain."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "9 Clean Code Principles To Keep In Mind",
+      "paginas": "149-150",
+      "por_que": "Nombres con intención, una función una responsabilidad y comentar el porqué: la rúbrica del proyecto en una página.",
+      "cita": "Comment Why, Not What: Explain the intention behind your code, not the obvious mechanics."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Best Practices in API Design",
+      "paginas": "270-271",
+      "por_que": "Una CLI también es una API: contrato de entrada, errores claros y comportamiento predecible.",
+      "cita": "Well-designed APIs behave consistently, are predictable, and grow without friction."
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 11 · Testing your code",
+      "paginas": "",
+      "por_que": "unittest y pytest desde cero para escribir tus primeras pruebas.",
+      "cita": null
+    }
+  ]
+}

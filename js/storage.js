@@ -6,12 +6,34 @@
    ============================================================ */
 const StorageAdapter = (() => {
   const CLAVE = "aula.ingenieria.progreso.v1";
-  const VERSION = 3;
+  const VERSION = 4;
   const DIA_MS = 24 * 60 * 60 * 1000;
   let memoria = null;
 
   function vacio() {
-    return { version: VERSION, sesiones: {}, repaso: {}, repasoDia: { ultimo: null, racha: 0 }, ultima: null, actualizado: null };
+    return { version: VERSION, sesiones: {}, repaso: {}, repasoDia: { ultimo: null, racha: 0 }, proyectos: {}, ultima: null, actualizado: null };
+  }
+
+  function normalizarProyecto(valor) {
+    if (!valor || typeof valor !== "object") return null;
+    const hitos = {};
+    if (valor.hitos && typeof valor.hitos === "object") {
+      for (const [hitoId, hito] of Object.entries(valor.hitos)) {
+        if (!hito || typeof hito !== "object") continue;
+        hitos[hitoId] = {
+          aprobado: Boolean(hito.aprobado),
+          borrador: typeof hito.borrador === "string" ? hito.borrador : "",
+        };
+      }
+    }
+    return {
+      hitoActual: typeof valor.hitoActual === "string" ? valor.hitoActual : null,
+      hitos,
+      rubrica: Array.isArray(valor.rubrica) ? valor.rubrica.map(Boolean) : [],
+      reflexion: typeof valor.reflexion === "string" ? valor.reflexion : "",
+      completado: Boolean(valor.completado),
+      fecha: typeof valor.fecha === "string" ? valor.fecha : null,
+    };
   }
 
   function normalizarRepasoDia(valor) {
@@ -93,6 +115,11 @@ const StorageAdapter = (() => {
       sesiones,
       repaso: normalizarRepaso(datos.repaso),
       repasoDia: normalizarRepasoDia(datos.repasoDia),
+      proyectos: Object.fromEntries(
+        Object.entries(datos.proyectos && typeof datos.proyectos === "object" ? datos.proyectos : {})
+          .map(([id, valor]) => [id, normalizarProyecto(valor)])
+          .filter(([, valor]) => valor)
+      ),
       ultima: typeof datos.ultima === "string" ? datos.ultima : null,
       actualizado: typeof datos.actualizado === "string" ? datos.actualizado : null,
     };
@@ -208,6 +235,50 @@ const StorageAdapter = (() => {
     },
     repasoDia() {
       return normalizarRepasoDia(leer().repasoDia);
+    },
+    proyectos() {
+      return leer().proyectos;
+    },
+    proyecto(id) {
+      return leer().proyectos[id] || null;
+    },
+    guardarHitoProyecto(id, hitoId, cambios = {}) {
+      const datos = leer();
+      if (!datos.proyectos[id]) {
+        datos.proyectos[id] = { hitoActual: null, hitos: {}, rubrica: [], reflexion: "", completado: false, fecha: null };
+      }
+      const proyecto = datos.proyectos[id];
+      if (!proyecto.hitos[hitoId]) proyecto.hitos[hitoId] = { aprobado: false, borrador: "" };
+      if (typeof cambios.borrador === "string") proyecto.hitos[hitoId].borrador = cambios.borrador;
+      if (cambios.aprobado) proyecto.hitos[hitoId].aprobado = true;
+      if (cambios.actual) proyecto.hitoActual = hitoId;
+      escribir(datos);
+      return proyecto;
+    },
+    guardarRubricaProyecto(id, rubrica) {
+      const datos = leer();
+      if (!datos.proyectos[id]) {
+        datos.proyectos[id] = { hitoActual: null, hitos: {}, rubrica: [], reflexion: "", completado: false, fecha: null };
+      }
+      datos.proyectos[id].rubrica = Array.isArray(rubrica) ? rubrica.map(Boolean) : [];
+      escribir(datos);
+    },
+    guardarReflexionProyecto(id, texto) {
+      const datos = leer();
+      if (!datos.proyectos[id]) {
+        datos.proyectos[id] = { hitoActual: null, hitos: {}, rubrica: [], reflexion: "", completado: false, fecha: null };
+      }
+      datos.proyectos[id].reflexion = String(texto ?? "");
+      escribir(datos);
+    },
+    completarProyecto(id) {
+      const datos = leer();
+      if (!datos.proyectos[id]) {
+        datos.proyectos[id] = { hitoActual: null, hitos: {}, rubrica: [], reflexion: "", completado: false, fecha: null };
+      }
+      datos.proyectos[id].completado = true;
+      datos.proyectos[id].fecha = new Date().toISOString();
+      escribir(datos);
     },
     iniciarExamen(id, ts = Date.now()) {
       const { datos, sesion } = registro(id);
