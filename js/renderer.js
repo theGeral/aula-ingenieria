@@ -108,7 +108,7 @@ const Renderer = (() => {
   }
 
   /* ------------------------------ Campus ------------------------------ */
-  function campus({ manifiesto, cursos, progreso }) {
+  function campus({ manifiesto, cursos, progreso, repaso = null }) {
     const total = cursos.reduce((acc, c) => acc + c.total, 0);
     const hechas = cursos.reduce((acc, c) => acc + c.dominadas, 0);
     const ultima = progreso.ultima ? progreso.ultima.id : null;
@@ -143,6 +143,8 @@ const Renderer = (() => {
   ${barraProgreso(hechas, total)}
   <span class="dato">${hechas}/${total} fases</span>
   ${ultima ? `<button class="boton boton--primario boton--pequeno" data-accion="retomar">Retomar última sesión</button>` : ""}
+  ${repaso ? `<button class="boton boton--pequeno" data-accion="abrir-repaso">Repaso del día${repaso.pendientes ? ` · ${repaso.pendientes} pendiente${repaso.pendientes === 1 ? "" : "s"}` : ""}</button>` : ""}
+  ${repaso && repaso.racha ? `<span class="dato">racha ${repaso.racha} día${repaso.racha === 1 ? "" : "s"}</span>` : ""}
   <button class="boton boton--pequeno" data-accion="exportar">Exportar cartucho</button>
   <button class="boton boton--pequeno" data-accion="importar">Importar cartucho</button>
   <input type="file" id="archivo-cartucho" accept="application/json,.json" class="oculto">
@@ -619,6 +621,107 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
 </div>`;
   }
 
+  /* --------------------------- Repaso del día --------------------------- */
+  function repaso({ ui, total, dia }) {
+    const racha = (ui.dia && ui.dia.racha) || (dia && dia.racha) || 0;
+    const cabecera = `<div class="cabecera-vista">
+  <div>
+    ${insignia("REPASO DEL DÍA", "indigo")}
+    <h1>Sala de repaso</h1>
+    <p class="enfoque">Mezcla de lo fallado, micro-retos de otros mundos y explicación en tus palabras.</p>
+  </div>
+  ${racha ? `<span class="repaso-racha">Racha: ${racha} día${racha === 1 ? "" : "s"}</span>` : ""}
+</div>`;
+
+    if (ui.terminado) {
+      return `${cabecera}
+<section class="ventana seccion repaso-resumen">
+  <div class="seccion-cabecera">${insignia("REPASO COMPLETADO", "verde")}<h2>Resumen de hoy</h2></div>
+  <div class="ventana-cuerpo">
+    <div class="rejilla-resumen">
+      <div><strong>${ui.aciertos}</strong><span>aciertos</span></div>
+      <div><strong>${ui.fallos}</strong><span>fallos</span></div>
+      <div><strong>${ui.explicadas}</strong><span>explicaciones</span></div>
+      <div><strong>${racha}</strong><span>días de racha</span></div>
+    </div>
+    <p>${ui.fallos ? "Lo fallado queda anotado y volverá en el próximo repaso: recuperarlo es lo que lo fija." : "Todo correcto. Mañana la cola mezcla preguntas nuevas con lo que ya venció."}</p>
+    <div class="fila">
+      <button type="button" class="boton boton--primario" data-accion="ir-campus">Volver al campus</button>
+      <button type="button" class="boton" data-accion="repaso-reiniciar">Repetir el repaso de hoy</button>
+    </div>
+  </div>
+</section>`;
+    }
+
+    const item = (ui.items || [])[ui.indice];
+    if (!item) {
+      return `${cabecera}
+<section class="ventana"><div class="ventana-cuerpo">
+  <p>No hay material suficiente para armar el repaso todavía. Abre alguna sesión y vuelve.</p>
+  <button type="button" class="boton boton--primario" data-accion="ir-campus">Volver al campus</button>
+</div></section>`;
+    }
+
+    const progreso = `<div class="repaso-progreso">
+  <span class="dato">${ui.indice + 1} / ${total}</span>
+  ${barraProgreso(ui.indice, total)}
+</div>`;
+
+    let cuerpo = "";
+    if (item.tipo === "explica") {
+      cuerpo = `<p class="mudo">Autoexplicación · se autoevalúa, no lleva nota</p>
+<p><strong>Explica con tus palabras qué aprendiste en «${esc(item.titulo)}».</strong> Como si se lo contaras a alguien que no lo sabe.</p>
+<textarea class="campo repaso-texto" id="repaso-texto" rows="5" placeholder="Con mis palabras...">${esc(ui.texto || "")}</textarea>
+<div class="fila" style="margin-top:8px">
+  <button type="button" class="boton" data-accion="repaso-referencia" ${ui.referenciaVisible ? "disabled" : ""}>Mostrar referencia</button>
+</div>
+${ui.referenciaVisible ? `<blockquote class="repaso-referencia"><strong>Referencia de la sesión:</strong><ul>${item.referencia.map((texto) => `<li>${esc(texto)}</li>`).join("")}</ul></blockquote>` : ""}
+${ui.referenciaVisible ? `<div class="fila repaso-autoevaluacion">
+  <span>¿Qué tan cerca estuviste?</span>
+  <button type="button" class="boton boton--pequeno ${ui.autoevaluacion === 2 ? "boton--exito" : ""}" data-accion="repaso-autoevaluar" data-valor="2">La tenía</button>
+  <button type="button" class="boton boton--pequeno ${ui.autoevaluacion === 1 ? "boton--primario" : ""}" data-accion="repaso-autoevaluar" data-valor="1">A medias</button>
+  <button type="button" class="boton boton--pequeno ${ui.autoevaluacion === 0 ? "boton--peligro" : ""}" data-accion="repaso-autoevaluar" data-valor="0">No la tenía</button>
+</div>` : ""}`;
+    } else {
+      const datos = item.tipo === "aduana" ? item.aduana : item.bug;
+      const opciones = (datos.opciones || [])
+        .map((opcion, i) => {
+          let clase = "";
+          if (ui.respondida) {
+            if (i === datos.correcta) clase = "elegida-ok";
+            else if (i === ui.seleccion) clase = "elegida-mal";
+          }
+          return `<button type="button" class="aduana-opcion ${clase}" data-accion="repaso-opcion" data-indice="${i}" ${ui.respondida ? "disabled" : ""}>${String.fromCharCode(65 + i)}) ${esc(opcion)}</button>`;
+        })
+        .join("");
+      cuerpo = `${item.tipo === "bug" ? codigo(datos.codigo) : ""}
+<p><strong>${esc(datos.pregunta)}</strong></p>
+<div class="aduana-opciones">${opciones}</div>
+${ui.respondida
+  ? `<div class="feedback ${ui.seleccion === datos.correcta ? "feedback--ok" : "feedback--mal"}">${ui.seleccion === datos.correcta ? "✓ Correcto." : "✗ No exactamente."} ${esc(datos.explicacion)}</div>`
+  : `<p class="mudo">Responde sin mirar las lecturas: recuperar es lo que fija.</p>`}`;
+    }
+
+    const listo = ui.respondida || (item.tipo === "explica" && ui.autoevaluacion !== null);
+    const pie = listo
+      ? `<div class="fila" style="justify-content:flex-end">
+  <button type="button" class="boton boton--primario" data-accion="repaso-siguiente">${ui.indice + 1 >= total ? "Ver resumen" : "Siguiente →"}</button>
+</div>`
+      : `<div class="fila" style="justify-content:space-between">
+  <button type="button" class="boton" data-accion="ir-campus">Salir</button>
+  <button type="button" class="boton" data-accion="repaso-siguiente">Saltar</button>
+</div>`;
+
+    return `${cabecera}${progreso}
+<section class="ventana seccion repaso-item">
+  <div class="seccion-cabecera">
+    ${insignia(item.tipo === "aduana" ? "ADUANA" : item.tipo === "bug" ? "CAZADOR" : "EXPLICA", item.tipo === "aduana" ? "amarillo" : item.tipo === "bug" ? "rojo" : "azul")}
+    <span class="mudo">${esc(item.titulo)}</span>
+  </div>
+  <div class="ventana-cuerpo">${cuerpo}${pie}</div>
+</section>`;
+  }
+
   /* ------------------------------ Modales ------------------------------ */
   function modal({ titulo = "", insignia: bad = "", cuerpo = "", pie = "", id = "modal-principal" }) {
     return `<div class="velo" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
@@ -673,7 +776,7 @@ ${respondida ? `<div class="feedback ${seleccion === aduana.correcta ? "feedback
     return (sesion.clase_guiada?.pasos || []).length;
   }
 
-  return { campus, mapa, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, solucionRazonada, totalPizarra, totalClase, resaltar, insignia, formatearTiempo };
+  return { campus, mapa, repaso, aula, modal, modalAduana, consola, pruebas, pizarra, claseGuiada, laboratorio, tareaSistemas, bitacora, solucionRazonada, totalPizarra, totalClase, resaltar, insignia, formatearTiempo };
 })();
 
 window.Renderer = Renderer;

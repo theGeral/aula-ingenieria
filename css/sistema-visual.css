@@ -458,6 +458,20 @@ pre.codigo .fn { color: #82aaff; }
 .aduana-puntos i.hecha { background: var(--verde); }
 .aduana-repaso-aviso { margin: 0 0 10px; padding: 8px 10px; border: 2px dashed var(--indigo); border-radius: 6px; background: #f2effa; font-size: 0.85rem; color: #2f2a4a; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
+/* Repaso del día */
+.repaso-racha { font-family: var(--fuente-pixel); font-size: 10px; background: var(--amarillo); color: var(--tinta); padding: 6px 10px; border-radius: 4px; align-self: flex-start; }
+.repaso-progreso { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.repaso-progreso .dato { font-family: var(--fuente-pixel); font-size: 10px; white-space: nowrap; }
+.repaso-progreso .barra-progreso { flex: 1; }
+.repaso-texto { width: 100%; }
+.repaso-referencia { border: 2px solid var(--indigo); background: #f2effa; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+.repaso-referencia ul { margin: 6px 0 0 18px; padding: 0; }
+.repaso-autoevaluacion { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rejilla-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rejilla-resumen div { background: var(--lienzo); border: 2px solid var(--borde-suave); border-radius: 6px; padding: 10px; text-align: center; }
+.rejilla-resumen strong { display: block; font-family: var(--fuente-codigo); font-size: 1.6rem; line-height: 1.2; }
+.rejilla-resumen span { font-size: 0.8rem; color: #55575f; }
+
 /* Examen: cronómetro y puntuación */
 .examen-historial { margin: 12px 0 0; font-size: 0.88rem; }
 .examen-cronometro {

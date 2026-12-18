@@ -10,6 +10,7 @@ const App = (() => {
   const cache = new Map();
   const cursosCargados = new Map();
   const uiPorSesion = new Map();
+  let uiRepaso = null;
   let relojExamen = null;
 
   const estado = {
@@ -125,7 +126,12 @@ const App = (() => {
       }
     }
     migas([{ texto: "Campus" }]);
-    document.getElementById("app").innerHTML = Renderer.campus({ manifiesto: datos, cursos, progreso: StorageAdapter.todo() });
+    document.getElementById("app").innerHTML = Renderer.campus({
+      manifiesto: datos,
+      cursos,
+      progreso: StorageAdapter.todo(),
+      repaso: { pendientes: StorageAdapter.repasoPendientes().length, racha: StorageAdapter.repasoDia().racha },
+    });
     document.title = "Aula de Ingeniería · Campus";
   }
 
@@ -142,6 +148,177 @@ const App = (() => {
     const puedeRepaso = [...estados.values()].includes("dominado");
     document.getElementById("app").innerHTML = Renderer.mapa({ curso, estados, puedeRepaso });
     document.title = `${curso.titulo} · Aula de Ingeniería`;
+  }
+
+  /* --------------------------- Repaso del día --------------------------- */
+  function hoyISO() {
+    const fecha = new Date();
+    const dos = (n) => String(n).padStart(2, "0");
+    return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
+  }
+
+  function hashTexto(texto) {
+    let hash = 2166136261;
+    for (let i = 0; i < texto.length; i++) {
+      hash ^= texto.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function crearUiRepaso() {
+    return {
+      items: null,
+      indice: 0,
+      seleccion: null,
+      respondida: false,
+      texto: "",
+      referenciaVisible: false,
+      autoevaluacion: null,
+      aciertos: 0,
+      fallos: 0,
+      explicadas: 0,
+      terminado: false,
+      dia: null,
+    };
+  }
+
+  /* Arma la cola del día: hasta 3 preguntas vencidas del repaso espaciado,
+     luego un ciclo intercalado de autoexplicación, aduana y Cazador, con una
+     sola pregunta por sesión y en orden determinista según la fecha. */
+  async function construirRepasoDiario() {
+    const fecha = hoyISO();
+    const datos = await manifiesto();
+    const pool = { aduana: [], bug: [], explica: [] };
+    const vencidas = new Set(StorageAdapter.repasoPendientes().map((p) => p.clave));
+    for (const catedra of datos.catedras) {
+      for (const asignatura of catedra.asignaturas) {
+        const curso = await cargarJson(asignatura.curso);
+        const base = baseDeCurso(asignatura);
+        for (const fase of curso.fases) {
+          if (!fase.disponible || !fase.archivo) continue;
+          let sesion;
+          try {
+            sesion = await cargarJson(base + fase.archivo);
+          } catch (error) {
+            continue;
+          }
+          if (sesion.aduana_repaso) {
+            const clave = claveAduana(fase.id, 0);
+            pool.aduana.push({ tipo: "aduana", clave, sesionId: fase.id, titulo: sesion.titulo, aduana: sesion.aduana_repaso, pendiente: vencidas.has(clave) });
+          }
+          if (sesion.laboratorio?.bug_hunt) {
+            pool.bug.push({ tipo: "bug", clave: `bug:${fase.id}`, sesionId: fase.id, titulo: sesion.titulo, bug: sesion.laboratorio.bug_hunt });
+          }
+          const referencia = [sesion.pizarra?.modelo_mental, ...(sesion.pizarra?.invariantes || []).slice(0, 2)].filter(Boolean);
+          if (referencia.length) {
+            pool.explica.push({ tipo: "explica", clave: `explica:${fase.id}`, sesionId: fase.id, titulo: sesion.titulo, referencia });
+          }
+        }
+      }
+    }
+    for (const tipo of Object.keys(pool)) {
+      pool[tipo].sort((a, b) => hashTexto(fecha + a.clave) - hashTexto(fecha + b.clave));
+    }
+    pool.aduana.sort((a, b) => Number(b.pendiente) - Number(a.pendiente));
+
+    const items = [];
+    const usadas = new Set();
+    function tomar(tipo) {
+      while (pool[tipo].length) {
+        const item = pool[tipo].shift();
+        if (usadas.has(item.sesionId)) continue;
+        usadas.add(item.sesionId);
+        items.push(item);
+        return true;
+      }
+      return false;
+    }
+    let debidos = 0;
+    while (debidos < 3 && pool.aduana.length && pool.aduana[0].pendiente) {
+      const item = pool.aduana.shift();
+      if (usadas.has(item.sesionId)) continue;
+      usadas.add(item.sesionId);
+      items.push(item);
+      debidos += 1;
+    }
+    const ciclo = ["explica", "aduana", "bug", "aduana"];
+    let vuelta = 0;
+    while (items.length < 8 && vuelta < 64) {
+      tomar(ciclo[vuelta % ciclo.length]);
+      vuelta += 1;
+    }
+    return items;
+  }
+
+  async function vistaRepaso() {
+    detenerReloj();
+    estado.ruta = { catedra: null, asignatura: null, sesionId: null };
+    estado.curso = null;
+    estado.sesion = null;
+    estado.fase = null;
+    estado.ui = null;
+    if (!uiRepaso) uiRepaso = crearUiRepaso();
+    if (!uiRepaso.items) uiRepaso.items = await construirRepasoDiario();
+    migas([{ texto: "Campus", href: "#/" }, { texto: "Repaso del día" }]);
+    renderRepaso();
+    document.title = "Repaso del día · Aula de Ingeniería";
+  }
+
+  function renderRepaso() {
+    document.getElementById("app").innerHTML = Renderer.repaso({
+      ui: uiRepaso,
+      total: uiRepaso.items?.length || 0,
+      dia: StorageAdapter.repasoDia(),
+    });
+  }
+
+  function itemRepaso() {
+    return uiRepaso && uiRepaso.items ? uiRepaso.items[uiRepaso.indice] || null : null;
+  }
+
+  function responderRepaso(indice) {
+    const item = itemRepaso();
+    if (!item || item.tipo === "explica" || uiRepaso.respondida) return;
+    const datos = item.tipo === "aduana" ? item.aduana : item.bug;
+    uiRepaso.seleccion = indice;
+    uiRepaso.respondida = true;
+    const correcta = indice === datos.correcta;
+    if (correcta) uiRepaso.aciertos += 1;
+    else uiRepaso.fallos += 1;
+    if (item.tipo === "aduana") StorageAdapter.registrarAduana(item.clave, correcta);
+    renderRepaso();
+  }
+
+  function autoevaluarRepaso(valor) {
+    const item = itemRepaso();
+    if (!item || item.tipo !== "explica" || uiRepaso.autoevaluacion !== null) return;
+    uiRepaso.autoevaluacion = valor;
+    uiRepaso.explicadas += 1;
+    if (valor === 2) uiRepaso.aciertos += 1;
+    else if (valor === 0) uiRepaso.fallos += 1;
+    renderRepaso();
+  }
+
+  function siguienteRepaso() {
+    if (!uiRepaso || !uiRepaso.items) return;
+    if (uiRepaso.indice + 1 >= uiRepaso.items.length) {
+      uiRepaso.terminado = true;
+      uiRepaso.dia = StorageAdapter.completarRepaso(hoyISO());
+    } else {
+      uiRepaso.indice += 1;
+    }
+    uiRepaso.seleccion = null;
+    uiRepaso.respondida = false;
+    uiRepaso.texto = "";
+    uiRepaso.referenciaVisible = false;
+    uiRepaso.autoevaluacion = null;
+    renderRepaso();
+  }
+
+  function sincronizarRepaso() {
+    const area = document.getElementById("repaso-texto");
+    if (area && uiRepaso) uiRepaso.texto = area.value;
   }
 
   function crearUi(sesion, guardada) {
@@ -797,6 +974,27 @@ const App = (() => {
       case "cerrar-modal":
         cerrarModal();
         break;
+      case "abrir-repaso":
+        location.hash = "#/repaso";
+        break;
+      case "repaso-opcion":
+        responderRepaso(Number(elemento.dataset.indice));
+        break;
+      case "repaso-siguiente":
+        siguienteRepaso();
+        break;
+      case "repaso-referencia":
+        sincronizarRepaso();
+        uiRepaso.referenciaVisible = true;
+        renderRepaso();
+        break;
+      case "repaso-autoevaluar":
+        autoevaluarRepaso(Number(elemento.dataset.valor));
+        break;
+      case "repaso-reiniciar":
+        uiRepaso = null;
+        vistaRepaso();
+        break;
       case "modo-repaso": {
         const estados = estadosDe(estado.curso);
         const dominadas = estado.curso.fases.filter((f) => estados.get(f.id) === "dominado");
@@ -864,6 +1062,8 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
       if (estado.sesion) StorageAdapter.guardarBorrador(estado.sesion.id, evento.target.value);
     } else if (evento.target.id === "bitacora-texto") {
       estado.ui.bitacoraTexto = evento.target.value;
+    } else if (evento.target.id === "repaso-texto") {
+      if (uiRepaso) uiRepaso.texto = evento.target.value;
     } else if (evento.target.id === "bug-diagnostico") {
       estado.ui.bugDiagnostico = evento.target.value;
       const boton = document.querySelector("[data-accion='bug-comprobar']");
@@ -937,6 +1137,7 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
     const partes = (location.hash || "#/").replace(/^#\/?/, "").split("/").filter(Boolean);
     try {
       if (partes.length === 0) await vistaCampus();
+      else if (partes.length === 1 && partes[0] === "repaso") await vistaRepaso();
       else if (partes.length === 2) await vistaMapa(partes[0], partes[1]);
       else if (partes.length === 3) await vistaAula(partes[0], partes[1], partes[2]);
       else {

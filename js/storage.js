@@ -6,12 +6,26 @@
    ============================================================ */
 const StorageAdapter = (() => {
   const CLAVE = "aula.ingenieria.progreso.v1";
-  const VERSION = 2;
+  const VERSION = 3;
   const DIA_MS = 24 * 60 * 60 * 1000;
   let memoria = null;
 
   function vacio() {
-    return { version: VERSION, sesiones: {}, repaso: {}, ultima: null, actualizado: null };
+    return { version: VERSION, sesiones: {}, repaso: {}, repasoDia: { ultimo: null, racha: 0 }, ultima: null, actualizado: null };
+  }
+
+  function normalizarRepasoDia(valor) {
+    if (!valor || typeof valor !== "object") return { ultimo: null, racha: 0 };
+    const ultimo = /^\d{4}-\d{2}-\d{2}$/.test(String(valor.ultimo || "")) ? String(valor.ultimo) : null;
+    const racha = Number.isFinite(Number(valor.racha)) ? Math.max(0, Math.floor(Number(valor.racha))) : 0;
+    return { ultimo, racha };
+  }
+
+  function ayerDe(fecha) {
+    const partes = String(fecha).split("-").map(Number);
+    const dia = new Date(Date.UTC(partes[0] || 1970, (partes[1] || 1) - 1, partes[2] || 1));
+    dia.setUTCDate(dia.getUTCDate() - 1);
+    return dia.toISOString().slice(0, 10);
   }
 
   function normalizarRepaso(repaso) {
@@ -78,6 +92,7 @@ const StorageAdapter = (() => {
       version: VERSION,
       sesiones,
       repaso: normalizarRepaso(datos.repaso),
+      repasoDia: normalizarRepasoDia(datos.repasoDia),
       ultima: typeof datos.ultima === "string" ? datos.ultima : null,
       actualizado: typeof datos.actualizado === "string" ? datos.actualizado : null,
     };
@@ -179,6 +194,20 @@ const StorageAdapter = (() => {
     },
     repasoEstado() {
       return normalizarRepaso(leer().repaso);
+    },
+    /* Racha diaria del Repaso del día: si el último fue ayer, suma;
+       si es el mismo día, no cambia; si hubo un hueco, reinicia en 1. */
+    completarRepaso(fecha) {
+      const datos = leer();
+      const previo = normalizarRepasoDia(datos.repasoDia);
+      if (previo.ultimo === fecha) return previo;
+      const racha = previo.ultimo === ayerDe(fecha) ? previo.racha + 1 : 1;
+      datos.repasoDia = { ultimo: fecha, racha };
+      escribir(datos);
+      return datos.repasoDia;
+    },
+    repasoDia() {
+      return normalizarRepasoDia(leer().repasoDia);
     },
     iniciarExamen(id, ts = Date.now()) {
       const { datos, sesion } = registro(id);
