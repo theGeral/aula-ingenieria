@@ -239,7 +239,7 @@
       "titulo": "Examen del Mundo 2 · Certificación integradora",
       "motor": "python",
       "archivo": "sesiones/examen-02.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Estructuras, algoritmos, archivos y defensa.",
       "numero": 14
     },

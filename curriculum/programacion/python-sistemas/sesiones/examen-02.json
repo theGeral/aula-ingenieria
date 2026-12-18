@@ -1,0 +1,33 @@
+{
+  "id": "examen-02",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · EXAMEN",
+  "titulo": "Examen del Mundo 2 · Certificación integradora",
+  "fuentes_consenso": [
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Python Crash Course",
+    "Aprende a pensar como un programador",
+    "Lógica de programación"
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "tiempo_limite_segundos": 900,
+    "enunciado": "Sin pistas. Implementa rango_por_clave(ordenados, clave): recibe una lista de dicts con la clave 'id' ordenada de forma ascendente y devuelve {'primero': int, 'ultimo': int, 'total': int}, donde primero y ultimo son los índices de la primera y la última aparición de clave, y total = ultimo - primero + 1. Si clave no aparece, devuelve {'primero': -1, 'ultimo': -1, 'total': 0}. Si ordenados no es una lista, lanza ValueError. Se asume que la lista está ordenada y que cada elemento es un dict con 'id'. Debes usar búsqueda binaria (dos búsquedas de límites): O(log n) de tiempo y O(1) de espacio extra, sin recorrer la lista de forma lineal y sin mutarla.",
+    "plantilla_codigo": "def rango_por_clave(ordenados, clave):\n    \"\"\"Rango de registros con id == clave en una lista ordenada.\n\n    ordenados: lista de dicts con la clave \"id\", ordenada ascendente.\n    Devuelve {\"primero\": int, \"ultimo\": int, \"total\": int}.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "ordenados = [{'id': 1}, {'id': 2}, {'id': 2}, {'id': 2}, {'id': 3}]\nassert rango_por_clave(ordenados, 2) == {'primero': 1, 'ultimo': 3, 'total': 3}, \"Tres repetidos en medio\"",
+      "ordenados = [{'id': 1}, {'id': 2}, {'id': 2}, {'id': 4}]\nassert rango_por_clave(ordenados, 3) == {'primero': -1, 'ultimo': -1, 'total': 0}, \"Ausente devuelve el rango vacío\"",
+      "assert rango_por_clave([], 5) == {'primero': -1, 'ultimo': -1, 'total': 0}, \"Lista vacía\"",
+      "assert rango_por_clave([{'id': 7}], 7) == {'primero': 0, 'ultimo': 0, 'total': 1}, \"Un solo elemento presente\"\nassert rango_por_clave([{'id': 7}], 6) == {'primero': -1, 'ultimo': -1, 'total': 0}, \"Un solo elemento ausente\"",
+      "ordenados = [{'id': 5}, {'id': 5}, {'id': 5}, {'id': 5}]\nassert rango_por_clave(ordenados, 5) == {'primero': 0, 'ultimo': 3, 'total': 4}, \"Todos iguales\"",
+      "ordenados = [{'id': 1}, {'id': 2}, {'id': 3}, {'id': 4}]\nassert rango_por_clave(ordenados, 1) == {'primero': 0, 'ultimo': 0, 'total': 1}, \"En el extremo inferior\"\nassert rango_por_clave(ordenados, 4) == {'primero': 3, 'ultimo': 3, 'total': 1}, \"En el extremo superior\"",
+      "original = [{'id': 1}, {'id': 2}, {'id': 2}, {'id': 3}]\ncopia = [{'id': 1}, {'id': 2}, {'id': 2}, {'id': 3}]\nrango_por_clave(original, 2)\nassert original == copia, \"No muta la lista de entrada\"",
+      "try:\n    rango_por_clave('no soy lista', 1)\n    raise AssertionError('una entrada no lista debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "ordenados = []\nfor i in range(50):\n    ordenados.append({'id': i // 5})\nassert rango_por_clave(ordenados, 4) == {'primero': 20, 'ultimo': 24, 'total': 5}, \"Rango al final de una lista generada\"\nassert rango_por_clave(ordenados, 9) == {'primero': 45, 'ultimo': 49, 'total': 5}, \"Rango al final de una lista generada\""
+    ],
+    "solucion_razonada": {
+      "explicacion": "El primer límite (lower bound) busca el primer índice cuyo id es >= clave; el segundo (upper bound) busca el primero cuyo id es > clave. El rango es [lower, upper - 1]: si ambos coinciden, la clave no está. Cada búsqueda mantiene el invariante 'lo de la izquierda ya no puede ser respuesta; lo de la derecha todavía' y parte el intervalo a la mitad, así que el tiempo es O(log n) y el espacio extra O(1).",
+      "codigo": "def rango_por_clave(ordenados, clave):\n    if not isinstance(ordenados, list):\n        raise ValueError(\"ordenados debe ser una lista\")\n    bajo = 0\n    alto = len(ordenados)\n    while bajo < alto:\n        medio = (bajo + alto) // 2\n        if ordenados[medio][\"id\"] < clave:\n            bajo = medio + 1\n        else:\n            alto = medio\n    primero = bajo\n    bajo = 0\n    alto = len(ordenados)\n    while bajo < alto:\n        medio = (bajo + alto) // 2\n        if ordenados[medio][\"id\"] <= clave:\n            bajo = medio + 1\n        else:\n            alto = medio\n    ultimo = bajo - 1\n    if primero > ultimo:\n        return {\"primero\": -1, \"ultimo\": -1, \"total\": 0}\n    return {\"primero\": primero, \"ultimo\": ultimo, \"total\": ultimo - primero + 1}"
+    }
+  }
+}
