@@ -24,9 +24,10 @@ Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel s
 
 ### Contenido
 
-- **Mundo 1 completo**: 5 sesiones + Jefe 1 (validador de integridad de registros).
-- **Sesiones representativas** de los Mundos 2-5: `sesion-06`, `sesion-11`, `sesion-16`, `sesion-22`.
+- **Mundos 1-3 completos**: sesiones 01-15, jefes 1-3 y exámenes 1 y 3 (el examen 2 sigue en preparación).
+- **Sesiones representativas** de los Mundos 4-5: `sesion-16`, `sesion-22`.
 - El resto de fases aparece en el mapa como "En preparación" y se añaden creando su JSON.
+- La biblioteca local incluye *ByteByteGo System Design 2025*, citado con páginas reales en el Mundo 3.
 
 ## Motores de práctica (`RunnerRegistry`)
 
@@ -41,6 +42,7 @@ La primera ejecución necesita conexión para descargar Pyodide desde el CDN.
 ```
 aula-ingenieria/
 ├── index.html
+├── ARQUITECTURA.md               Modelo de la arquitectura y sus trade-offs
 ├── css/sistema-visual.css
 ├── js/
 │   ├── app.js                  Enrutador por hash, estado y eventos

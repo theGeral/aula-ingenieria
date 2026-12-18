@@ -175,8 +175,11 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
       "`" + cuerpo.replace(/\{([^{}]+)\}/g, (m2, e) => "${" + traducirExpresion(e) + "}") + "`"
     );
 
-    // identidad con None
+    // identidad con None, True y False
     s = s.replace(/\bis\s+not\s+None\b/g, "!== null").replace(/\bis\s+None\b/g, "=== null");
+    s = s
+      .replace(/\bis\s+not\s+(True|False)\b/g, (m, v) => (v === "True" ? "!== true" : "!== false"))
+      .replace(/\bis\s+(True|False)\b/g, (m, v) => (v === "True" ? "=== true" : "=== false"));
 
     // literales
     s = s.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");

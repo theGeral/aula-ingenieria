@@ -1,0 +1,151 @@
+{
+  "id": "sesion-12",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 02",
+  "titulo": "Composición vs. herencia y desacoplamiento mediante abstracciones",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Clean Architecture",
+    "Python Architecture Patterns",
+    "Fluent Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué distingue a una entidad de un objeto de valor?",
+    "opciones": [
+      "La entidad se compara por identidad; el valor, por contenido",
+      "La entidad es inmutable; el valor cambia",
+      "El valor tiene id; la entidad no",
+      "No hay diferencia: solo cambian los nombres"
+    ],
+    "correcta": 0,
+    "explicacion": "Una entidad tiene identidad y ciclo de vida; un objeto de valor no tiene id y se compara por sus atributos: dos '10 USD' son el mismo valor."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Herencia: reutilizar no es lo mismo que ser",
+        "texto": "La herencia promete una relación 'es un': un Gato es un Animal. Si la subclase necesita ignorar o romper lo que el padre promete, la relación es falsa y el acoplamiento cobra intereses. El principio de sustitución de Liskov lo resume: donde esperas la base, la subclase debe funcionar sin sorpresas."
+      },
+      {
+        "titulo": "Composición: ensamblar piezas",
+        "texto": "Composición es 'tiene un': un Pedido tiene un calculador de impuestos y un notificador. Cada pieza se cambia por otra que cumpla el mismo contrato sin tocar al Pedido. En Python, una función, un dict de funciones o una clase pequeña ya son piezas composables."
+      },
+      {
+        "titulo": "Depender de la abstracción (DIP)",
+        "texto": "El principio de inversión de dependencias dice que la política de alto nivel no importa el detalle de bajo nivel: ambos dependen de una abstracción. La frontera se dibuja donde el dominio necesita algo, no donde la base de datos lo ofrece. Así el dominio se puede probar sin red, sin disco y sin framework."
+      },
+      {
+        "titulo": "El adaptador traduce, el dominio decide",
+        "texto": "Un sistema externo habla otro idioma: 'customer' en vez de 'cliente', 'order_lines' en vez de 'lineas'. En vez de esparcir esos nombres por el dominio, un adaptador (mapa, función o clase) traduce en la frontera. Cambiar de proveedor es cambiar el adaptador, no el núcleo."
+      }
+    ],
+    "modelo_mental": "Depende de lo estable (el contrato) y ensambla lo variable (la implementación).",
+    "invariantes": [
+      "Un subtipo debe sustituir a su base sin romper el programa (LSP).",
+      "Si el cliente necesita el tipo concreto, la abstracción está mal elegida.",
+      "Prefiere composición antes que herencia salvo que exista una relación 'es un' real.",
+      "Cada pieza tiene una sola razón para cambiar (SRP).",
+      "El alto nivel no importa el detalle: ambos dependen del contrato (DIP).",
+      "El adaptador traduce en la frontera; el dominio no conoce nombres externos."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Herencia frente a composición: una jerarquía rígida y un dominio que ensambla adaptadores'><text x='15' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Herencia: acoplamiento</text><rect x='70' y='35' width='110' height='30' rx='5' fill='#58498C'/><text x='125' y='55' text-anchor='middle' fill='#FAF8F5' font-size='11'>Animal</text><rect x='20' y='90' width='100' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='70' y='109' text-anchor='middle' fill='#1E2028' font-size='11'>Gato</text><rect x='130' y='90' width='100' height='28' rx='5' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='180' y='109' text-anchor='middle' fill='#1E2028' font-size='11'>Perro</text><line x1='125' y1='65' x2='70' y2='90' stroke='#3A3D4A' stroke-width='2'/><line x1='125' y1='65' x2='180' y2='90' stroke='#3A3D4A' stroke-width='2'/><text x='30' y='145' fill='#C9443E' font-size='10'>hereda TODO del padre</text><text x='15' y='165' fill='#1E2028' font-size='10'>frágil si la relación real no es 'es un'</text><line x1='255' y1='20' x2='255' y2='165' stroke='#C8C2B6' stroke-width='2' stroke-dasharray='4 4'/><text x='270' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Composición: ensamblaje</text><rect x='320' y='35' width='120' height='34' rx='5' fill='#287D56'/><text x='380' y='57' text-anchor='middle' fill='#FAF8F5' font-size='11'>Pedido</text><rect x='280' y='92' width='100' height='30' rx='5' fill='#FAF8F5' stroke='#2B6CB0' stroke-width='2'/><text x='330' y='111' text-anchor='middle' fill='#1E2028' font-size='10'>calculador</text><rect x='395' y='92' width='100' height='30' rx='5' fill='#FAF8F5' stroke='#2B6CB0' stroke-width='2'/><text x='445' y='111' text-anchor='middle' fill='#1E2028' font-size='10'>notificador</text><line x1='360' y1='69' x2='330' y2='92' stroke='#2B6CB0' stroke-width='2'/><line x1='400' y1='69' x2='445' y2='92' stroke='#2B6CB0' stroke-width='2'/><text x='280' y='145' fill='#287D56' font-size='10'>conecta lo que cumple el contrato</text><text x='280' y='165' fill='#1E2028' font-size='10'>cambiar una pieza no toca el núcleo</text></svg>",
+    "casos_borde": [
+      "Subclase que lanza excepción en un método que la base prometía.",
+      "Método base que muta un atributo y la subclase no lo espera.",
+      "El test necesita el tipo concreto: señal de contrato demasiado ancho.",
+      "Mapeo externo con un campo faltante: falla en la frontera con mensaje claro.",
+      "Adaptador que devuelve el mismo dict del exterior y lo muta."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · La frontera traduce una sola vez",
+        "explicacion": "El dominio no conoce los nombres del proveedor externo. Un mapa canónico → externo concentra la traducción en un punto.",
+        "codigo": "mapa = {\"cliente\": \"customer\", \"lineas\": \"order_lines\"}\ncliente_externo = pedido_externo[mapa[\"cliente\"]]\nlineas_externas = pedido_externo[mapa[\"lineas\"]]"
+      },
+      {
+        "titulo": "Paso 2 · Validar en la frontera",
+        "explicacion": "Los datos del exterior no son de fiar: normaliza y comprueba cada invariante antes de construir el modelo del dominio. Un error de frontera se reporta como ValueError, no como KeyError accidental.",
+        "codigo": "cliente = str(cliente_externo).strip()\nif not cliente:\n    raise ValueError(\"el cliente no puede estar vacío\")\nif not lineas_externas:\n    raise ValueError(\"el pedido debe tener al menos una línea\")"
+      },
+      {
+        "titulo": "Paso 3 · Construir el modelo y el total",
+        "explicacion": "Crea estructuras nuevas: no alias el dict externo. El total se acumula mientras recorres las líneas, en el mismo recorrido que valida.",
+        "codigo": "lineas = []\ntotal = 0\nfor cruda in lineas_externas:\n    cantidad = cruda[\"cantidad\"]\n    precio = cruda[\"precio\"]\n    if cantidad <= 0 or precio < 0:\n        raise ValueError(\"línea inválida\")\n    lineas.append({\"producto\": cruda[\"producto\"], \"cantidad\": cantidad, \"precio\": precio})\n    total = total + cantidad * precio"
+      },
+      {
+        "titulo": "Paso 4 · Probar el contrato con dos adaptadores",
+        "explicacion": "La misma función debe funcionar con dos mapas distintos: eso demuestra que depende del contrato, no de un proveedor concreto.",
+        "codigo": "assert importar_pedido(\n    {\"customer\": \"Ana\", \"order_lines\": [{\"producto\": \"x\", \"cantidad\": 1, \"precio\": 2}]},\n    {\"cliente\": \"customer\", \"lineas\": \"order_lines\"},\n) == {\"cliente\": \"Ana\", \"lineas\": [{\"producto\": \"x\", \"cantidad\": 1, \"precio\": 2}], \"total\": 2}"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa importar_pedido(externo, mapa): traduce un pedido de otro sistema al modelo del dominio. mapa relaciona nombres canónicos con los del sistema externo, por ejemplo {'cliente': 'customer', 'lineas': 'order_lines'}. Devuelve {'cliente': str sin espacios extremos, 'lineas': [{'producto': str, 'cantidad': int, 'precio': int}], 'total': int}. Reglas: cliente no vacío; al menos una línea; cada línea con producto no vacío, cantidad > 0 y precio >= 0; total = suma de cantidad * precio. Si falta una clave del mapa o un dato es inválido, lanza ValueError. No muta externo ni sus líneas.",
+    "plantilla_codigo": "def importar_pedido(externo, mapa):\n    \"\"\"Traduce un pedido externo al modelo del dominio usando mapa.\n\n    mapa: dict canonico -> nombre en el sistema externo.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "ext = {'customer': ' Ana ', 'order_lines': [{'producto': 'teclado', 'cantidad': 2, 'precio': 10}, {'producto': 'mouse', 'cantidad': 1, 'precio': 5}], 'extra': True}\nmapa = {'cliente': 'customer', 'lineas': 'order_lines'}\nassert importar_pedido(ext, mapa) == {'cliente': 'Ana', 'lineas': [{'producto': 'teclado', 'cantidad': 2, 'precio': 10}, {'producto': 'mouse', 'cantidad': 1, 'precio': 5}], 'total': 25}, \"Debe traducir, limpiar el cliente y sumar cantidad*precio\"",
+      "ext = {'buyer': 'Ana', 'items': [{'producto': 'taza', 'cantidad': 3, 'precio': 4}]}\nmapa = {'cliente': 'buyer', 'lineas': 'items'}\nassert importar_pedido(ext, mapa) == {'cliente': 'Ana', 'lineas': [{'producto': 'taza', 'cantidad': 3, 'precio': 4}], 'total': 12}, \"El mismo núcleo debe servir con otro mapa/adaptador\"",
+      "try:\n    importar_pedido({'customer': 'Ana'}, {'cliente': 'customer', 'lineas': 'order_lines'})\n    raise AssertionError('una clave faltante debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    importar_pedido({'customer': '   ', 'order_lines': [{'producto': 'x', 'cantidad': 1, 'precio': 1}]}, {'cliente': 'customer', 'lineas': 'order_lines'})\n    raise AssertionError('un cliente vacío debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    importar_pedido({'customer': 'Ana', 'order_lines': [{'producto': 'x', 'cantidad': 0, 'precio': 1}]}, {'cliente': 'customer', 'lineas': 'order_lines'})\n    raise AssertionError('cantidad cero debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    importar_pedido({'customer': 'Ana', 'order_lines': [{'producto': 'x', 'cantidad': 1, 'precio': -1}]}, {'cliente': 'customer', 'lineas': 'order_lines'})\n    raise AssertionError('precio negativo debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "try:\n    importar_pedido({'customer': 'Ana', 'order_lines': []}, {'cliente': 'customer', 'lineas': 'order_lines'})\n    raise AssertionError('un pedido sin líneas debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "ext = {'customer': 'Ana', 'order_lines': [{'producto': 'x', 'cantidad': 2, 'precio': 3}]}\nimportar_pedido(ext, {'cliente': 'customer', 'lineas': 'order_lines'})\nassert ext == {'customer': 'Ana', 'order_lines': [{'producto': 'x', 'cantidad': 2, 'precio': 3}]}, \"No debe mutar la entrada externa\""
+    ],
+    "pistas": [
+      "Traduce primero: externo[mapa['cliente']] y externo[mapa['lineas']].",
+      "Valida cada campo antes de construir el resultado.",
+      "Acumula el total en el mismo recorrido de las líneas.",
+      "Construye dicts nuevos: no modifiques externo ni sus listas."
+    ],
+    "bug_hunt": {
+      "codigo": "def importar(externo):\n    return {\n        \"cliente\": externo[\"customer\"],\n        \"lineas\": externo[\"order_lines\"],\n    }",
+      "pregunta": "¿Por qué esta frontera no escala cuando cambia el proveedor externo?",
+      "opciones": [
+        "El dominio quedó acoplado a los nombres del sistema externo: debe recibir un mapa/adaptador y traducir en la frontera",
+        "Falta validar con isinstance",
+        "Debería imprimir el pedido para depurar",
+        "Le falta un try/except que ignore los errores"
+      ],
+      "correcta": 0,
+      "explicacion": "El núcleo no debe saber que el otro sistema llama 'customer' a un cliente. El mapeo pertenece al adaptador: un proveedor nuevo es un adaptador nuevo, no una edición del dominio."
+    },
+    "solucion_razonada": {
+      "explicacion": "El mapa aísla los nombres externos. Se traduce una sola vez, se valida cada invariante en la frontera y se construyen estructuras nuevas (sin aliasar las del exterior). El total se acumula mientras se recorren las líneas.",
+      "codigo": "def importar_pedido(externo, mapa):\n    if mapa[\"cliente\"] not in externo:\n        raise ValueError(\"falta el campo 'cliente' en el pedido externo\")\n    if mapa[\"lineas\"] not in externo:\n        raise ValueError(\"falta el campo 'lineas' en el pedido externo\")\n    cliente = str(externo[mapa[\"cliente\"]]).strip()\n    if not cliente:\n        raise ValueError(\"el cliente no puede estar vacío\")\n    lineas_externas = externo[mapa[\"lineas\"]]\n    if not lineas_externas:\n        raise ValueError(\"el pedido debe tener al menos una línea\")\n    lineas = []\n    total = 0\n    for cruda in lineas_externas:\n        producto = str(cruda[\"producto\"]).strip()\n        cantidad = cruda[\"cantidad\"]\n        precio = cruda[\"precio\"]\n        if not producto:\n            raise ValueError(\"el producto no puede estar vacío\")\n        if not isinstance(cantidad, int) or isinstance(cantidad, bool) or cantidad <= 0:\n            raise ValueError(\"la cantidad debe ser un entero mayor que 0\")\n        if not isinstance(precio, int) or isinstance(precio, bool) or precio < 0:\n            raise ValueError(\"el precio debe ser un entero mayor o igual que 0\")\n        lineas.append({\"producto\": producto, \"cantidad\": cantidad, \"precio\": precio})\n        total = total + cantidad * precio\n    return {\"cliente\": cliente, \"lineas\": lineas, \"total\": total}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is the SOLID Principle?",
+      "paginas": "260-261",
+      "por_que": "Las cinco reglas en una página, con la frase clave del DIP: depender de abstracciones, no de detalles.",
+      "cita": "high-level modules (or classes) should not depend on low-level modules; both should depend on abstractions"
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "9 OOP Design Patterns You Must Know",
+      "paginas": "139-140",
+      "por_que": "Adapter, Strategy, Decorator y Observer explicados como piezas de composición que puedes intercambiar.",
+      "cita": "Adapter Pattern: Allows incompatible interfaces to work together by translating one interface into another."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "18 Key Design Patterns Every Developer Should Know",
+      "paginas": "122-123",
+      "por_que": "Un diccionario visual de 18 patrones: útil como mapa cuando una frontera empieza a doler.",
+      "cita": "Adapter: Universal Plug - Connects things with different interfaces."
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "La regla de dependencia y el principio de inversión de dependencias",
+      "paginas": "",
+      "por_que": "La formulación larga del principio que esta fase usa como criterio de diseño.",
+      "cita": null
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "id": "sesion-14",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 04",
+  "titulo": "Contratos explícitos y diseño idiomático: @dataclass, Enum, Protocol",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Fluent Python",
+    "Clean Architecture",
+    "Domain-Driven Design (Eric Evans)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿quién decide cómo se guarda un agregado?",
+    "opciones": [
+      "El adaptador de infraestructura, detrás del contrato del repositorio",
+      "El caso de uso, escribiendo el SQL directamente",
+      "La entidad, que conoce la base de datos",
+      "La interfaz de usuario, que elige la tabla"
+    ],
+    "correcta": 0,
+    "explicacion": "El dominio define qué necesita (el puerto); el adaptador decide el mecanismo (SQLite, archivo, API). El caso de uso nunca ve el detalle."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Datos con nombre: dataclass",
+        "texto": "Una dataclass declara campos con nombre y tipo, genera __init__, __repr__ y __eq__, y permite congelarla (frozen=True) para que sea inmutable y hashable. Las invariantes van en __post_init__: si el objeto nace inválido, es un error del programa, no un dato raro que viaja por el sistema. Para cambiarla se usa dataclasses.replace, que devuelve una instancia nueva."
+      },
+      {
+        "titulo": "Vocabulario cerrado: Enum",
+        "texto": "Un Enum convierte los estados en un conjunto cerrado de miembros con nombre: Estado.NUEVO en vez de 'nuevo'. El error de tipear se detecta temprano, el editor autocompleta y el código documenta todas las posibilidades. Compara siempre miembro contra miembro, no contra su valor string."
+      },
+      {
+        "titulo": "Contratos de forma: Protocol",
+        "texto": "Un Protocol describe lo que el cliente necesita: 'algo con un método enviar(mensaje)'. La implementación no hereda de nada: basta con cumplir la forma (tipado estructural). Sirve para puertos de dominio: Repositorio, Notificador, Reloj. Mantén el protocolo pequeño (ISP): cada cliente define solo lo que usa."
+      },
+      {
+        "titulo": "El contrato de una API",
+        "texto": "Una API también es un tipo, pero repartido en la red: recursos en plural y como sustantivos, métodos HTTP con su semántica, versionado de lo incompatible, idempotencia en los reintentos, paginación, límite de tasa y códigos de estado honestos. Diseñar la interfaz es diseñar el contrato: lo que prometes a todos los clientes."
+      }
+    ],
+    "modelo_mental": "Un tipo explícito es documentación ejecutable: el intérprete y las herramientas la comprueban.",
+    "invariantes": [
+      "Un enum reemplaza a los strings mágicos en estados y códigos.",
+      "Una dataclass congelada se reemplaza con replace, no se muta.",
+      "Un Protocol describe lo que el cliente necesita, no lo que el proveedor tiene.",
+      "El contrato público es estable: lo incompatible sube de versión.",
+      "La igualdad de un objeto de valor compara todos sus campos.",
+      "Una lista por defecto en una dataclass usa field(default_factory=list), nunca []."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Una dataclass de pedido, un enum de estado y un protocolo de repositorio cumplido por dos adaptadores'><text x='15' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Pedido (dataclass frozen)</text><rect x='15' y='30' width='200' height='105' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='30' y='50' fill='#1E2028' font-size='11'>id: int</text><text x='30' y='68' fill='#1E2028' font-size='11'>cliente: str</text><text x='30' y='86' fill='#1E2028' font-size='11'>lineas: list[Linea]</text><text x='30' y='104' fill='#1E2028' font-size='11'>estado: Estado</text><text x='30' y='122' fill='#287D56' font-size='10'>+ total() -&gt; int</text><rect x='15' y='145' width='200' height='26' rx='4' fill='#58498C'/><text x='115' y='162' text-anchor='middle' fill='#FAF8F5' font-size='10'>Estado.NUEVO | PAGADO | CANCELADO</text><text x='255' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Repositorio (Protocol)</text><rect x='255' y='30' width='240' height='52' rx='6' fill='#f2effa' stroke='#58498C' stroke-width='2' stroke-dasharray='5 4'/><text x='270' y='50' fill='#1E2028' font-size='11'>guardar(agregado) -&gt; None</text><text x='270' y='68' fill='#1E2028' font-size='11'>obtener(id) -&gt; Agregado | None</text><rect x='255' y='100' width='112' height='42' rx='5' fill='#287D56'/><text x='311' y='118' text-anchor='middle' fill='#FAF8F5' font-size='10'>EnMemoria</text><text x='311' y='132' text-anchor='middle' fill='#FAF8F5' font-size='9'>dict + secuencia</text><rect x='383' y='100' width='112' height='42' rx='5' fill='#2B6CB0'/><text x='439' y='118' text-anchor='middle' fill='#FAF8F5' font-size='10'>SQLite</text><text x='439' y='132' text-anchor='middle' fill='#FAF8F5' font-size='9'>tabla pedidos</text><line x1='311' y1='82' x2='311' y2='100' stroke='#287D56' stroke-width='2'/><line x1='439' y1='82' x2='439' y2='100' stroke='#2B6CB0' stroke-width='2'/><text x='255' y='162' fill='#1E2028' font-size='10'>el cliente tipa contra el Protocol, no contra la clase</text></svg>",
+    "casos_borde": [
+      "Lista por defecto compartida entre dos instancias de la dataclass.",
+      "Enum comparado con su valor string ('pagado' == Estado.PAGADO da False).",
+      "Protocol con métodos que algunos clientes no usan (rompe ISP).",
+      "Precio como float donde el contrato pide int.",
+      "Comparar entidades por todos sus atributos en vez de por id."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Un valor que no puede nacer inválido",
+        "explicacion": "__post_init__ corre después del __init__ generado: es el lugar único para validar y normalizar. frozen=True impide mutar y hace el objeto hashable.",
+        "codigo": "@dataclass(frozen=True)\nclass Linea:\n    producto: str\n    cantidad: int\n    precio: int\n\n    def __post_init__(self):\n        if not self.producto.strip():\n            raise ValueError(\"producto vacío\")\n        if self.cantidad <= 0 or self.precio < 0:\n            raise ValueError(\"línea inválida\")"
+      },
+      {
+        "titulo": "Paso 2 · Estado como vocabulario cerrado",
+        "explicacion": "El Enum hace imposible un estado inventado. La transición devuelve un objeto nuevo: no muta el original.",
+        "codigo": "class Estado(Enum):\n    NUEVO = \"nuevo\"\n    PAGADO = \"pagado\"\n    CANCELADO = \"cancelado\"\n\ndef pagar(pedido):\n    if pedido.estado != Estado.NUEVO:\n        raise ValueError(\"solo se paga un pedido nuevo\")\n    return replace(pedido, estado=Estado.PAGADO)"
+      },
+      {
+        "titulo": "Paso 3 · El puerto como Protocol",
+        "explicacion": "El caso de uso tipa contra una forma mínima. Cualquier objeto que tenga guardar() sirve, sin heredar de nada.",
+        "codigo": "class Repositorio(Protocol):\n    def guardar(self, agregado) -> None: ...\n    def obtener(self, id: int): ...\n\ndef registrar(pedido, repositorio: Repositorio):\n    repositorio.guardar(pedido)"
+      },
+      {
+        "titulo": "Paso 4 · El contrato de la API",
+        "explicacion": "Un recurso se nombra con sustantivo plural. El método define la acción; el código de estado cuenta el resultado.",
+        "codigo": "# POST /v1/pedidos        -> 201 Created + Location\n# GET  /v1/pedidos/42     -> 200 OK | 404 Not Found\n# PUT  /v1/pedidos/42     -> 200 OK (idempotente)\n# DELETE /v1/pedidos/42   -> 204 No Content"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa el modelo: Linea debe validar en __post_init__ que producto no esté vacío, que cantidad > 0 y que precio >= 0. Pedido debe exponer total() = suma de cantidad * precio de sus líneas. pagar(pedido) solo acepta un pedido en Estado.NUEVO y devuelve una copia en Estado.PAGADO sin mutar el original; cancelar(pedido) hace lo propio hacia CANCELADO. Usa frozen=True, Enum y replace. El resto del contrato ya está en la plantilla.",
+    "plantilla_codigo": "from dataclasses import dataclass, replace\nfrom enum import Enum\n\n\nclass Estado(Enum):\n    NUEVO = \"nuevo\"\n    PAGADO = \"pagado\"\n    CANCELADO = \"cancelado\"\n\n\n@dataclass(frozen=True)\nclass Linea:\n    producto: str\n    cantidad: int\n    precio: int\n\n    def __post_init__(self):\n        pass\n\n\n@dataclass(frozen=True)\nclass Pedido:\n    id: int\n    cliente: str\n    lineas: list\n    estado: Estado = Estado.NUEVO\n\n    def total(self):\n        pass\n\n\ndef pagar(pedido):\n    pass\n\n\ndef cancelar(pedido):\n    pass\n",
+    "pruebas_ocultas": [
+      "assert Linea('x', 2, 10) == Linea('x', 2, 10), \"Dos líneas con los mismos campos son iguales\"\nassert len({Linea('x', 2, 10), Linea('x', 2, 10)}) == 1, \"Una dataclass frozen es hashable y deduplica\"",
+      "for args in [('', 1, 1), ('x', 0, 1), ('x', 1, -1)]:\n    try:\n        Linea(*args)\n        raise AssertionError('línea inválida aceptada: ' + str(args))\n    except ValueError:\n        pass",
+      "p = Pedido(1, 'Ana', [Linea('x', 2, 10), Linea('y', 1, 5)])\nassert p.total() == 25, \"El total suma cantidad * precio de todas las líneas\"\nassert Pedido(2, 'Beto', []).total() == 0, \"Sin líneas el total es 0\"",
+      "p = Pedido(1, 'Ana', [Linea('x', 2, 10)])\npagado = pagar(p)\nassert pagado.estado == Estado.PAGADO, \"El pago cambia el estado\"\nassert p.estado == Estado.NUEVO, \"El pago no muta el pedido original\"\nassert pagado is not p, \"replace devuelve una instancia nueva\"\nassert pagado.total() == 20, \"El pago conserva las líneas\"",
+      "pagado = pagar(Pedido(1, 'Ana', [Linea('x', 1, 1)]))\ntry:\n    pagar(pagado)\n    raise AssertionError('pagar dos veces debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "cancelado = cancelar(Pedido(1, 'Ana', []))\nassert cancelado.estado == Estado.CANCELADO, \"Cancelar cambia el estado\"\ntry:\n    pagar(cancelado)\n    raise AssertionError('no se paga un pedido cancelado')\nexcept ValueError:\n    pass",
+      "p = Pedido(1, 'Ana', [])\ntry:\n    p.estado = Estado.PAGADO\n    raise AssertionError('una dataclass frozen no permite asignar')\nexcept Exception as error:\n    assert 'FrozenInstanceError' in type(error).__name__ or isinstance(error, AttributeError), \"El error viene de la inmutabilidad\""
+    ],
+    "pistas": [
+      "En __post_init__ puedes leer self.producto, self.cantidad y self.precio.",
+      "total() recorre self.lineas y acumula cantidad * precio.",
+      "Para cambiar de estado: replace(pedido, estado=Estado.PAGADO).",
+      "Antes de pagar o cancelar, comprueba pedido.estado == Estado.NUEVO."
+    ],
+    "bug_hunt": {
+      "codigo": "@dataclass\nclass Pedido:\n    cliente: str\n    lineas: list = []",
+      "pregunta": "¿Qué problema tiene este contrato?",
+      "opciones": [
+        "La lista por defecto se comparte entre instancias: usa field(default_factory=list)",
+        "Falta el tipo de retorno",
+        "Debería heredar de object",
+        "No se puede instanciar sin líneas"
+      ],
+      "correcta": 0,
+      "explicacion": "Los valores por defecto se evalúan una vez al definir la clase: todas las instancias compartirían la misma lista y una modificación en una aparecería en las demás. default_factory crea una lista nueva por instancia."
+    },
+    "solucion_razonada": {
+      "explicacion": "La dataclass congelada convierte el valor en un tipo inmutable, comparable y hashable; __post_init__ es la única puerta de creación. El Enum cierra el conjunto de estados y replace expresa transiciones que devuelven un objeto nuevo. Un Protocol completa el cuadro para los puertos.",
+      "codigo": "from dataclasses import dataclass, replace\nfrom enum import Enum\n\n\nclass Estado(Enum):\n    NUEVO = \"nuevo\"\n    PAGADO = \"pagado\"\n    CANCELADO = \"cancelado\"\n\n\n@dataclass(frozen=True)\nclass Linea:\n    producto: str\n    cantidad: int\n    precio: int\n\n    def __post_init__(self):\n        if not self.producto.strip():\n            raise ValueError(\"el producto no puede estar vacío\")\n        if not isinstance(self.cantidad, int) or isinstance(self.cantidad, bool) or self.cantidad <= 0:\n            raise ValueError(\"la cantidad debe ser un entero mayor que 0\")\n        if not isinstance(self.precio, int) or isinstance(self.precio, bool) or self.precio < 0:\n            raise ValueError(\"el precio debe ser un entero mayor o igual que 0\")\n\n\n@dataclass(frozen=True)\nclass Pedido:\n    id: int\n    cliente: str\n    lineas: list\n    estado: Estado = Estado.NUEVO\n\n    def total(self):\n        total = 0\n        for linea in self.lineas:\n            total = total + linea.cantidad * linea.precio\n        return total\n\n\ndef pagar(pedido):\n    if pedido.estado != Estado.NUEVO:\n        raise ValueError(\"solo se puede pagar un pedido nuevo\")\n    return replace(pedido, estado=Estado.PAGADO)\n\n\ndef cancelar(pedido):\n    if pedido.estado != Estado.NUEVO:\n        raise ValueError(\"solo se puede cancelar un pedido nuevo\")\n    return replace(pedido, estado=Estado.CANCELADO)"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Key Terms in Domain-Driven Design",
+      "paginas": "272-273",
+      "por_que": "El cierre del artículo pregunta exactamente por la igualdad de entidades y objetos de valor: el puente entre DDD y dataclass.",
+      "cita": "do you know how to check the equality of two Value Objects? How about two Entities?"
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The 5 Pillars of API Design",
+      "paginas": "168-169",
+      "por_que": "Interfaz, paradigma, relaciones, versionado y rate limiting: el contrato de una API en cinco decisiones.",
+      "cita": "When modifying API endpoints, proper versioning and supporting backward compatibility are important."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Best Practices in API Design",
+      "paginas": "270-271",
+      "por_que": "Una lista accionable: nombres claros, idempotencia, paginación, filtros, rate limiting, versionado y seguridad.",
+      "cita": "APIs should be idempotent. They ensure safe retries by making repeated requests to produce the same result"
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How to Design Good APIs",
+      "paginas": "380-381",
+      "por_que": "Qué métodos son idempotentes y cómo implementar claves de idempotencia en el servidor.",
+      "cita": "Use idempotency keys stored in Redis or your database."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is a REST API?",
+      "paginas": "411-412",
+      "por_que": "Las seis restricciones de REST, incluida stateless y cacheable, explicadas en dos páginas.",
+      "cita": "Each request contains all the information needed to process it; the server does not store session state between requests."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Data Class Builders y Protocols",
+      "paginas": "",
+      "por_que": "El detalle idiomático de dataclasses, su comparación con attrs y el tipado estructural en Python.",
+      "cita": null
+    }
+  ]
+}

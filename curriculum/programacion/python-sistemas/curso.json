@@ -264,7 +264,7 @@
       "titulo": "Composición vs. Herencia y desacoplamiento mediante abstracciones",
       "motor": "python",
       "archivo": "sesiones/sesion-12.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Depender de contratos, no de implementaciones."
     },
     {
@@ -276,7 +276,7 @@
       "titulo": "Arquitectura limpia en capas y Patrón Repositorio",
       "motor": "python",
       "archivo": "sesiones/sesion-13.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Aislar el dominio de la persistencia."
     },
     {
@@ -288,7 +288,7 @@
       "titulo": "Contratos explícitos y diseño idiomático: @dataclass, Enum, Protocol",
       "motor": "python",
       "archivo": "sesiones/sesion-14.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Tipos que documentan y protegen."
     },
     {
@@ -300,7 +300,7 @@
       "titulo": "Verificación: baterías de pruebas unitarias y de integración",
       "motor": "python",
       "archivo": "sesiones/sesion-15.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "unittest y pytest con casos borde."
     },
     {
@@ -312,7 +312,7 @@
       "titulo": "Jefe de Mundo 3 · Núcleo de gestión de inventario, lotes y órdenes",
       "motor": "python",
       "archivo": "sesiones/jefe-03.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Dominio, repositorios y suite de pruebas."
     },
     {
@@ -323,7 +323,7 @@
       "titulo": "Examen del Mundo 3 · Certificación integradora",
       "motor": "python",
       "archivo": "sesiones/examen-03.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Dominio, capas, repositorios y pruebas.",
       "numero": 21
     },

@@ -1,0 +1,164 @@
+{
+  "id": "sesion-15",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 05",
+  "titulo": "Verificación: baterías de pruebas unitarias y de integración",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Clean Architecture",
+    "Python Crash Course",
+    "Automate the Boring Stuff with Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué una dataclass de valor se congela con frozen=True?",
+    "opciones": [
+      "Para que sea inmutable y hashable: se reemplaza, no se muta",
+      "Para que ocupe menos memoria",
+      "Para que no se pueda imprimir",
+      "Para obligar a heredar de ella"
+    ],
+    "correcta": 0,
+    "explicacion": "Sin mutación no hay cambios inesperados ni hashes que se rompan: el objeto sirve como clave y como valor seguro de compartir."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "La pirámide de pruebas",
+        "texto": "Muchas pruebas unitarias (rápidas, aisladas, baratas), algunas de integración (validan la costura entre piezas: API, base de datos, servicios) y pocas end-to-end (simulan el flujo completo del usuario, son lentas y caras). El costo de escribir, ejecutar y mantener crece al subir la pirámide; por eso la base debe ser ancha."
+      },
+      {
+        "titulo": "Del commit a producción",
+        "texto": "El pipeline de CI/CD es la única puerta: integra, construye, corre pruebas y despliega. El recorrido típico pasa por desarrollo, QA, UAT y producción, con monitoreo y alertas después del despliegue. Una prueba que nadie ejecuta no protege nada; el pipeline decide qué llega a producción."
+      },
+      {
+        "titulo": "Latencia no es throughput",
+        "texto": "Latencia es el retardo de una petición: lo que el usuario siente al pulsar un botón. Throughput es el volumen completado por segundo: la capacidad del sistema. Un sistema puede tener buena latencia media y colas horribles (p95 alto), o mucho throughput y latencia alta. Se miden por separado y se optimizan por separado."
+      },
+      {
+        "titulo": "Dónde duele el sistema",
+        "texto": "Los cuellos de botella de escalabilidad son los componentes centralizados (un solo punto), los de alta latencia y el acoplamiento estrecho. Las estrategias: quitar estado, acoplar flojo, procesar asíncrono, cachear y balancear. Balanceador de carga, API gateway y proxy inverso se parecen, pero cumplen papeles distintos en el borde."
+      }
+    ],
+    "modelo_mental": "Prueba barata muchas veces, integra en las costuras, mide el flujo real y deja que el pipeline decida qué llega a producción.",
+    "invariantes": [
+      "Una prueba que nunca puede fallar no prueba nada.",
+      "Las pruebas unitarias no tocan red, disco ni reloj.",
+      "La integración prueba la costura entre piezas; el E2E, el flujo del usuario.",
+      "El pipeline es la única puerta a producción.",
+      "Se mide antes de optimizar: latencia (por petición) y throughput (por segundo) son distintas.",
+      "Una prueba debe ser determinista: mismo código, mismo resultado."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Pirámide de pruebas y cadena de despliegue con monitoreo'><text x='15' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Pirámide</text><polygon points='100,25 145,70 55,70' fill='#C9443E'/><text x='100' y='57' text-anchor='middle' fill='#FAF8F5' font-size='9'>E2E</text><polygon points='55,74 145,74 172,110 28,110' fill='#C98A18'/><text x='100' y='97' text-anchor='middle' fill='#1E2028' font-size='9'>integración</text><polygon points='28,114 172,114 200,150 0,150' fill='#287D56'/><text x='100' y='137' text-anchor='middle' fill='#FAF8F5' font-size='9'>unitarias</text><text x='15' y='168' fill='#1E2028' font-size='10'>barato y rápido</text><line x1='220' y1='20' x2='220' y2='165' stroke='#C8C2B6' stroke-width='2' stroke-dasharray='4 4'/><text x='238' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Pipeline</text><rect x='238' y='35' width='62' height='26' rx='4' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='269' y='52' text-anchor='middle' fill='#1E2028' font-size='9'>commit</text><rect x='312' y='35' width='62' height='26' rx='4' fill='#58498C'/><text x='343' y='52' text-anchor='middle' fill='#FAF8F5' font-size='9'>CI + tests</text><rect x='386' y='35' width='62' height='26' rx='4' fill='#2B6CB0'/><text x='417' y='52' text-anchor='middle' fill='#FAF8F5' font-size='9'>QA/UAT</text><rect x='460' y='35' width='50' height='26' rx='4' fill='#287D56'/><text x='485' y='52' text-anchor='middle' fill='#FAF8F5' font-size='9'>prod</text><line x1='300' y1='48' x2='312' y2='48' stroke='#3A3D4A' stroke-width='2'/><line x1='374' y1='48' x2='386' y2='48' stroke='#3A3D4A' stroke-width='2'/><line x1='448' y1='48' x2='460' y2='48' stroke='#3A3D4A' stroke-width='2'/><rect x='238' y='90' width='272' height='60' rx='6' fill='#fbf5e9' stroke='#C98A18' stroke-width='2'/><text x='252' y='110' fill='#1E2028' font-size='10'>latencia = retardo por petición (p50, p95, p99)</text><text x='252' y='128' fill='#1E2028' font-size='10'>throughput = peticiones completadas / segundo</text><text x='252' y='143' fill='#C9443E' font-size='10'>optimizar una no mejora la otra por sí solo</text></svg>",
+    "casos_borde": [
+      "Test flaky: depende del orden de ejecución o del reloj real.",
+      "p95 alto con promedio bajo: la cola es la que duele.",
+      "Pipeline verde pero la app rota: falta el E2E del flujo crítico.",
+      "CDN sirviendo una versión vieja justo después del despliegue.",
+      "Test que siempre pasa porque el assert está dentro de un if que nunca entra."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Primero la prueba que falla",
+        "explicacion": "Rojo → verde → refactorizar. Escribir el assert antes del código fija el contrato y demuestra que la prueba puede fallar.",
+        "codigo": "def test_p95_lista_pequena():\n    assert resumen_latencia([10, 20, 30])[\"p95\"] == 30\n# Falla porque resumen_latencia aún no existe: buen rojo."
+      },
+      {
+        "titulo": "Paso 2 · Tabla de casos borde",
+        "explicacion": "Vacío, un elemento, negativos, tipos raros, sin mutación. Cada fila es una decisión del contrato que debes poder explicar.",
+        "codigo": "casos = [\n    ([], \"ValueError\"),\n    ([5], \"n=1 y p95=5\"),\n    ([-1], \"ValueError\"),\n    ([\"10\"], \"ValueError\"),\n    ([3, 1, 2], \"no muta la lista\"),\n]"
+      },
+      {
+        "titulo": "Paso 3 · Doble de prueba en la costura",
+        "explicacion": "Para integrar el caso de uso con el repositorio sin base de datos, usa un doble en memoria con la misma forma del puerto. La prueba de integración verifica la costura, no SQLite.",
+        "codigo": "class RepoEnMemoria:\n    def __init__(self):\n        self.datos = {}\n    def guardar(self, agregado):\n        self.datos[agregado.id] = agregado\n    def obtener(self, id):\n        return self.datos.get(id)"
+      },
+      {
+        "titulo": "Paso 4 · Medir el rendimiento con percentiles",
+        "explicacion": "La media esconde la cola. Ordena las muestras y toma el percentil con rango más cercano: índice = (95*n + 99)//100 - 1. El throughput se mide aparte, contando peticiones por unidad de tiempo.",
+        "codigo": "ordenadas = sorted(muestras)\nn = len(ordenadas)\np95 = ordenadas[(95 * n + 99) // 100 - 1]\nthroughput = peticiones_completadas / segundos"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa resumen_latencia(muestras): devuelve {'n': int, 'media': float redondeada a 1 decimal, 'p95': float, 'max': float}. Las muestras son números (int o float) mayores o iguales que 0, en cualquier orden. El p95 usa rango más cercano sobre la lista ordenada: indice = (95 * n + 99) // 100 - 1. Si la lista está vacía, no es una lista o alguna muestra no es un número no negativo, lanza ValueError. No muta la lista de entrada.",
+    "plantilla_codigo": "def resumen_latencia(muestras):\n    \"\"\"Resume latencias en ms: n, media, p95 (rango más cercano) y máximo.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert resumen_latencia([10, 20, 30, 40, 50]) == {'n': 5, 'media': 30.0, 'p95': 50, 'max': 50}, \"Media y p95 de 5 muestras\"",
+      "assert resumen_latencia([5]) == {'n': 1, 'media': 5.0, 'p95': 5, 'max': 5}, \"Una sola muestra es a la vez media, p95 y máximo\"",
+      "assert resumen_latencia([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]) == {'n': 20, 'media': 10.5, 'p95': 19, 'max': 20}, \"Con 20 muestras el p95 es la 19\"",
+      "assert resumen_latencia([1.5, 2.5]) == {'n': 2, 'media': 2.0, 'p95': 2.5, 'max': 2.5}, \"Acepta floats y redondea la media\"",
+      "try:\n    resumen_latencia([])\n    raise AssertionError('una lista vacía debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "for mala in [[-1], ['10'], [None], [True]]:\n    try:\n        resumen_latencia(mala)\n        raise AssertionError('muestra inválida aceptada: ' + str(mala))\n    except ValueError:\n        pass",
+      "datos = [3, 1, 2]\nresumen_latencia(datos)\nassert datos == [3, 1, 2], \"No debe mutar la lista de entrada\""
+    ],
+    "pistas": [
+      "Valida cada muestra antes de usarla: número (int o float, no bool) y >= 0.",
+      "sorted(muestras) devuelve una lista nueva; no ordenes la original.",
+      "El índice del p95 con rango más cercano: (95 * n + 99) // 100 - 1.",
+      "La media se redondea una sola vez, al final: round(total / n, 1)."
+    ],
+    "bug_hunt": {
+      "codigo": "def rendimiento(muestras):\n    return sum(muestras) / len(muestras)",
+      "pregunta": "La función se usa como 'throughput'. ¿Cuál es el error conceptual?",
+      "opciones": [
+        "Calcula la latencia media por petición, no el throughput: este se mide como peticiones completadas por segundo en una ventana de tiempo",
+        "Falta redondear a 2 decimales",
+        "Debería usar max en vez de sum",
+        "No valida la lista vacía"
+      ],
+      "correcta": 0,
+      "explicacion": "El promedio de latencias dice cuánto tarda una petición en promedio; el throughput dice cuántas completa el sistema por segundo. Son métricas distintas: la concurrencia y las colas las separan. (La lista vacía también es un caso sin cubrir, pero el error de fondo es confundir las métricas.)"
+    },
+    "solucion_razonada": {
+      "explicacion": "Se valida y acumula en un solo recorrido, sin mutar la entrada. Luego se ordena una copia y se toma el percentil por rango más cercano, con el índice acotado al rango válido. La media se redondea solo al final.",
+      "codigo": "def resumen_latencia(muestras):\n    if not isinstance(muestras, list) or not muestras:\n        raise ValueError(\"se necesita al menos una muestra\")\n    total = 0\n    maximo = muestras[0]\n    for muestra in muestras:\n        if isinstance(muestra, bool) or not (isinstance(muestra, int) or isinstance(muestra, float)):\n            raise ValueError(\"cada muestra debe ser un número\")\n        if muestra < 0:\n            raise ValueError(\"la latencia no puede ser negativa\")\n        total = total + muestra\n        if muestra > maximo:\n            maximo = muestra\n    ordenadas = sorted(muestras)\n    n = len(ordenadas)\n    indice = (95 * n + 99) // 100 - 1\n    if indice < 0:\n        indice = 0\n    if indice >= n:\n        indice = n - 1\n    return {\"n\": n, \"media\": round(total / n, 1), \"p95\": ordenadas[indice], \"max\": maximo}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The Testing Pyramid",
+      "paginas": "294",
+      "por_que": "La pirámide en una página: qué prueba cada capa y por qué el costo sube al ascender.",
+      "cita": "As you go up the pyramid, the cost of test development, execution, and maintenance increases."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Latency vs. Throughput",
+      "paginas": "358-359",
+      "por_que": "La diferencia que más se confunde en entrevistas y en producción, explicada en dos párrafos.",
+      "cita": "Latency measures the delay per packet. [...] Throughput measures volume per second."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Do Companies Ship Code to Production?",
+      "paginas": "184-185",
+      "por_que": "Los once pasos reales desde la historia de usuario hasta producción, con QA, UAT y monitoreo.",
+      "cita": "Once the UAT testing is successful, the builds become release candidates."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "CI/CD Pipeline Explained",
+      "paginas": "290",
+      "por_que": "Qué automatiza un pipeline: construir, probar y desplegar en un solo flujo.",
+      "cita": "A CI/CD pipeline is a tool that automates the process of building, testing, and deploying software."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Load Balancers vs API Gateways vs Reverse Proxy!",
+      "paginas": "312-313",
+      "por_que": "El orden real de una petición por el borde: balanceador, gateway (validación, auth, rate limit) y proxy inverso.",
+      "cita": "Rate limiting ensures the client is not overwhelming the system with too many requests."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "A Crash Course on Architectural Scalability",
+      "paginas": "22-23",
+      "por_que": "Los tres cuellos de botella (centralización, latencia, acoplamiento) y las estrategias que se derivan.",
+      "cita": "to build a scalable system, we should follow the principles of statelessness, loose coupling, and asynchronous processing."
+    }
+  ]
+}

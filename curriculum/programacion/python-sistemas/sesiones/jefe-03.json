@@ -1,0 +1,166 @@
+{
+  "id": "jefe-03",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · JEFE FINAL",
+  "titulo": "Núcleo de gestión de inventario, lotes y órdenes",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Domain-Driven Design (Eric Evans)",
+    "Clean Architecture",
+    "Python Architecture Patterns"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué debe hacer una proyección de lectura si llega dos veces el mismo evento?",
+    "opciones": [
+      "Ser idempotente: aplicar el evento dos veces debe dar el mismo resultado que una",
+      "Duplicar el dato: más eventos es más precisión",
+      "Lanzar una excepción y detener el sistema",
+      "Borrar el log y empezar de cero"
+    ],
+    "correcta": 0,
+    "explicacion": "Las proyecciones se reconstruyen desde el log y los reintentos son normales: la clave del evento (o del agregado) evita aplicar el mismo hecho dos veces."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El jefe integra el Mundo 3 entero",
+        "texto": "Un inventario es un agregado con invariantes (no hay stock negativo), un repositorio (aquí, un resumen en memoria) y eventos de dominio (entradas, salidas, reservas, cancelaciones, despachos). Cada movimiento es un hecho que se valida contra el estado actual."
+      },
+      {
+        "titulo": "Un movimiento inválido se rechaza, no tumba el flujo",
+        "texto": "Igual que un parser tolerante con líneas corruptas: un movimiento malformado se anota en errores con su índice y el proceso sigue. Abortar todo por una línea rota perdería los movimientos válidos que vienen después; silenciarla escondería un problema. Se reporta."
+      },
+      {
+        "titulo": "Reservar no es descontar",
+        "texto": "El stock físico y el disponible son distintos: disponible = stock - reservado. Una reserva no toca el stock, pero reduce lo disponible; cancelar la libera; despachar descuenta el stock y cierra la reserva. Confundirlos vende dos veces la misma unidad."
+      },
+      {
+        "titulo": "El despacho consume lotes en FIFO",
+        "texto": "Los lotes guardan trazabilidad: qué entró, cuándo y cuánto queda. Al despachar se consume el lote más antiguo primero (orden de inserción) para que lo viejo no envejezca en el almacén. Si el stock físico no alcanza, el despacho se rechaza aunque la reserva exista: la invariante manda sobre la promesa."
+      }
+    ],
+    "modelo_mental": "movimiento → validar invariantes → actualizar estado o registrar rechazo; el flujo nunca se aborta por un hecho inválido.",
+    "invariantes": [
+      "El stock de un SKU es la suma de sus lotes en todo momento.",
+      "Disponible = stock - reservado; nunca se reserva más de lo disponible.",
+      "Un despacho consume lotes FIFO y no deja saldo negativo.",
+      "Un movimiento rechazado no cambia el estado.",
+      "El resultado es determinista: mismo flujo, mismo resumen.",
+      "Los errores se reportan con su índice; no se silencian ni tumban el proceso."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Flujo de movimientos de inventario validados contra el estado, con rechazos reportados'><text x='15' y='20' fill='#1E2028' font-size='12' font-weight='bold'>Movimientos (log)</text><rect x='15' y='30' width='120' height='120' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='28' y='52' fill='#287D56' font-size='10'>entrada A L1 5</text><text x='28' y='72' fill='#287D56' font-size='10'>entrada A L2 3</text><text x='28' y='92' fill='#2B6CB0' font-size='10'>reserva p1 4</text><text x='28' y='112' fill='#C98A18' font-size='10'>salida A L1 2</text><text x='28' y='132' fill='#58498C' font-size='10'>despacho p1</text><line x1='135' y1='90' x2='175' y2='90' stroke='#3A3D4A' stroke-width='2' marker-end='url(#f2)'/><defs><marker id='f2' markerWidth='8' markerHeight='8' refX='6' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#3A3D4A'/></marker></defs><rect x='180' y='60' width='110' height='60' rx='6' fill='#58498C'/><text x='235' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>validar</text><text x='235' y='98' text-anchor='middle' fill='#FAF8F5' font-size='9'>invariantes</text><text x='235' y='112' text-anchor='middle' fill='#FAF8F5' font-size='9'>del agregado</text><line x1='290' y1='75' x2='325' y2='55' stroke='#287D56' stroke-width='2' marker-end='url(#f3)'/><line x1='290' y1='105' x2='325' y2='125' stroke='#C9443E' stroke-width='2' marker-end='url(#f4)'/><defs><marker id='f3' markerWidth='8' markerHeight='8' refX='6' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#287D56'/></marker><marker id='f4' markerWidth='8' markerHeight='8' refX='6' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#C9443E'/></marker></defs><rect x='330' y='25' width='175' height='60' rx='6' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='345' y='45' fill='#1E2028' font-size='10'>stock · lotes · reservas</text><text x='345' y='62' fill='#1E2028' font-size='10'>pendientes · despachadas</text><text x='345' y='78' fill='#287D56' font-size='9'>estado consistente</text><rect x='330' y='100' width='175' height='50' rx='6' fill='#fbf1f0' stroke='#C9443E' stroke-width='2'/><text x='345' y='120' fill='#1E2028' font-size='10'>errores: [{indice, motivo}]</text><text x='345' y='138' fill='#C9443E' font-size='9'>se reporta y se continúa</text></svg>",
+    "casos_borde": [
+      "Movimiento que no es un dict: se rechaza sin romper.",
+      "Entrada que excede la capacidad del SKU.",
+      "Reserva sin disponibilidad o con pedido ya activo.",
+      "Cancelar o despachar un pedido que no existe.",
+      "Salida que deja el stock por debajo de una reserva: el despacho debe rechazarse.",
+      "Despacho que cruza varios lotes: consume FIFO.",
+      "Lista vacía: resumen vacío con contadores en cero."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Fija el contrato del resumen",
+        "explicacion": "Antes de código, decide la forma exacta de la salida: claves fijas, tipos fijos y contadores. Un contrato verificable hace que las pruebas escriban la especificación.",
+        "codigo": "# procesar_inventario(movimientos, capacidad=10) -> {\n#   'stock': dict[str, int], 'lotes': dict[str, dict[str, int]],\n#   'pendientes': dict[str, {'sku': str, 'cantidad': int}],\n#   'despachadas': int, 'canceladas': int,\n#   'errores': [{'indice': int, 'motivo': str}]\n# }"
+      },
+      {
+        "titulo": "Paso 2 · Valida antes de tocar el estado",
+        "explicacion": "Cada movimiento se valida contra las invariantes; si falla, se anota el error con su índice y se pasa al siguiente. El estado solo cambia si el movimiento es válido.",
+        "codigo": "if not sku or not isinstance(cantidad, int) or cantidad <= 0:\n    errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n    continue"
+      },
+      {
+        "titulo": "Paso 3 · Entradas y salidas mueven lotes",
+        "explicacion": "Una entrada suma al lote y al stock; una salida resta del lote indicado y del stock. Nunca se deja un lote negativo.",
+        "codigo": "if stock.get(sku, 0) + cantidad > capacidad:\n    errores.append({\"indice\": indice, \"motivo\": \"sin capacidad\"})\n    continue\nstock[sku] = stock.get(sku, 0) + cantidad\nlotes[sku][lote] = lotes[sku].get(lote, 0) + cantidad"
+      },
+      {
+        "titulo": "Paso 4 · Reserva, cancela, despacha",
+        "explicacion": "Disponible = stock - reservado. La reserva aparta, la cancelación libera y el despacho consume el stock. Cada transición valida su propia invariante.",
+        "codigo": "disponible = stock.get(sku, 0) - reservado.get(sku, 0)\nif cantidad > disponible:\n    errores.append({\"indice\": indice, \"motivo\": \"sin disponibilidad\"})\n    continue\npendientes[pedido] = {\"sku\": sku, \"cantidad\": cantidad}"
+      },
+      {
+        "titulo": "Paso 5 · Despacho FIFO y cierre del resumen",
+        "explicacion": "Recorre los lotes en orden de inserción consumiendo lo que falta. Al final filtra lotes con saldo cero y pedidos ya cerrados para que el resumen solo muestre estado vivo.",
+        "codigo": "restante = reserva[\"cantidad\"]\nfor lote in claves:\n    if restante == 0:\n        break\n    quitar = min(lotes[sku][lote], restante)\n    lotes[sku][lote] = lotes[sku][lote] - quitar\n    restante = restante - quitar"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Procesa un flujo de inventario con lotes y órdenes",
+    "enunciado": "Implementa procesar_inventario(movimientos, capacidad=10). Cada movimiento es un dict: entrada {tipo, sku, lote, cantidad}, salida {tipo, sku, lote, cantidad}, reserva {tipo, pedido, sku, cantidad}, cancelar {tipo, pedido}, despacho {tipo, pedido}. Reglas: entrada suma al lote y al stock del sku, pero se rechaza si el stock supera capacidad; salida resta del lote indicado y del stock, y se rechaza si el lote no alcanza; reserva se rechaza si el pedido ya está pendiente o si cantidad > stock - reservado; cancelar libera la reserva; despacho consume lotes FIFO (orden de inserción), descuenta el stock y cierra la reserva, y se rechaza si el stock físico no alcanza. Un movimiento inválido (no dict, tipo desconocido, sku vacío, cantidad no entera o <= 0, lote o pedido vacío) se rechaza. Devuelve {'stock': {sku: int}, 'lotes': {sku: {lote: saldo>0}}, 'pendientes': {pedido: {sku, cantidad}}, 'despachadas': int, 'canceladas': int, 'errores': [{'indice': int, 'motivo': str}]} con estos motivos exactos: 'movimiento inválido', 'sin capacidad', 'lote insuficiente', 'pedido duplicado', 'sin disponibilidad', 'pedido desconocido', 'stock insuficiente'. Un movimiento rechazado no cambia el estado y el resto del flujo continúa.",
+    "motor": "python",
+    "plantilla_codigo": "def procesar_inventario(movimientos, capacidad=10):\n    \"\"\"Procesa un flujo de movimientos de inventario.\n\n    Devuelve stock, lotes, pendientes, despachadas, canceladas y errores.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "movs = [{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 5}, {'tipo': 'entrada', 'sku': 'A', 'lote': 'L2', 'cantidad': 3}, {'tipo': 'salida', 'sku': 'A', 'lote': 'L1', 'cantidad': 2}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 4}, {'tipo': 'despacho', 'pedido': 'p1'}]\nr = procesar_inventario(movs)\nassert r['stock'] == {'A': 2}, \"Stock físico final\"\nassert r['lotes'] == {'A': {'L2': 2}}, \"El despacho consumió el lote viejo primero\"\nassert r['pendientes'] == {}, \"No quedan reservas pendientes\"\nassert r['despachadas'] == 1, \"Un despacho exitoso\"\nassert r['canceladas'] == 0, \"Ninguna cancelación\"\nassert r['errores'] == [], \"Todo el flujo era válido\"",
+      "r = procesar_inventario([{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 6}], capacidad=5)\nassert r['stock'] == {}, \"La entrada rechazada no cambia el stock\"\nassert r['errores'] == [{'indice': 0, 'motivo': 'sin capacidad'}], \"Se reporta el índice y el motivo\"",
+      "r = procesar_inventario([{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 5}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 4}, {'tipo': 'reserva', 'pedido': 'p2', 'sku': 'A', 'cantidad': 2}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 1}])\nassert r['errores'] == [{'indice': 2, 'motivo': 'sin disponibilidad'}, {'indice': 3, 'motivo': 'pedido duplicado'}], \"Disponible = stock - reservado\"\nassert r['pendientes'] == {'p1': {'sku': 'A', 'cantidad': 4}}, \"Solo queda la reserva válida\"",
+      "r = procesar_inventario([{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 3}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 3}, {'tipo': 'cancelar', 'pedido': 'p1'}, {'tipo': 'reserva', 'pedido': 'p2', 'sku': 'A', 'cantidad': 3}])\nassert r['canceladas'] == 1, \"Una cancelación\"\nassert r['pendientes'] == {'p2': {'sku': 'A', 'cantidad': 3}}, \"Cancelar libera el disponible\"\nassert r['errores'] == [], \"La secuencia era válida\"",
+      "r = procesar_inventario([{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 3}, {'tipo': 'entrada', 'sku': 'A', 'lote': 'L2', 'cantidad': 4}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 5}, {'tipo': 'despacho', 'pedido': 'p1'}])\nassert r['lotes'] == {'A': {'L2': 2}}, \"FIFO: L1 se agota antes que L2\"\nassert r['stock'] == {'A': 2}, \"El stock baja lo despachado\"",
+      "r = procesar_inventario([{'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 5}, {'tipo': 'reserva', 'pedido': 'p1', 'sku': 'A', 'cantidad': 4}, {'tipo': 'salida', 'sku': 'A', 'lote': 'L1', 'cantidad': 3}, {'tipo': 'despacho', 'pedido': 'p1'}])\nassert r['errores'] == [{'indice': 3, 'motivo': 'stock insuficiente'}], \"La invariante manda sobre la reserva\"\nassert r['pendientes'] == {'p1': {'sku': 'A', 'cantidad': 4}}, \"La reserva sigue pendiente\"",
+      "r = procesar_inventario([{'tipo': 'teletransporte', 'sku': 'A'}, {'tipo': 'entrada', 'sku': '', 'lote': 'L1', 'cantidad': 1}, {'tipo': 'entrada', 'sku': 'A', 'lote': 'L1', 'cantidad': 0}, {'tipo': 'despacho', 'pedido': 'no-existe'}])\nassert r['errores'] == [{'indice': 0, 'motivo': 'movimiento inválido'}, {'indice': 1, 'motivo': 'movimiento inválido'}, {'indice': 2, 'motivo': 'movimiento inválido'}, {'indice': 3, 'motivo': 'pedido desconocido'}], \"Cada rechazo conserva su índice\"\nassert r['stock'] == {}, \"Nada válido que guardar\""
+    ],
+    "requisitos": [
+      "Funcional: entradas y salidas actualizan stock y el lote indicado.",
+      "Funcional: la capacidad limita el stock por SKU.",
+      "Funcional: reservar aparta (stock - reservado) sin tocar el stock físico.",
+      "Funcional: cancelar libera la reserva y cuenta la cancelación.",
+      "Funcional: el despacho consume lotes FIFO, descuenta stock y cierra la reserva.",
+      "Funcional: los rechazos se listan con índice y motivo exacto, sin abortar.",
+      "Arquitectónico: un movimiento rechazado no muta el estado.",
+      "Arquitectónico: el resumen solo expone estado vivo (lotes > 0, pedidos pendientes).",
+      "Arquitectónico: el resultado es determinista y no imprime nada."
+    ],
+    "pistas": [
+      "Valida cada movimiento al principio del ciclo y usa continue para los rechazos.",
+      "Lleva reservado por SKU en un dict aparte: disponible = stock - reservado.",
+      "Para el despacho FIFO, copia las claves del dict de lotes antes de recorrerlas.",
+      "Marca los pedidos cerrados con None y fíltralos al final: así evitas borrar claves.",
+      "Al final filtra lotes con saldo 0 y pedidos cerrados para el resumen.",
+      "Prueba una secuencia que mezcle salida y reserva: el despacho debe fallar si no alcanza."
+    ],
+    "solucion_razonada": {
+      "explicacion": "Un único recorrido mantiene cuatro estructuras (stock, lotes, pendientes y reservado) y una lista de errores. Cada tipo de movimiento valida sus invariantes antes de mutar: si falla, se anota el índice y el estado no cambia. El despacho consume los lotes en orden de inserción (FIFO) y el resumen final filtra el estado muerto para dejar solo lo vivo.",
+      "codigo": "def procesar_inventario(movimientos, capacidad=10):\n    stock = {}\n    lotes = {}\n    pendientes = {}\n    reservado = {}\n    despachadas = 0\n    canceladas = 0\n    errores = []\n    tipos_con_cantidad = [\"entrada\", \"salida\", \"reserva\"]\n\n    for indice, movimiento in enumerate(movimientos):\n        if not isinstance(movimiento, dict):\n            errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n            continue\n        tipo = movimiento.get(\"tipo\")\n        sku = str(movimiento.get(\"sku\", \"\")).strip()\n        cantidad = movimiento.get(\"cantidad\")\n        if tipo in tipos_con_cantidad:\n            if not sku or not isinstance(cantidad, int) or isinstance(cantidad, bool) or cantidad <= 0:\n                errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n                continue\n\n        if tipo == \"entrada\":\n            lote = str(movimiento.get(\"lote\", \"\")).strip()\n            if not lote:\n                errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n                continue\n            if stock.get(sku, 0) + cantidad > capacidad:\n                errores.append({\"indice\": indice, \"motivo\": \"sin capacidad\"})\n                continue\n            stock[sku] = stock.get(sku, 0) + cantidad\n            if sku not in lotes:\n                lotes[sku] = {}\n            lotes[sku][lote] = lotes[sku].get(lote, 0) + cantidad\n\n        elif tipo == \"salida\":\n            lote = str(movimiento.get(\"lote\", \"\")).strip()\n            saldo_lote = 0\n            if sku in lotes:\n                saldo_lote = lotes[sku].get(lote, 0)\n            if saldo_lote < cantidad:\n                errores.append({\"indice\": indice, \"motivo\": \"lote insuficiente\"})\n                continue\n            lotes[sku][lote] = lotes[sku][lote] - cantidad\n            stock[sku] = stock.get(sku, 0) - cantidad\n\n        elif tipo == \"reserva\":\n            pedido = str(movimiento.get(\"pedido\", \"\")).strip()\n            if not pedido:\n                errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n                continue\n            if pedido in pendientes:\n                errores.append({\"indice\": indice, \"motivo\": \"pedido duplicado\"})\n                continue\n            disponible = stock.get(sku, 0) - reservado.get(sku, 0)\n            if cantidad > disponible:\n                errores.append({\"indice\": indice, \"motivo\": \"sin disponibilidad\"})\n                continue\n            pendientes[pedido] = {\"sku\": sku, \"cantidad\": cantidad}\n            reservado[sku] = reservado.get(sku, 0) + cantidad\n\n        elif tipo == \"cancelar\":\n            pedido = str(movimiento.get(\"pedido\", \"\")).strip()\n            if pedido not in pendientes:\n                errores.append({\"indice\": indice, \"motivo\": \"pedido desconocido\"})\n                continue\n            if pendientes[pedido] is None:\n                errores.append({\"indice\": indice, \"motivo\": \"pedido desconocido\"})\n                continue\n            reserva = pendientes[pedido]\n            reservado[reserva[\"sku\"]] = reservado[reserva[\"sku\"]] - reserva[\"cantidad\"]\n            pendientes[pedido] = None\n            canceladas = canceladas + 1\n\n        elif tipo == \"despacho\":\n            pedido = str(movimiento.get(\"pedido\", \"\")).strip()\n            if pedido not in pendientes:\n                errores.append({\"indice\": indice, \"motivo\": \"pedido desconocido\"})\n                continue\n            if pendientes[pedido] is None:\n                errores.append({\"indice\": indice, \"motivo\": \"pedido desconocido\"})\n                continue\n            reserva = pendientes[pedido]\n            if stock.get(reserva[\"sku\"], 0) < reserva[\"cantidad\"]:\n                errores.append({\"indice\": indice, \"motivo\": \"stock insuficiente\"})\n                continue\n            restante = reserva[\"cantidad\"]\n            claves = []\n            for lote in lotes[reserva[\"sku\"]]:\n                claves.append(lote)\n            for lote in claves:\n                if restante == 0:\n                    break\n                saldo = lotes[reserva[\"sku\"]][lote]\n                quitar = min(saldo, restante)\n                lotes[reserva[\"sku\"]][lote] = saldo - quitar\n                restante = restante - quitar\n            stock[reserva[\"sku\"]] = stock[reserva[\"sku\"]] - reserva[\"cantidad\"]\n            reservado[reserva[\"sku\"]] = reservado[reserva[\"sku\"]] - reserva[\"cantidad\"]\n            pendientes[pedido] = None\n            despachadas = despachadas + 1\n\n        else:\n            errores.append({\"indice\": indice, \"motivo\": \"movimiento inválido\"})\n\n    lotes_finales = {}\n    for sku in lotes:\n        limpio = {}\n        for lote in lotes[sku]:\n            if lotes[sku][lote] > 0:\n                limpio[lote] = lotes[sku][lote]\n        if limpio:\n            lotes_finales[sku] = limpio\n    pendientes_finales = {}\n    for pedido in pendientes:\n        if pendientes[pedido] is not None:\n            pendientes_finales[pedido] = pendientes[pedido]\n    return {\"stock\": stock, \"lotes\": lotes_finales, \"pendientes\": pendientes_finales, \"despachadas\": despachadas, \"canceladas\": canceladas, \"errores\": errores}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is Event Sourcing? How is it different from normal CRUD design?",
+      "paginas": "186-187",
+      "por_que": "El jefe es un log de hechos: guarda movimientos, no solo el estado final, y deriva el resumen.",
+      "cita": "The event store is an append-only log."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Key Terms in Domain-Driven Design",
+      "paginas": "272-273",
+      "por_que": "Agregado, repositorio y evento de dominio: el vocabulario con el que está diseñado este reto.",
+      "cita": "Aggregate: a collection of Entities that are bounded together by Aggregate Root (which is also an entity)."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How CQRS Works?",
+      "paginas": "218-219",
+      "por_que": "El resumen que devuelve procesar_inventario es una proyección de lectura sobre los movimientos escritos.",
+      "cita": "The projections are stored in the Read Database."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The Testing Pyramid",
+      "paginas": "294",
+      "por_que": "Las pruebas del jefe son de integración: validan la costura entre lotes, reservas y despachos sin base de datos real.",
+      "cita": "Integration Tests validate interactions between components."
+    },
+    {
+      "obra": "Domain-Driven Design",
+      "capitulo": "Agregados, invariantes y repositorios",
+      "paginas": "",
+      "por_que": "La fuente original de la idea de frontera de consistencia que protege este inventario.",
+      "cita": null
+    }
+  ]
+}

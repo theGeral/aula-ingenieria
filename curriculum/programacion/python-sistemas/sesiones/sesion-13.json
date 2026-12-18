@@ -1,0 +1,168 @@
+{
+  "id": "sesion-13",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 03",
+  "titulo": "Arquitectura limpia en capas y Patrón Repositorio",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Clean Architecture",
+    "Domain-Driven Design (Eric Evans)",
+    "Python Architecture Patterns"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué principio dice que el código de alto nivel no debe depender del detalle de bajo nivel?",
+    "opciones": [
+      "Inversión de dependencias (DIP)",
+      "Responsabilidad única (SRP)",
+      "Sustitución de Liskov (LSP)",
+      "Segregación de interfaces (ISP)"
+    ],
+    "correcta": 0,
+    "explicacion": "Con DIP, ambos lados dependen de una abstracción: el dominio define el puerto y el adaptador lo implementa."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Cuatro capas, una sola flecha",
+        "texto": "Clean Architecture separa Entidades (reglas del negocio), Casos de uso (operaciones), Adaptadores (controladores, presentadores, gateways) y Frameworks/Drivers (base de datos, web, UI). La flecha de dependencia siempre apunta hacia dentro: el centro no sabe qué base de datos lo ejecuta."
+      },
+      {
+        "titulo": "Repositorio: la colección que parece memoria",
+        "texto": "Un repositorio guarda y carga agregados completos. Para el dominio se comporta como una colección en memoria ('dame el pedido 42', 'guarda este pedido'); para la infraestructura puede ser SQLite, un archivo o una API. La fábrica crea agregados, el servicio de dominio orquesta varios y el evento de dominio cuenta lo que pasó."
+      },
+      {
+        "titulo": "Escribir y leer tienen caminos distintos (CQRS)",
+        "texto": "El comando valida invariantes y escribe en el modelo de escritura; los eventos actualizan una proyección de lectura. La consulta lee la proyección sin tocar el modelo de escritura. Ganancia: cada lado se optimiza por separado. Precio: la lectura es eventualmente consistente y debe decirlo."
+      },
+      {
+        "titulo": "El log es la verdad, la vista es derivada",
+        "texto": "En event sourcing no se guarda el estado final: se guardan los eventos que llevaron a él, en un log de solo adición y con orden garantizado. El estado se reconstruye aplicando eventos. Si la vista se cae, se reconstruye; si el log se pierde, se perdió la verdad."
+      },
+      {
+        "titulo": "La caché acelera, no decide",
+        "texto": "Una caché responde rápido algo que la fuente ya sabía. Sus fallos clásicos: expiración masiva (thunder herd), claves inexistentes que golpean la base (penetración), una clave caliente que expira (breakdown) y la caída total de la caché. La regla: la fuente de verdad manda y la caché se puede tirar sin perder datos."
+      }
+    ],
+    "modelo_mental": "El dominio define el puerto; el adaptador decide el mecanismo. Escribe validando, lee proyectando, cachea sin mentir.",
+    "invariantes": [
+      "Las dependencias apuntan hacia el dominio; el dominio no importa la base de datos.",
+      "Un repositorio devuelve el agregado completo, no filas sueltas.",
+      "El caso de uso no abre conexiones ni construye SQL.",
+      "La escritura valida; la lectura proyecta; la caché nunca es la verdad.",
+      "Una vista derivada se puede reconstruir desde el log.",
+      "La consistencia eventual se etiqueta: la vista puede ir un paso atrás."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 180' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Capas concéntricas de arquitectura limpia con las dependencias apuntando al dominio y un puerto de repositorio'><rect x='15' y='20' width='330' height='140' rx='8' fill='#ECE9E1' stroke='#3A3D4A' stroke-width='2'/><text x='30' y='40' fill='#1E2028' font-size='11'>Frameworks y drivers (SQLite, HTTP, navegador)</text><rect x='40' y='50' width='280' height='95' rx='7' fill='#FAF8F5' stroke='#2B6CB0' stroke-width='2'/><text x='55' y='68' fill='#1E2028' font-size='11'>Adaptadores (repositorio SQL, controlador)</text><rect x='65' y='78' width='230' height='52' rx='6' fill='#f2effa' stroke='#58498C' stroke-width='2'/><text x='80' y='96' fill='#1E2028' font-size='11'>Casos de uso</text><rect x='90' y='103' width='180' height='20' rx='4' fill='#58498C'/><text x='180' y='117' text-anchor='middle' fill='#FAF8F5' font-size='10'>Entidades · invariantes</text><line x1='335' y1='90' x2='380' y2='90' stroke='#3A3D4A' stroke-width='2' marker-end='url(#flecha)'/><defs><marker id='flecha' markerWidth='8' markerHeight='8' refX='6' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#3A3D4A'/></marker></defs><text x='345' y='78' fill='#3A3D4A' font-size='9'>depende</text><rect x='385' y='65' width='120' height='50' rx='6' fill='#287D56'/><text x='445' y='86' text-anchor='middle' fill='#FAF8F5' font-size='11'>Repositorio</text><text x='445' y='102' text-anchor='middle' fill='#FAF8F5' font-size='9'>puerto del dominio</text><rect x='385' y='130' width='120' height='30' rx='5' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='445' y='150' text-anchor='middle' fill='#1E2028' font-size='10'>adaptador: dict / SQL</text><line x1='445' y1='115' x2='445' y2='130' stroke='#287D56' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Repositorio que deja escapar una excepción de SQL al dominio.",
+      "Vista desactualizada justo después de escribir (consistencia eventual).",
+      "Caché con un dato que ya se borró en la base.",
+      "Dos escrituras concurrentes al mismo agregado.",
+      "Evento duplicado en el log: la proyección debe ser idempotente."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · El puerto es una interfaz, no una base de datos",
+        "explicacion": "El caso de uso recibe un repositorio con la forma que el dominio necesita. En este curso usamos un dict en memoria como doble de prueba; en producción sería un adaptador SQL con la misma interfaz.",
+        "codigo": "def registrar_pedido(pedido, repositorio):\n    # repositorio = {\"pedidos\": [], \"secuencia\": 0}\n    siguiente_id = repositorio[\"secuencia\"] + 1"
+      },
+      {
+        "titulo": "Paso 2 · Validar en el caso de uso",
+        "explicacion": "Las invariantes del agregado se comprueban antes de tocar el repositorio: si algo falla, no se reserva id ni se guarda nada.",
+        "codigo": "cliente = str(pedido.get(\"cliente\", \"\")).strip()\nif not cliente:\n    raise ValueError(\"el cliente no puede estar vacío\")\nif not pedido.get(\"lineas\"):\n    raise ValueError(\"el pedido debe tener al menos una línea\")"
+      },
+      {
+        "titulo": "Paso 3 · Guardar el agregado completo",
+        "explicacion": "El repositorio recibe un registro completo y consistente. El id lo asigna la secuencia del repositorio, no la UI.",
+        "codigo": "registro = {\"id\": siguiente_id, \"cliente\": cliente, \"total\": total}\nrepositorio[\"pedidos\"].append(registro)\nrepositorio[\"secuencia\"] = siguiente_id\nreturn registro"
+      },
+      {
+        "titulo": "Paso 4 · Proyectar la lectura",
+        "explicacion": "La proyección se deriva de los registros escritos, sin tocar el modelo de escritura. Puede reconstruirse en cualquier momento.",
+        "codigo": "def resumen_por_cliente(repositorio):\n    resumen = {}\n    for registro in repositorio[\"pedidos\"]:\n        resumen[registro[\"cliente\"]] = resumen.get(registro[\"cliente\"], 0) + registro[\"total\"]\n    return resumen"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa registrar_pedido(pedido, repositorio): un caso de uso que valida y guarda un agregado en un repositorio en memoria. repositorio es {'pedidos': [...], 'secuencia': int}. Valida que cliente no esté vacío, que haya al menos una línea y que cada línea tenga producto no vacío, cantidad > 0 y precio >= 0. Asigna id = secuencia + 1, incrementa la secuencia y añade a pedidos {'id', 'cliente' (sin espacios extremos), 'total'}. Devuelve el registro guardado. Si algo es inválido, lanza ValueError y deja el repositorio exactamente igual.",
+    "plantilla_codigo": "def registrar_pedido(pedido, repositorio):\n    \"\"\"Valida el pedido y lo guarda como agregado en el repositorio.\n\n    repositorio = {\"pedidos\": [], \"secuencia\": 0}\n    Devuelve {\"id\": int, \"cliente\": str, \"total\": int}.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "repo = {'pedidos': [], 'secuencia': 0}\nr = registrar_pedido({'cliente': 'Ana', 'lineas': [{'producto': 'x', 'cantidad': 2, 'precio': 10}]}, repo)\nassert r == {'id': 1, 'cliente': 'Ana', 'total': 20}, \"Primer registro con id 1 y total correcto\"\nassert repo['pedidos'] == [r], \"El agregado queda en el repositorio\"\nassert repo['secuencia'] == 1, \"La secuencia avanza\"",
+      "repo = {'pedidos': [], 'secuencia': 0}\nregistrar_pedido({'cliente': 'Ana', 'lineas': [{'producto': 'x', 'cantidad': 1, 'precio': 1}]}, repo)\nr2 = registrar_pedido({'cliente': 'Luis', 'lineas': [{'producto': 'y', 'cantidad': 3, 'precio': 2}]}, repo)\nassert r2['id'] == 2, \"El segundo id es 2\"\nassert repo['secuencia'] == 2, \"La secuencia no se repite entre pedidos\"\nassert len(repo['pedidos']) == 2, \"Hay dos agregados guardados\"",
+      "repo = {'pedidos': [], 'secuencia': 7}\nr = registrar_pedido({'cliente': 'Ana', 'lineas': [{'producto': 'x', 'cantidad': 1, 'precio': 1}]}, repo)\nassert r['id'] == 8, \"El id sale de la secuencia del repositorio\"\nassert repo['secuencia'] == 8, \"La secuencia queda actualizada\"",
+      "repo = {'pedidos': [], 'secuencia': 3}\ntry:\n    registrar_pedido({'cliente': '   ', 'lineas': [{'producto': 'x', 'cantidad': 1, 'precio': 1}]}, repo)\n    raise AssertionError('cliente vacío debería lanzar ValueError')\nexcept ValueError:\n    pass\nassert repo == {'pedidos': [], 'secuencia': 3}, \"Un fallo no consume id ni guarda nada\"",
+      "repo = {'pedidos': [], 'secuencia': 0}\ntry:\n    registrar_pedido({'cliente': 'Ana', 'lineas': [{'producto': 'x', 'cantidad': 0, 'precio': 1}]}, repo)\n    raise AssertionError('cantidad cero debería lanzar ValueError')\nexcept ValueError:\n    pass\nassert repo == {'pedidos': [], 'secuencia': 0}, \"La línea inválida no llega al repositorio\"",
+      "repo = {'pedidos': [], 'secuencia': 0}\ntry:\n    registrar_pedido({'cliente': 'Ana', 'lineas': []}, repo)\n    raise AssertionError('pedido sin líneas debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "pedido = {'cliente': ' Ana ', 'lineas': [{'producto': 'x', 'cantidad': 1, 'precio': 2}, {'producto': 'y', 'cantidad': 2, 'precio': 3}]}\nrepo = {'pedidos': [], 'secuencia': 0}\nr = registrar_pedido(pedido, repo)\nassert r['cliente'] == 'Ana', \"Normaliza el cliente\"\nassert r['total'] == 8, \"Suma todas las líneas\"\nassert pedido['cliente'] == ' Ana ', \"No muta el pedido de entrada\""
+    ],
+    "pistas": [
+      "Valida todo antes de tocar el repositorio: así un error no deja estado a medias.",
+      "Usa repositorio['secuencia'] como fuente del id, nunca un contador global.",
+      "Recorre las líneas una vez: valida y acumula el total en el mismo ciclo.",
+      "Normaliza el cliente con strip() y guárdalo ya limpio."
+    ],
+    "bug_hunt": {
+      "codigo": "import sqlite3\n\n\ndef registrar_pedido(pedido, repositorio):\n    conexion = sqlite3.connect(\"aula.db\")\n    conexion.execute(\"INSERT INTO pedidos VALUES (?, ?)\", (pedido[\"cliente\"], pedido[\"total\"]))\n    conexion.commit()\n    return pedido",
+      "pregunta": "¿Qué frontera se rompió en este caso de uso?",
+      "opciones": [
+        "El caso de uso depende de un detalle de infraestructura (sqlite) directamente: debe recibir un repositorio/contrato",
+        "Falta abrir la conexión con with",
+        "El pedido debería ser una tupla",
+        "No se imprime el resultado"
+      ],
+      "correcta": 0,
+      "explicacion": "La regla de dependencia dice que el alto nivel no importa el detalle. El caso de uso recibe el repositorio (puerto); el adaptador SQL vive afuera, y así se puede probar con un repo en memoria."
+    },
+    "solucion_razonada": {
+      "explicacion": "Primero se valida el agregado completo; solo si es consistente se reserva id y se guarda. El repositorio es la única puerta a la persistencia: el caso de uso no sabe si detrás hay un dict o SQL. Un fallo antes de escribir deja el repositorio intacto.",
+      "codigo": "def registrar_pedido(pedido, repositorio):\n    cliente = str(pedido.get(\"cliente\", \"\")).strip()\n    if not cliente:\n        raise ValueError(\"el cliente no puede estar vacío\")\n    lineas = pedido.get(\"lineas\") or []\n    if not lineas:\n        raise ValueError(\"el pedido debe tener al menos una línea\")\n    total = 0\n    for linea in lineas:\n        producto = str(linea.get(\"producto\", \"\")).strip()\n        cantidad = linea.get(\"cantidad\")\n        precio = linea.get(\"precio\")\n        if not producto:\n            raise ValueError(\"el producto no puede estar vacío\")\n        if not isinstance(cantidad, int) or isinstance(cantidad, bool) or cantidad <= 0:\n            raise ValueError(\"la cantidad debe ser un entero mayor que 0\")\n        if not isinstance(precio, int) or isinstance(precio, bool) or precio < 0:\n            raise ValueError(\"el precio debe ser un entero mayor o igual que 0\")\n        total = total + cantidad * precio\n    siguiente_id = repositorio[\"secuencia\"] + 1\n    registro = {\"id\": siguiente_id, \"cliente\": cliente, \"total\": total}\n    repositorio[\"pedidos\"].append(registro)\n    repositorio[\"secuencia\"] = siguiente_id\n    return registro"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Clean Architecture Works?",
+      "paginas": "264-265",
+      "por_que": "Las cuatro capas y la regla de oro: las dependencias siempre apuntan hacia dentro.",
+      "cita": "The dependencies between these layers always point inward, ensuring a loosely coupled, testable, and maintainable system."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Key Terms in Domain-Driven Design",
+      "paginas": "272-273",
+      "por_que": "Repositorio, fábrica, servicio de dominio y evento de dominio en una página: el vocabulario exacto de esta fase.",
+      "cita": "Repository: storing and loading the Aggregate."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How CQRS Works?",
+      "paginas": "218-219",
+      "por_que": "El camino de ida y vuelta entre comando, modelo de escritura, proyección y consulta.",
+      "cita": "CQRS (Command Query Responsibility Segregation) separates write (Command) and read (Query) operations for better scalability and maintainability."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is Event Sourcing? How is it different from normal CRUD design?",
+      "paginas": "186-187",
+      "por_que": "El log de solo adición como fuente de verdad y las vistas que se reconstruyen desde él.",
+      "cita": "The event store is an append-only log."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How can Cache Systems go wrong?",
+      "paginas": "246-247",
+      "por_que": "Los cuatro fallos clásicos de caché y su mitigación: thunder herd, penetración, breakdown y caída.",
+      "cita": null
+    },
+    {
+      "obra": "Domain-Driven Design",
+      "capitulo": "Repositories, Factories y Aggregate",
+      "paginas": "",
+      "por_que": "La fuente original del patrón Repositorio como una colección que encapsula la persistencia del agregado.",
+      "cita": null
+    }
+  ]
+}

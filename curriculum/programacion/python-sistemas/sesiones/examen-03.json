@@ -1,0 +1,34 @@
+{
+  "id": "examen-03",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · EXAMEN",
+  "titulo": "Examen del Mundo 3 · Certificación integradora",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Domain-Driven Design (Eric Evans)",
+    "Clean Architecture",
+    "Fluent Python"
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "tiempo_limite_segundos": 1200,
+    "enunciado": "Sin pistas. Implementa consumir(estado, ahora, costo=1): un limitador de tasa por cubo de fichas (token bucket). estado = {'tokens': número, 'ultimo': número, 'capacidad': entero, 'tasa': número} donde tasa son fichas por unidad de tiempo. Antes de decidir, rellena fichas: tokens = min(capacidad, tokens + (ahora - ultimo) * tasa), y fija ultimo = ahora. Si tokens >= costo, permite y descuenta costo; si no, deniega sin descontar. Devuelve {'permitido': bool, 'estado': {'tokens', 'ultimo', 'capacidad', 'tasa'}} con un dict NUEVO (no muta el recibido). Lanza ValueError si estado no es un dict con esas claves, capacidad <= 0, tasa < 0, tokens < 0, costo <= 0 o ahora < ultimo (el reloj no retrocede). Los tokens nunca quedan negativos ni superan la capacidad.",
+    "plantilla_codigo": "def consumir(estado, ahora, costo=1):\n    \"\"\"Consume fichas de un token bucket.\n\n    Devuelve {'permitido': bool, 'estado': nuevo_estado}.\n    \"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "r = consumir({'tokens': 5, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}, 0, 1)\nassert r['permitido'] is True, \"Hay fichas suficientes\"\nassert r['estado']['tokens'] == 4, \"Se descuenta el costo\"\nassert r['estado']['ultimo'] == 0, \"El reloj avanza al instante pedido\"",
+      "r = consumir({'tokens': 0, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}, 0, 1)\nassert r['permitido'] is False, \"Sin fichas se deniega\"\nassert r['estado']['tokens'] == 0, \"Denegar no descuenta\"",
+      "r1 = consumir({'tokens': 0, 'ultimo': 0, 'capacidad': 10, 'tasa': 2}, 1, 3)\nassert r1['permitido'] is False, \"Con 2 fichas no alcanza para 3\"\nassert r1['estado']['tokens'] == 2, \"Se rellenó antes de decidir\"\nr2 = consumir(r1['estado'], 2, 3)\nassert r2['permitido'] is True, \"Otras 2 fichas completan las 3\"\nassert r2['estado']['tokens'] == 1, \"Queda el sobrante\"",
+      "r = consumir({'tokens': 4, 'ultimo': 0, 'capacidad': 5, 'tasa': 10}, 10, 1)\nassert r['estado']['tokens'] == 4, \"El relleno se corta en la capacidad, no acumula de más\"",
+      "r = consumir({'tokens': 2, 'ultimo': 5, 'capacidad': 2, 'tasa': 1}, 5, 2)\nassert r['permitido'] is True, \"Costo igual a fichas es permitido\"\nassert r['estado']['tokens'] == 0, \"El cubo queda vacío, nunca negativo\"",
+      "try:\n    consumir({'tokens': 1, 'ultimo': 10, 'capacidad': 5, 'tasa': 1}, 9)\n    raise AssertionError('el reloj no puede retroceder')\nexcept ValueError:\n    pass",
+      "for malo in [{'tokens': 1, 'ultimo': 0, 'capacidad': 0, 'tasa': 1}, {'tokens': -1, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}, {'tokens': 1, 'ultimo': 0, 'capacidad': 5, 'tasa': -1}]:\n    try:\n        consumir(malo, 0)\n        raise AssertionError('estado inválido aceptado: ' + str(malo))\n    except ValueError:\n        pass",
+      "try:\n    consumir({'tokens': 1, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}, 0, 0)\n    raise AssertionError('costo <= 0 debería lanzar ValueError')\nexcept ValueError:\n    pass",
+      "original = {'tokens': 3, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}\ncopia = {'tokens': 3, 'ultimo': 0, 'capacidad': 5, 'tasa': 1}\nconsumir(original, 1, 1)\nassert original == copia, \"No muta el estado recibido\"",
+      "r = consumir({'tokens': 1, 'ultimo': 0, 'capacidad': 5, 'tasa': 0}, 100, 1)\nassert r['permitido'] is True, \"Con tasa 0 no hay relleno, pero queda 1 ficha\"\nassert r['estado']['tokens'] == 0, \"Se consume la última ficha\""
+    ],
+    "solucion_razonada": {
+      "explicacion": "Primero se valida el contrato completo (forma, rangos y reloj monótono). Luego se rellena el cubo con el tiempo transcurrido, cortando en la capacidad, y se decide: si alcanza, se descuenta; si no, se deniega. El estado se construye como un dict nuevo, de modo que el llamador conserva el suyo. Es la misma idea de rate limiting del borde de una API: una política pequeña, con estado explícito y sin efectos laterales.",
+      "codigo": "def consumir(estado, ahora, costo=1):\n    if not isinstance(estado, dict):\n        raise ValueError(\"el estado debe ser un dict\")\n    for clave in [\"tokens\", \"ultimo\", \"capacidad\", \"tasa\"]:\n        if clave not in estado:\n            raise ValueError(\"falta la clave: \" + clave)\n    tokens = estado[\"tokens\"]\n    ultimo = estado[\"ultimo\"]\n    capacidad = estado[\"capacidad\"]\n    tasa = estado[\"tasa\"]\n    if capacidad <= 0:\n        raise ValueError(\"la capacidad debe ser mayor que 0\")\n    if tasa < 0:\n        raise ValueError(\"la tasa no puede ser negativa\")\n    if tokens < 0:\n        raise ValueError(\"los tokens no pueden ser negativos\")\n    if costo <= 0:\n        raise ValueError(\"el costo debe ser mayor que 0\")\n    if ahora < ultimo:\n        raise ValueError(\"el reloj no puede retroceder\")\n    relleno = (ahora - ultimo) * tasa\n    tokens = min(capacidad, tokens + relleno)\n    permitido = tokens >= costo\n    if permitido:\n        tokens = tokens - costo\n    nuevo = {\"tokens\": tokens, \"ultimo\": ahora, \"capacidad\": capacidad, \"tasa\": tasa}\n    return {\"permitido\": permitido, \"estado\": nuevo}"
+    }
+  }
+}
