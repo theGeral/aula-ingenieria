@@ -1,0 +1,148 @@
+{
+  "id": "proyecto-04",
+  "tipo": "incidente",
+  "titulo": "Incidente: bloqueo de inicios de sesión",
+  "resumen": "Una alarma de 5xx en /login. Reproduce, mitiga, blinda y escribe el postmortem.",
+  "enfoque": {
+    "rol": "Ingeniería de guardia (on-call)",
+    "equipo": "Plataforma · Autenticación",
+    "contexto": "NubeAndina (empresa ficticia). Martes, 03:12 UTC. Eres el ingeniero de guardia."
+  },
+  "incidente": {
+    "alarma": "login_5xx_rate > 5% durante 10 min",
+    "impacto": "412 usuarios con intentos fallidos quedaron bloqueados para siempre: no pueden iniciar sesión ni esperando. Soporte está recibiendo reportes desde las 03:00 UTC.",
+    "sintoma": "El limitador de intentos cuenta todos los intentos históricos, no solo los de la última ventana. Además, un usuario nuevo sin entrada en el diccionario hace saltar un KeyError.",
+    "codigo_desplegado": "def puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60):\n    lista = intentos[usuario]      # KeyError si el usuario es nuevo\n    if len(lista) >= maximo:       # nunca caducan: bloqueo permanente\n        return False\n    return True",
+    "logs": "03:12:01 WARN  auth.rate_limit usuario=ana intentos=3 ventana=60s decision=denegar\n03:12:05 WARN  auth.rate_limit usuario=luis intentos=7 ventana=60s decision=denegar\n03:18:40 INFO  auth.login usuario=ana resultado=bloqueado\n03:19:02 INFO  auth.login usuario=luis resultado=bloqueado\n03:20:15 ERROR auth.controller KeyError: 'ana' en intentos[usuario]\n04:01:00 WARN  auth.rate_limit usuarios_bloqueados=412"
+  },
+  "contexto": "Un incidente real no empieza con un ejercicio: empieza con una alarma y datos incompletos. Tu trabajo es reducir el impacto rápido (mitigar), evitar que vuelva (blindar) y dejar registro de lo aprendido (postmortem sin culpables). El código desplegado está en el panel del incidente; tú escribes la versión corregida.",
+  "objetivo": "Pasar de \"hay una alarma\" a \"hay un arreglo probado, una regresión cubierta y un postmortem que cualquiera puede leer\".",
+  "entregables": [
+    "Hito 1: limitador que solo cuenta la ventana vigente y tolera usuarios nuevos.",
+    "Hito 2: registro de intentos que purga, decide y no crece sin límite.",
+    "Hito 3: postmortem con impacto, línea de tiempo, causa raíz y acciones."
+  ],
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Clean Architecture",
+    "Python Crash Course"
+  ],
+  "hitos": [
+    {
+      "id": "hito-1",
+      "titulo": "Hito 1 · Mitigar: el limitador que caduca",
+      "descripcion": "Reescribe puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60): cuenta solo los intentos de la ventana vigente (0 <= ahora - intento < ventana), ignora entradas no numéricas, booleanos y timestamps futuros, y devuelve True si hay menos de maximo intentos recientes. Un usuario sin historial tiene 0 intentos. Si maximo o ventana no son enteros positivos, lanza ValueError. No muta intentos.",
+      "criterios": [
+        "Los intentos viejos ya no bloquean: la ventana se mide contra ahora.",
+        "Un usuario nuevo no produce KeyError.",
+        "Entradas raras (texto, None, bool, futuro) se ignoran.",
+        "El diccionario de entrada queda intacto."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60):\n    \"\"\"True si el usuario tiene menos de maximo intentos en la ventana.\"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "assert puede_intentar({'ana': [10, 20]}, 'ana', 30) is True, \"Dos intentos recientes dejan pasar\"",
+        "assert puede_intentar({'ana': [10, 20, 25]}, 'ana', 30) is False, \"Tres recientes bloquean\"",
+        "assert puede_intentar({'ana': [10, 20, 25]}, 'ana', 200) is True, \"Los intentos viejos caducan\"",
+        "assert puede_intentar({'ana': [10, 20, 25, 28]}, 'ana', 30, 3, 10) is True, \"Ventana corta: solo cuentan 25 y 28\"",
+        "assert puede_intentar({}, 'ana', 5) is True, \"Usuario nuevo: cero intentos, sin KeyError\"",
+        "assert puede_intentar({'ana': ['x', None, 196]}, 'ana', 200) is True, \"Solo el número reciente cuenta\"\nassert puede_intentar({'ana': [500]}, 'ana', 200) is True, \"Un timestamp futuro se ignora\"",
+        "lista = [10, 20]\npuede_intentar({'ana': lista}, 'ana', 30)\nassert lista == [10, 20], \"No muta el historial\"",
+        "for malos in [(0, 60), (3, 0), (True, 60)]:\n    try:\n        puede_intentar({}, 'ana', 0, malos[0], malos[1])\n        raise AssertionError('configuración inválida aceptada: ' + str(malos))\n    except ValueError:\n        pass"
+      ],
+      "pistas": [
+        "Usa intentos.get(usuario, []) para no depender de que la clave exista.",
+        "Filtra en el ciclo: tipo numérico, no bool, no futuro, y dentro de la ventana.",
+        "Cuenta en una variable y compara al final con maximo: no cortes antes de validar el resto.",
+        "Valida maximo y ventana antes de recorrer nada."
+      ],
+      "solucion_razonada": {
+        "explicacion": "La ventana deslizante mantiene el invariante 'solo cuentan los intentos recientes'. Se valida la configuración, se recorre el historial del usuario filtrando por tipo, futuro y ventana, y se decide al final. Leer con .get evita el KeyError que tumbó el servicio; no mutar mantiene la función segura para consultar desde varios sitios.",
+        "codigo": "def puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60):\n    if isinstance(maximo, bool) or not isinstance(maximo, int) or maximo <= 0:\n        raise ValueError('maximo debe ser un entero positivo')\n    if isinstance(ventana, bool) or not isinstance(ventana, int) or ventana <= 0:\n        raise ValueError('ventana debe ser un entero positivo')\n    recientes = 0\n    for intento in intentos.get(usuario, []):\n        if isinstance(intento, bool):\n            continue\n        if not isinstance(intento, int) and not isinstance(intento, float):\n            continue\n        if intento > ahora:\n            continue\n        if ahora - intento < ventana:\n            recientes = recientes + 1\n    return recientes < maximo"
+      }
+    },
+    {
+      "id": "hito-2",
+      "titulo": "Hito 2 · Blindar: registrar sin crecer sin límite",
+      "descripcion": "Implementa registrar_intento(intentos, usuario, ahora, maximo=3, ventana=60) usando la puede_intentar ya corregida que viene en la plantilla. La función debe: purgar del historial del usuario todo intento fuera de la ventana, no numérico, booleano o futuro; decidir con puede_intentar sobre la lista purgada; si se permite, añadir ahora; devolver True si se registró y False si no. Escribe siempre la lista purgada en intentos[usuario] (aunque se deniegue) y no toca a otros usuarios.",
+      "criterios": [
+        "El historial no crece con intentos caducados ni basura.",
+        "Una denegación no añade el intento.",
+        "Un usuario nuevo queda inicializado al registrarse.",
+        "Los demás usuarios no cambian."
+      ],
+      "motor": "python",
+      "plantilla_codigo": "def puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60):\n    if isinstance(maximo, bool) or not isinstance(maximo, int) or maximo <= 0:\n        raise ValueError('maximo debe ser un entero positivo')\n    if isinstance(ventana, bool) or not isinstance(ventana, int) or ventana <= 0:\n        raise ValueError('ventana debe ser un entero positivo')\n    recientes = 0\n    for intento in intentos.get(usuario, []):\n        if isinstance(intento, bool):\n            continue\n        if not isinstance(intento, int) and not isinstance(intento, float):\n            continue\n        if intento > ahora:\n            continue\n        if ahora - intento < ventana:\n            recientes = recientes + 1\n    return recientes < maximo\n\n\ndef registrar_intento(intentos, usuario, ahora, maximo=3, ventana=60):\n    \"\"\"Purga la ventana, decide y registra. Devuelve True si se registró.\"\"\"\n    pass\n",
+      "pruebas_ocultas": [
+        "intentos = {}\nassert registrar_intento(intentos, 'ana', 10) is True, \"Primer intento permitido\"\nassert intentos == {'ana': [10]}, \"Se crea el historial del usuario nuevo\"",
+        "intentos = {'ana': [0, 10, 20]}\nassert registrar_intento(intentos, 'ana', 30) is False, \"Con el máximo alcanzado se deniega\"\nassert intentos == {'ana': [0, 10, 20]}, \"Una denegación no añade\"",
+        "intentos = {'ana': [0, 10, 20]}\nassert registrar_intento(intentos, 'ana', 100) is True, \"Al pasar la ventana se libera\"\nassert intentos == {'ana': [100]}, \"El historial se purga, no crece\"",
+        "intentos = {'ana': [5, 'x', 200]}\nassert registrar_intento(intentos, 'ana', 50) is True, \"Basura y futuro se descartan\"\nassert intentos == {'ana': [5, 50]}, \"Queda solo lo vigente más el nuevo\"",
+        "intentos = {'ana': [10], 'luis': [20]}\nregistrar_intento(intentos, 'ana', 15)\nassert intentos['luis'] == [20], \"Otros usuarios no se tocan\"\nassert intentos['ana'] == [10, 15], \"El usuario registra su intento\""
+      ],
+      "pistas": [
+        "Construye primero la lista purgada con las mismas reglas del hito 1.",
+        "Asigna la lista purgada a intentos[usuario] antes de decidir: así no queda basura.",
+        "Después llama a puede_intentar sobre el diccionario ya purgado.",
+        "Solo añade con append cuando la decisión sea True."
+      ],
+      "solucion_razonada": {
+        "explicacion": "Primero se normaliza el estado (purga), luego se decide y solo al final se escribe el nuevo intento. Ese orden hace que la invariante 'el historial contiene solo la ventana vigente' se cumpla incluso cuando se deniega. La decisión se delega en puede_intentar: una sola definición de la política.",
+        "codigo": "def puede_intentar(intentos, usuario, ahora, maximo=3, ventana=60):\n    if isinstance(maximo, bool) or not isinstance(maximo, int) or maximo <= 0:\n        raise ValueError('maximo debe ser un entero positivo')\n    if isinstance(ventana, bool) or not isinstance(ventana, int) or ventana <= 0:\n        raise ValueError('ventana debe ser un entero positivo')\n    recientes = 0\n    for intento in intentos.get(usuario, []):\n        if isinstance(intento, bool):\n            continue\n        if not isinstance(intento, int) and not isinstance(intento, float):\n            continue\n        if intento > ahora:\n            continue\n        if ahora - intento < ventana:\n            recientes = recientes + 1\n    return recientes < maximo\n\n\ndef registrar_intento(intentos, usuario, ahora, maximo=3, ventana=60):\n    recientes = []\n    for intento in intentos.get(usuario, []):\n        if isinstance(intento, bool):\n            continue\n        if not isinstance(intento, int) and not isinstance(intento, float):\n            continue\n        if intento > ahora:\n            continue\n        if ahora - intento < ventana:\n            recientes.append(intento)\n    intentos[usuario] = recientes\n    if not puede_intentar(intentos, usuario, ahora, maximo, ventana):\n        return False\n    intentos[usuario].append(ahora)\n    return True"
+      }
+    },
+    {
+      "id": "hito-3",
+      "tipo": "artefacto",
+      "titulo": "Hito 3 · Postmortem sin culpables",
+      "descripcion": "Escribe el postmortem del incidente. No es un castigo ni un relato de héroes: es un documento que explica impacto, línea de tiempo, causa raíz y acciones para que el fallo no se repita. Completa la plantilla con datos del panel del incidente y con lo que aprendiste en los hitos 1 y 2.",
+      "criterios": [
+        "Impacto medible: usuarios afectados y duración.",
+        "Línea de tiempo con detección, mitigación y cierre.",
+        "Causa raíz técnica: la ventana y el KeyError, no una persona.",
+        "Acciones concretas con responsable y plazo.",
+        "Qué prueba automática cubre la regresión."
+      ],
+      "minimo_caracteres": 350,
+      "checklist": [
+        "Nombré el impacto en usuarios concretos y cuánto duró.",
+        "La causa raíz es una condición del código, no una persona.",
+        "La línea de tiempo incluye detección, mitigación y cierre.",
+        "Cada acción tiene responsable y plazo (aunque sean ficticios).",
+        "Escribí qué prueba automática evita que la regresión vuelva."
+      ],
+      "plantilla": "# Postmortem · Bloqueo de inicios de sesión\n\n## Impacto\n(¿A quiénes, cuántos y por cuánto tiempo?)\n\n## Línea de tiempo\n- 03:12 UTC · ...\n- ...\n\n## Causa raíz\n(La condición técnica que lo permitió: ...)\n\n## Detección\n(¿Cómo se detectó? ¿Qué faltó para detectarlo antes?)\n\n## Acciones\n1. (Acción) · responsable: ... · plazo: ...\n"
+    }
+  ],
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "El mapa del sistema donde ocurre el incidente: balanceadores, APIs, cachés, colas, monitoreo y alertas.",
+      "cita": "Monitoring tools (such as Sentry, Grafana, and Prometheus) store logs and help analyze data to ensure everything works fine."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How can Cache Systems go wrong?",
+      "paginas": "246-247",
+      "por_que": "La misma lección del limitador: un estado que no caduca se convierte en un problema de disponibilidad.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 1 · Reliable, Scalable, and Maintainable Applications",
+      "paginas": "",
+      "por_que": "La definición de fiabilidad y de fallo en sistemas: el marco del postmortem.",
+      "cita": null
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "Límites y casos de uso",
+      "paginas": "",
+      "por_que": "Por qué la política de la ventana vive en el dominio y el registro es un detalle del borde.",
+      "cita": null
+    }
+  ]
+}

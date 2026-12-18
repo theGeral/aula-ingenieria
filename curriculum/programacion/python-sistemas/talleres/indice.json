@@ -28,6 +28,15 @@
       "dificultad": "Abierta",
       "horas": "4-8 h",
       "archivo": "talleres/proyecto-03.json"
+    },
+    {
+      "id": "proyecto-04",
+      "tipo": "incidente",
+      "titulo": "Incidente: bloqueo de inicios de sesión",
+      "resumen": "Guardia real: alarma, logs, un bug desplegado. Mitiga, blinda y escribe el postmortem.",
+      "dificultad": "Intermedia",
+      "horas": "1.5-2.5 h",
+      "archivo": "talleres/proyecto-04.json"
     }
   ]
 }

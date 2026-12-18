@@ -488,6 +488,12 @@ pre.codigo .fn { color: #82aaff; }
 .lista-rubrica input { margin-top: 5px; flex: none; }
 .lista-rubrica label { font-size: 0.92rem; }
 
+/* Incidente en producción */
+.incidente-panel { border-color: var(--rojo); }
+.incidente-panel .seccion-cabecera { background: #fbf1f0; }
+.incidente-panel .seccion-cabecera h2 { font-size: 1.05rem; }
+.incidente-panel h3 { margin-top: 14px; }
+
 /* Examen: cronómetro y puntuación */
 .examen-historial { margin: 12px 0 0; font-size: 0.88rem; }
 .examen-cronometro {

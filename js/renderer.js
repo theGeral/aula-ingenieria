@@ -628,12 +628,13 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
       const guardado = progreso[entrada.id];
       const total = detalles[entrada.id]?.total || 0;
       const hechos =
-        entrada.tipo === "guiado"
+        entrada.tipo !== "libre"
           ? Object.values(guardado?.hitos || {}).filter((hito) => hito.aprobado).length
           : (guardado?.rubrica || []).filter(Boolean).length;
       const estado = guardado?.completado ? insignia("COMPLETADO", "verde") : guardado ? insignia("EN CURSO", "amarillo") : "";
+      const tipo = entrada.tipo === "guiado" ? insignia("GUIADO", "azul") : entrada.tipo === "incidente" ? insignia("INCIDENTE", "rojo") : insignia("LIBRE", "verde");
       return `<article class="ventana tarjeta-taller">
-  <div class="fila" style="gap:8px">${insignia(entrada.tipo === "guiado" ? "GUIADO" : "LIBRE", entrada.tipo === "guiado" ? "azul" : "verde")}${estado}</div>
+  <div class="fila" style="gap:8px">${tipo}${estado}</div>
   <h3>${esc(entrada.titulo)}</h3>
   <p>${esc(entrada.resumen)}</p>
   <div class="fila" style="gap:12px">
@@ -641,13 +642,14 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
     <span class="mudo">${esc(entrada.horas || "")}</span>
   </div>
   ${barraProgreso(Math.min(hechos, total), total || 1)}
-  <span class="dato">${hechos}/${total} ${entrada.tipo === "guiado" ? "hitos" : "criterios"}</span>
+  <span class="dato">${hechos}/${total} ${entrada.tipo !== "libre" ? "hitos" : "criterios"}</span>
   <button type="button" class="boton boton--primario" data-accion="abrir-proyecto" data-id="${esc(entrada.id)}">${guardado ? "Continuar ▸" : "Empezar ▸"}</button>
 </article>`;
     };
     const proyectos = indice.proyectos || [];
     const guiados = proyectos.filter((p) => p.tipo === "guiado").map(tarjeta).join("");
-    const libres = proyectos.filter((p) => p.tipo !== "guiado").map(tarjeta).join("");
+    const trabajo = proyectos.filter((p) => p.tipo === "incidente").map(tarjeta).join("");
+    const libres = proyectos.filter((p) => p.tipo === "libre").map(tarjeta).join("");
     return `<div class="cabecera-vista">
   <div>
     ${insignia("TALLER", "verde")}
@@ -657,20 +659,46 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
   <button type="button" class="boton" data-accion="volver-mapa">← Mapa del curso</button>
 </div>
 ${guiados ? `<h2>Proyectos guiados</h2><div class="rejilla-talleres">${guiados}</div>` : ""}
+${trabajo ? `<h2 style="margin-top:24px">Del trabajo real</h2><div class="rejilla-talleres">${trabajo}</div>` : ""}
 ${libres ? `<h2 style="margin-top:24px">Proyectos libres</h2><div class="rejilla-talleres">${libres}</div>` : ""}`;
   }
 
+  function artefacto({ hito, ui, guardado }) {
+    const checklist = hito.checklist || [];
+    const marcados = guardado?.rubrica || [];
+    const hechos = marcados.filter(Boolean).length;
+    return `<label class="etiqueta-campo" for="artefacto-texto">Documento del postmortem</label>
+<textarea class="campo" id="artefacto-texto" rows="18">${esc(ui.codigo)}</textarea>
+<div class="editor-acciones">
+  <button type="button" class="boton" data-accion="guardar-proyecto">Guardar borrador</button>
+  <button type="button" class="boton boton--exito" id="boton-aprobar-artefacto" data-accion="aprobar-artefacto" ${hechos < checklist.length ? "disabled" : ""}>Aprobar hito</button>
+  <span class="ayuda">Mínimo ${hito.minimo_caracteres || 0} caracteres</span>
+</div>
+<h3 style="font-size:0.95rem">Definición de terminado</h3>
+<ul class="lista-rubrica">${checklist
+      .map(
+        (criterio, i) => `<li>
+  <input type="checkbox" id="check-${i}" data-accion="rubrica" data-indice="${i}" ${marcados[i] ? "checked" : ""}>
+  <label for="check-${i}">${esc(criterio)}</label>
+</li>`
+      )
+      .join("")}</ul>
+${guardado?.hitos?.[hito.id]?.aprobado ? `<div class="feedback feedback--ok">Hito aprobado y guardado en el cartucho.</div>` : ""}`;
+  }
+
   function proyecto({ proyecto, ui, guardado, biblioteca = null }) {
-    const esGuiado = proyecto.tipo === "guiado";
-    const hito = esGuiado ? (proyecto.hitos || []).find((h) => h.id === ui.hitoId) || null : null;
+    const esLibre = proyecto.tipo === "libre";
+    const esTrabajo = proyecto.tipo === "incidente";
+    const hito = esLibre ? null : (proyecto.hitos || []).find((h) => h.id === ui.hitoId) || null;
     const cabecera = `<div class="cabecera-vista">
   <div>
     <div class="fila" style="gap:8px">
-      ${insignia(esGuiado ? "PROYECTO GUIADO" : "PROYECTO LIBRE", esGuiado ? "azul" : "verde")}
+      ${insignia(esLibre ? "PROYECTO LIBRE" : esTrabajo ? "INCIDENTE EN PRODUCCIÓN" : "PROYECTO GUIADO", esLibre ? "verde" : esTrabajo ? "rojo" : "azul")}
       ${guardado?.completado ? insignia("COMPLETADO", "verde") : ""}
     </div>
     <h1 style="margin-top:8px">${esc(proyecto.titulo)}</h1>
     <p class="mudo" style="max-width:70ch;margin:0">${esc(proyecto.resumen)}</p>
+    ${proyecto.enfoque ? `<p class="mudo" style="margin:4px 0 0">${esc(proyecto.enfoque.rol)} · ${esc(proyecto.enfoque.equipo)} · ${esc(proyecto.enfoque.contexto)}</p>` : ""}
   </div>
   <button type="button" class="boton" data-accion="volver-taller">← Taller</button>
 </div>`;
@@ -684,8 +712,21 @@ ${libres ? `<h2 style="margin-top:24px">Proyectos libres</h2><div class="rejilla
   </div>
 </section>`;
     const lecturasHtml = lecturas({ sesion: proyecto, biblioteca });
+    const panelIncidente = esTrabajo && proyecto.incidente
+      ? `<section class="ventana seccion incidente-panel">
+  <div class="seccion-cabecera">${insignia("ALARMA", "rojo")}<h2>${esc(proyecto.incidente.alarma)}</h2></div>
+  <div class="ventana-cuerpo">
+    <p><strong>Impacto:</strong> ${esc(proyecto.incidente.impacto)}</p>
+    <p>${esc(proyecto.incidente.sintoma)}</p>
+    <h3 style="font-size:0.95rem">Código desplegado</h3>
+    ${codigo(proyecto.incidente.codigo_desplegado || "")}
+    <h3 style="font-size:0.95rem">Logs del servicio</h3>
+    ${codigo(proyecto.incidente.logs || "")}
+  </div>
+</section>`
+      : "";
 
-    if (!esGuiado) {
+    if (esLibre) {
       const rubrica = proyecto.rubrica || [];
       const marcados = guardado?.rubrica || [];
       const hechos = marcados.filter(Boolean).length;
@@ -746,6 +787,7 @@ ${libres ? `<h2 style="margin-top:24px">Proyectos libres</h2><div class="rejilla
 <div class="laboratorio">
   <div class="lab-izquierda">
     ${contexto}
+    ${panelIncidente}
     <section class="ventana seccion">
       <div class="seccion-cabecera">${insignia("HITOS", "azul")}<h2>${aprobados}/${hitos.length} aprobados</h2></div>
       <div class="ventana-cuerpo"><ul class="hitos-lista">${listaHitos}</ul></div>
@@ -764,14 +806,16 @@ ${libres ? `<h2 style="margin-top:24px">Proyectos libres</h2><div class="rejilla
     ${lecturasHtml}
   </div>
   <div class="lab-derecha">
-    ${editor(ui.codigo)}
-    <div class="editor-acciones">
-      <button type="button" class="boton boton--exito" data-accion="ejecutar-proyecto">▶ Ejecutar pruebas</button>
-      <span class="ayuda">Ctrl + Enter también ejecuta</span>
-    </div>
-    ${consola(ui.consola)}
-    ${pruebas(ui.resultados)}
-    <div id="solucion-razonada">${solucionRazonada(hito?.solucion_razonada, ui.resultados?.aprobado)}</div>
+    ${hito?.tipo === "artefacto"
+      ? artefacto({ hito, ui, guardado })
+      : `${editor(ui.codigo)}
+<div class="editor-acciones">
+  <button type="button" class="boton boton--exito" data-accion="ejecutar-proyecto">▶ Ejecutar pruebas</button>
+  <span class="ayuda">Ctrl + Enter también ejecuta</span>
+</div>
+${consola(ui.consola)}
+${pruebas(ui.resultados)}
+<div id="solucion-razonada">${solucionRazonada(hito?.solucion_razonada, ui.resultados?.aprobado)}</div>`}
   </div>
 </div></section>`;
   }

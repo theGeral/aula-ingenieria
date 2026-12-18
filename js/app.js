@@ -343,7 +343,7 @@ const App = (() => {
     const borrador = guardado?.hitos?.[hitoId]?.borrador;
     return {
       hitoId,
-      codigo: typeof borrador === "string" ? borrador : (hito?.plantilla_codigo ?? proyecto.plantilla_codigo ?? ""),
+      codigo: typeof borrador === "string" ? borrador : (hito?.plantilla_codigo ?? hito?.plantilla ?? proyecto.plantilla_codigo ?? ""),
       consola: [],
       resultados: null,
       ejecutando: false,
@@ -422,17 +422,24 @@ const App = (() => {
     estado.ui.hitoId = hitoId;
     const guardado = StorageAdapter.proyecto(estado.proyecto.id);
     const borrador = guardado?.hitos?.[hitoId]?.borrador;
-    estado.ui.codigo = typeof borrador === "string" ? borrador : (hito?.plantilla_codigo || "");
+    estado.ui.codigo = typeof borrador === "string" ? borrador : (hito?.plantilla_codigo ?? hito?.plantilla ?? "");
     estado.ui.resultados = null;
     estado.ui.consola = [];
     StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hitoId, { borrador: estado.ui.codigo, actual: true });
     renderProyecto();
   }
 
+  function marcarProyectoSiCompleto() {
+    if (!estado.proyecto) return;
+    const guardado = StorageAdapter.proyecto(estado.proyecto.id);
+    const todos = (estado.proyecto.hitos || []).every((h) => guardado?.hitos?.[h.id]?.aprobado);
+    if (todos) StorageAdapter.completarProyecto(estado.proyecto.id);
+  }
+
   async function ejecutarProyecto() {
     if (!estado.proyecto || !estado.ui || estado.ui.ejecutando) return;
     const hito = (estado.proyecto.hitos || []).find((h) => h.id === estado.ui.hitoId);
-    if (!hito) return;
+    if (!hito || hito.tipo === "artefacto") return;
     const editor = document.getElementById("editor-codigo");
     if (editor) estado.ui.codigo = editor.value;
     const motor = RunnerRegistry.obtener(hito.motor || "python");
@@ -456,15 +463,12 @@ const App = (() => {
     if (resultado.aprobado) entradas.push({ tipo: "ok", texto: "HITO APROBADO: todas las pruebas pasaron." });
     else if (!resultado.error) entradas.push({ tipo: "mal", texto: "HITO SIN APROBAR: aún hay pruebas sin pasar." });
     estado.ui.consola = entradas.length ? entradas : [{ tipo: "info", texto: "Sin salida." }];
-    const guardado = StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hito.id, {
+    StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hito.id, {
       borrador: estado.ui.codigo,
       aprobado: resultado.aprobado,
       actual: true,
     });
-    if (resultado.aprobado) {
-      const todos = (estado.proyecto.hitos || []).every((h) => guardado.hitos[h.id]?.aprobado);
-      if (todos) StorageAdapter.completarProyecto(estado.proyecto.id);
-    }
+    if (resultado.aprobado) marcarProyectoSiCompleto();
     renderProyecto();
   }
 
@@ -498,10 +502,35 @@ const App = (() => {
     const rubrica = (guardado?.rubrica || []).slice();
     rubrica[indice] = elemento.checked;
     StorageAdapter.guardarRubricaProyecto(estado.proyecto.id, rubrica);
-    const total = (estado.proyecto.rubrica || []).length;
-    const hechos = rubrica.filter(Boolean).length;
-    const boton = document.getElementById("boton-completar-proyecto");
-    if (boton) boton.disabled = hechos < total;
+    const total = document.querySelectorAll(".lista-rubrica input").length;
+    const hechos = document.querySelectorAll(".lista-rubrica input:checked").length;
+    const botonCompletar = document.getElementById("boton-completar-proyecto");
+    if (botonCompletar) botonCompletar.disabled = hechos < total;
+    const botonArtefacto = document.getElementById("boton-aprobar-artefacto");
+    if (botonArtefacto) botonArtefacto.disabled = hechos < total;
+  }
+
+  function aprobarArtefacto() {
+    if (!estado.proyecto || !estado.ui) return;
+    const hito = (estado.proyecto.hitos || []).find((h) => h.id === estado.ui.hitoId);
+    if (!hito || hito.tipo !== "artefacto") return;
+    const area = document.getElementById("artefacto-texto");
+    if (area) estado.ui.codigo = area.value;
+    const texto = String(estado.ui.codigo || "").trim();
+    if (texto.length < (hito.minimo_caracteres || 0)) {
+      aviso("Postmortem incompleto", `Escribe al menos ${hito.minimo_caracteres || 0} caracteres: un postmortem útil explica impacto, causa y acciones.`);
+      return;
+    }
+    const guardado = StorageAdapter.proyecto(estado.proyecto.id);
+    const total = (hito.checklist || []).length;
+    const hechos = (guardado?.rubrica || []).filter(Boolean).length;
+    if (hechos < total) {
+      aviso("Definición de terminado incompleta", "Marca todos los criterios: el checklist es lo que separa un postmortem de un párrafo.");
+      return;
+    }
+    StorageAdapter.guardarHitoProyecto(estado.proyecto.id, hito.id, { borrador: estado.ui.codigo, aprobado: true, actual: true });
+    marcarProyectoSiCompleto();
+    renderProyecto();
   }
 
   function completarProyecto() {
@@ -1190,6 +1219,9 @@ const App = (() => {
       case "ejecutar-proyecto":
         ejecutarProyecto();
         break;
+      case "aprobar-artefacto":
+        aprobarArtefacto();
+        break;
       case "guardar-proyecto":
         guardarProyecto();
         break;
@@ -1288,6 +1320,9 @@ ${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
       else if (estado.proyecto && estado.ui) StorageAdapter.guardarHitoProyecto(estado.proyecto.id, estado.ui.hitoId, { borrador: evento.target.value });
     } else if (evento.target.id === "proyecto-reflexion" && estado.proyecto) {
       StorageAdapter.guardarReflexionProyecto(estado.proyecto.id, evento.target.value);
+    } else if (evento.target.id === "artefacto-texto" && estado.proyecto && estado.ui) {
+      estado.ui.codigo = evento.target.value;
+      StorageAdapter.guardarHitoProyecto(estado.proyecto.id, estado.ui.hitoId, { borrador: evento.target.value });
     } else if (evento.target.id === "bitacora-texto") {
       estado.ui.bitacoraTexto = evento.target.value;
     } else if (evento.target.id === "repaso-texto") {

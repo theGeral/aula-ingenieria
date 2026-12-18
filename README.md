@@ -21,7 +21,7 @@ Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel s
 - **Tres niveles por sesión** (donde el contenido los define): 1 · Guiado, 2 · Semi-guiado y 3 · Reto libre, cada uno con su plantilla, pruebas y pistas.
 - **Aduana adaptativa**: además de la pregunta de la sesión, repasa hasta 2 preguntas falladas antes (repaso espaciado: 1 día tras el primer acierto, 7 tras el segundo seguido; dos aciertos seguidos la retiran).
 - **Repaso del día** (`#/repaso`): cola diaria de 8 actividades intercaladas — lo vencido del repaso espaciado, micro-retos de otros mundos y autoexplicación con referencia — con racha de días consecutivos.
-- **Taller de proyectos** (`#/programacion/python-sistemas/taller`): proyectos guiados con hitos y pruebas de aceptación, y proyectos libres con brief, criterios, rúbrica de autoevaluación, reflexión y exportación del artefacto. El progreso de cada hito vive en el cartucho.
+- **Taller de proyectos** (`#/programacion/python-sistemas/taller`): proyectos guiados con hitos y pruebas de aceptación, proyectos de trabajo real (incidente en producción con mitigación, blindaje y postmortem) y proyectos libres con brief, criterios, rúbrica de autoevaluación, reflexión y exportación del artefacto. El progreso de cada hito vive en el cartucho.
 - **Examen de mundo** tras cada jefe: prueba integradora sin pistas que certifica la etapa antes de pasar a la siguiente, con puntuación X/Y, mejor marca e intentos. El examen 1 es cronometrado (15 min, opcional por contenido): el cronómetro persiste al recargar y al agotarse se corrige el último código y se bloquea el editor.
 
 ### Contenido
