@@ -45,6 +45,7 @@ La primera ejecución necesita conexión para descargar Pyodide desde el CDN.
 aula-ingenieria/
 ├── index.html
 ├── ARQUITECTURA.md               Modelo de la arquitectura y sus trade-offs
+├── GUIA_DE_ESTUDIO.md            Ruta, protocolo por sesión y ritmo recomendado
 ├── css/sistema-visual.css
 ├── js/
 │   ├── app.js                  Enrutador por hash, estado y eventos
