@@ -142,13 +142,24 @@ const Renderer = (() => {
   ${insignia("PROGRESO GLOBAL", "indigo")}
   ${barraProgreso(hechas, total)}
   <span class="dato">${hechas}/${total} fases</span>
-  ${ultima ? `<button class="boton boton--primario boton--pequeno" data-accion="retomar">Retomar última sesión</button>` : ""}
-  ${repaso ? `<button class="boton boton--pequeno" data-accion="abrir-repaso">Repaso del día${repaso.pendientes ? ` · ${repaso.pendientes} pendiente${repaso.pendientes === 1 ? "" : "s"}` : ""}</button>` : ""}
-  ${repaso && repaso.racha ? `<span class="dato">racha ${repaso.racha} día${repaso.racha === 1 ? "" : "s"}</span>` : ""}
   <button class="boton boton--pequeno" data-accion="exportar">Exportar cartucho</button>
   <button class="boton boton--pequeno" data-accion="importar">Importar cartucho</button>
   <input type="file" id="archivo-cartucho" accept="application/json,.json" class="oculto">
 </div>
+${repaso ? `<section class="ventana plan-hoy" aria-label="Plan de hoy">
+  <div class="plan-hoy-texto">
+    ${insignia("PLAN DE HOY", "amarillo")}
+    <h2>10 minutos, sin negociación</h2>
+    <p class="mudo">${repaso.racha ? `Racha de ${repaso.racha} día${repaso.racha === 1 ? "" : "s"}. ` : ""}${esc(repaso.mensaje)}</p>
+  </div>
+  <div class="tira-dias" role="img" aria-label="Últimos 7 días de repaso">${(repaso.dias || [])
+    .map((dia) => `<span class="dia ${dia.hecho ? "dia--hecho" : ""} ${dia.hoy ? "dia--hoy" : ""}" title="${esc(dia.fecha)}">${esc(dia.etiqueta)}</span>`)
+    .join("")}</div>
+  <div class="plan-hoy-acciones">
+    <button class="boton boton--primario" data-accion="abrir-repaso">Repaso del día${repaso.pendientes ? ` · ${repaso.pendientes} pendiente${repaso.pendientes === 1 ? "" : "s"}` : ""}</button>
+    ${ultima ? `<button class="boton" data-accion="retomar">Continuar sesión</button>` : ""}
+  </div>
+</section>` : ""}
 <div class="cabecera-vista">
   <h1>Campus</h1>
   <span class="mudo">Elige una cátedra para entrar</span>

@@ -130,11 +130,17 @@ const App = (() => {
       }
     }
     migas([{ texto: "Campus" }]);
+    const repasoDia = StorageAdapter.repasoDia();
     document.getElementById("app").innerHTML = Renderer.campus({
       manifiesto: datos,
       cursos,
       progreso: StorageAdapter.todo(),
-      repaso: { pendientes: StorageAdapter.repasoPendientes().length, racha: StorageAdapter.repasoDia().racha },
+      repaso: {
+        pendientes: StorageAdapter.repasoPendientes().length,
+        racha: repasoDia.racha,
+        dias: tiraDeRacha(repasoDia),
+        mensaje: mensajeDeRacha(repasoDia),
+      },
     });
     document.title = "Aula de Ingeniería · Campus";
   }
@@ -156,10 +162,43 @@ const App = (() => {
   }
 
   /* --------------------------- Repaso del día --------------------------- */
-  function hoyISO() {
-    const fecha = new Date();
+  function fechaISO(fecha) {
     const dos = (n) => String(n).padStart(2, "0");
     return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
+  }
+
+  function hoyISO() {
+    return fechaISO(new Date());
+  }
+
+  function diasEntre(desde, hasta) {
+    const a = new Date(desde + "T00:00:00");
+    const b = new Date(hasta + "T00:00:00");
+    return Math.round((b - a) / 86400000);
+  }
+
+  function tiraDeRacha({ ultimo, racha }, total = 7) {
+    const dias = [];
+    const hoy = new Date();
+    for (let i = total - 1; i >= 0; i--) {
+      const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i);
+      const iso = fechaISO(fecha);
+      let hecho = false;
+      if (ultimo && racha > 0) {
+        const distancia = diasEntre(iso, ultimo);
+        hecho = distancia >= 0 && distancia <= racha - 1;
+      }
+      dias.push({ fecha: iso, etiqueta: ["D", "L", "M", "X", "J", "V", "S"][fecha.getDay()], hecho, hoy: i === 0 });
+    }
+    return dias;
+  }
+
+  function mensajeDeRacha({ ultimo, racha }) {
+    if (!ultimo) return "Aún no hay racha. Hoy es el día 1: con 10 minutos alcanza.";
+    const diferencia = diasEntre(ultimo, hoyISO());
+    if (diferencia <= 0) return "Repaso hecho hoy. La racha está a salvo.";
+    if (diferencia === 1) return "Ayer repasaste. Hoy toca no romper la cadena.";
+    return `La racha se cortó hace ${diferencia} días. Nunca dos seguidos: hoy reinicias con 10 minutos.`;
   }
 
   function hashTexto(texto) {

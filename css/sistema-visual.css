@@ -494,6 +494,20 @@ pre.codigo .fn { color: #82aaff; }
 .incidente-panel .seccion-cabecera h2 { font-size: 1.05rem; }
 .incidente-panel h3 { margin-top: 14px; }
 
+/* Plan de hoy */
+.plan-hoy { display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; padding: 16px 18px; margin-bottom: 18px; border-color: var(--amarillo); }
+.plan-hoy h2 { margin: 6px 0 4px; font-size: 1.1rem; }
+.plan-hoy p { margin: 0; }
+.plan-hoy-acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.tira-dias { display: flex; gap: 6px; align-items: center; }
+.dia { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--borde-suave); border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #77796f; background: var(--papel); }
+.dia--hecho { background: var(--verde); border-color: var(--verde); color: var(--papel); }
+.dia--hoy { outline: 2px solid var(--amarillo); outline-offset: 1px; }
+@media (max-width: 720px) {
+  .plan-hoy { grid-template-columns: 1fr; }
+  .tira-dias { flex-wrap: wrap; }
+}
+
 /* Examen: cronómetro y puntuación */
 .examen-historial { margin: 12px 0 0; font-size: 0.88rem; }
 .examen-cronometro {
