@@ -26,8 +26,11 @@ respaldo offline cubre el resto y dice honestamente lo que no puede ejecutar.
 | 6 | Mundo 3 · sesiones 11-15 | DDD, arquitectura limpia, contratos, verificación |
 | 7 | Jefe 3 y Examen 3 | Certificas el Mundo 3 |
 | 8 | Taller · proyecto 02 y 04 | Reservas con repositorio e incidente en producción |
-| 9 | Sesiones 16 y 22 | Muestras de los Mundos 4-5 (no antes: asumen base) |
-| 10 | Taller · proyecto 03 | Tu herramienta libre, al final |
+| 9 | Mundo 4 · sesiones 16-21 | Dunders, referencias, generadores, decoradores, contexto y asyncio |
+| 10 | Jefe 4 y Examen 4 | Monitor concurrente y certificación del Mundo 4 |
+| 11 | Mundo 5 · sesiones 22-24 | Automatización, red y expresiones regulares |
+| 12 | Jefe 5 y Examen 5 | Auditoría de bitácoras y certificación final |
+| 13 | Taller · proyecto 03 | Tu herramienta libre, al final |
 
 Regla: **no abras un mundo nuevo hasta que el examen del anterior esté aprobado.**
 Si el examen falla, ese es tu plan de la semana siguiente.
@@ -84,7 +87,6 @@ Registrar el error en la bitácora vale más que resolverlo por suerte.
 - Guardar de todos modos para desbloquear la siguiente fase.
 - Leer la pizarra sin hacer el laboratorio (reconocer no es saber).
 - Empezar los Mundos 4-5 sin los Mundos 1-3.
-
 ## 8 · Respaldo
 
 El progreso vive en `localStorage`. De vez en cuando usa **Exportar cartucho**

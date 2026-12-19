@@ -1,0 +1,32 @@
+{
+  "id": "examen-05",
+  "etapa": 5,
+  "mundo_fase": "MUNDO 5 · EXAMEN",
+  "titulo": "Examen del Mundo 5 · Certificación integradora",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
+    "Python Crash Course",
+    "Designing Data-Intensive Applications (Martin Kleppmann)"
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "tiempo_limite_segundos": 1200,
+    "enunciado": "Sin pistas. Implementa analizar_accesos(lineas): cada línea válida tiene 'ip metodo ruta estado' (por ejemplo '10.0.0.1 GET /salud 200'). Valida con regex que método sea GET/POST/PUT/DELETE/PATCH, que estado tenga 3 dígitos entre 100 y 599 y que la IP tenga cuatro octetos 0-255. Devuelve {'total': válidas, 'invalidas': [índices_0_based], 'por_estado': {estado_int: cuenta}, 'por_clase': {'2xx': n, '4xx': n, '5xx': n, 'otros': n}, 'sospechosas': [IPs únicas con estado >= 400, en orden de primera aparición]}. Implementa informe(resumen): devuelve las líneas 'validas=N', 'invalidas=N', 'clases=2xx:a,4xx:b,5xx:c,otros:d' y 'sospechosas=ip1,ip2' (o 'sospechosas=ninguna'), unidas con saltos de línea. No modifiques las líneas de entrada.",
+    "plantilla_codigo": "import re\n\n\ndef analizar_accesos(lineas):\n    \"\"\"Resume accesos HTTP válidos, estados e IPs sospechosas.\"\"\"\n    pass\n\n\ndef informe(resumen):\n    \"\"\"Formatea el resumen para una CLI.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "r = analizar_accesos(['10.0.0.1 GET / 200', '10.0.0.2 POST /login 401', '10.0.0.1 GET /fallo 500'])\nassert r['total'] == 3, \"Las tres líneas son válidas\"\nassert r['invalidas'] == [], \"No hay descartes\"\nassert r['por_estado'] == {200: 1, 401: 1, 500: 1}, \"Cuenta por estado\"\nassert r['por_clase'] == {'2xx': 1, '4xx': 1, '5xx': 1, 'otros': 0}, \"Cuenta por clase\"\nassert r['sospechosas'] == ['10.0.0.2', '10.0.0.1'], \"Sospechosas en primera aparición\"",
+      "r = analizar_accesos(['rota', '10.0.0.1 GET / abc', '999.1.1.1 GET / 200', '10.0.0.1 OPTIONS / 200'])\nassert r['total'] == 0, \"Ninguna línea es válida\"\nassert r['invalidas'] == [0, 1, 2, 3], \"Conserva los índices inválidos\"\nassert r['sospechosas'] == [], \"Una línea inválida no produce sospechosos\"",
+      "r = analizar_accesos([])\nassert r == {'total': 0, 'invalidas': [], 'por_estado': {}, 'por_clase': {'2xx': 0, '4xx': 0, '5xx': 0, 'otros': 0}, 'sospechosas': []}, \"La entrada vacía produce el resumen vacío\"",
+      "r = analizar_accesos(['1.1.1.1 GET / 100', '1.1.1.1 GET / 204', '1.1.1.1 GET / 302', '1.1.1.1 GET / 404'])\nassert r['por_clase'] == {'2xx': 1, '4xx': 1, '5xx': 0, 'otros': 2}, \"1xx y 3xx no se confunden con 2xx\"",
+      "r = analizar_accesos(['192.168.1.1 GET / 200', '10.0.0.1 GET / 404', '192.168.1.1 POST / 500'])\nassert r['sospechosas'] == ['10.0.0.1', '192.168.1.1'], \"Cada IP aparece una sola vez\"",
+      "resumen = analizar_accesos(['10.0.0.1 GET / 200', '10.0.0.2 GET / 500'])\ntexto = informe(resumen)\nassert texto == 'validas=2\\ninvalidas=0\\nclases=2xx:1,4xx:0,5xx:1,otros:0\\nsospechosas=10.0.0.2', \"El informe tiene formato exacto\"",
+      "resumen = analizar_accesos([])\nassert informe(resumen) == 'validas=0\\ninvalidas=0\\nclases=2xx:0,4xx:0,5xx:0,otros:0\\nsospechosas=ninguna', \"El informe vacío es estable\"",
+      "original = ['10.0.0.1 GET / 200']\ncopia = list(original)\nanalizar_accesos(original)\nassert original == copia, \"No muta la entrada\""
+    ],
+    "solucion_razonada": {
+      "explicacion": "La regex valida la forma de cada acceso y la IP se valida octeto a octeto. Se acumulan los estados en un recorrido y las sospechosas se deduplican con un set sin perder el orden de aparición. El informe es una presentación separada y determinista del resumen.",
+      "codigo": "import re\n\n\ndef analizar_accesos(lineas):\n    total = 0\n    invalidas = []\n    por_estado = {}\n    por_clase = {'2xx': 0, '4xx': 0, '5xx': 0, 'otros': 0}\n    sospechosas = []\n    vistas = set()\n    patron = re.compile(r'^(\\S+)\\s+(GET|POST|PUT|DELETE|PATCH)\\s+(\\S+)\\s+(\\d{3})$')\n    for indice, linea in enumerate(lineas):\n        if not isinstance(linea, str):\n            invalidas.append(indice)\n            continue\n        coincidencia = patron.match(linea.strip())\n        if not coincidencia:\n            invalidas.append(indice)\n            continue\n        ip = coincidencia.group(1)\n        estado = int(coincidencia.group(4))\n        valida = True\n        for octeto in ip.split('.'):\n            if not octeto.isdigit() or int(octeto) < 0 or int(octeto) > 255:\n                valida = False\n        if not valida or estado < 100 or estado > 599:\n            invalidas.append(indice)\n            continue\n        total = total + 1\n        por_estado[estado] = por_estado.get(estado, 0) + 1\n        if 200 <= estado <= 299:\n            por_clase['2xx'] = por_clase['2xx'] + 1\n        elif 400 <= estado <= 499:\n            por_clase['4xx'] = por_clase['4xx'] + 1\n        elif 500 <= estado <= 599:\n            por_clase['5xx'] = por_clase['5xx'] + 1\n        else:\n            por_clase['otros'] = por_clase['otros'] + 1\n        if estado >= 400 and ip not in vistas:\n            vistas.add(ip)\n            sospechosas.append(ip)\n    return {'total': total, 'invalidas': invalidas, 'por_estado': por_estado, 'por_clase': por_clase, 'sospechosas': sospechosas}\n\n\ndef informe(resumen):\n    clases = resumen['por_clase']\n    texto_clases = '2xx:' + str(clases.get('2xx', 0)) + ',4xx:' + str(clases.get('4xx', 0)) + ',5xx:' + str(clases.get('5xx', 0)) + ',otros:' + str(clases.get('otros', 0))\n    ips = ','.join(resumen['sospechosas']) if resumen['sospechosas'] else 'ninguna'\n    return 'validas=' + str(resumen['total']) + '\\ninvalidas=' + str(len(resumen['invalidas'])) + '\\nclases=' + texto_clases + '\\nsospechosas=' + ips"
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "id": "jefe-05",
+  "etapa": 5,
+  "mundo_fase": "MUNDO 5 · JEFE FINAL",
+  "titulo": "Proyecto final: auditoría de bitácoras CLI",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué una IPv4 encontrada con regex necesita validación adicional?",
+    "opciones": [
+      "Porque cada octeto debe quedar entre 0 y 255; la forma no demuestra validez",
+      "Porque regex solo funciona con correos",
+      "Porque todas las IPs son privadas",
+      "Porque las cadenas no se pueden convertir a números"
+    ],
+    "correcta": 0,
+    "explicacion": "La expresión regular encuentra candidatos; el dominio decide si son indicadores válidos."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El jefe integra el curso",
+        "texto": "Una auditoría real combina contrato de entrada, lectura tolerante de un log append-only, agregación con diccionarios, validación de indicadores y un informe reproducible. La arquitectura separa parsear, resumir y presentar: el informe no decide qué línea es válida."
+      },
+      {
+        "titulo": "La bitácora es la fuente de verdad",
+        "texto": "JSON Lines guarda un evento por línea. Una línea corrupta o incompleta se cuenta como descartada y no detiene la auditoría. El informe siempre puede recalcularse desde el archivo original sin modificarlo."
+      },
+      {
+        "titulo": "Un indicador se valida antes de contarse",
+        "texto": "La regex localiza candidatos IPv4 y el código comprueba cada octeto. Después se agrega por IP y se ordena por frecuencia descendente con desempate alfabético. Así el ranking no cambia por el orden del diccionario."
+      },
+      {
+        "titulo": "El reporte es un contrato de salida",
+        "texto": "Una CLI útil produce texto estable: totales, descartes, niveles, ranking y número de errores. El resumen estructurado sirve para pruebas y otros programas; el texto formateado sirve para una persona. Son dos presentaciones del mismo dato."
+      }
+    ],
+    "modelo_mental": "archivo JSONL → validación de eventos → agregados e indicadores → resumen estructurado → informe CLI.",
+    "invariantes": [
+      "Cada evento válido cuenta exactamente una vez.",
+      "Una línea inválida incrementa descartadas y no altera los demás acumuladores.",
+      "Solo las IPv4 válidas entran al ranking.",
+      "El ranking ordena por frecuencia descendente y luego por IP.",
+      "El archivo nunca se modifica.",
+      "El mismo archivo produce el mismo informe."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Pipeline de auditoría de bitácora'><rect x='15' y='52' width='95' height='48' rx='6' fill='#2B6CB0'/><text x='62' y='72' text-anchor='middle' fill='#FAF8F5' font-size='10'>JSONL</text><text x='62' y='87' text-anchor='middle' fill='#FAF8F5' font-size='9'>append-only</text><rect x='140' y='52' width='100' height='48' rx='6' fill='#58498C'/><text x='190' y='72' text-anchor='middle' fill='#FAF8F5' font-size='10'>validar</text><text x='190' y='87' text-anchor='middle' fill='#FAF8F5' font-size='9'>eventos e IPs</text><rect x='270' y='52' width='105' height='48' rx='6' fill='#C98A18'/><text x='322' y='72' text-anchor='middle' fill='#1E2028' font-size='10'>resumir</text><text x='322' y='87' text-anchor='middle' fill='#1E2028' font-size='9'>dict + ranking</text><rect x='405' y='52' width='100' height='48' rx='6' fill='#287D56'/><text x='455' y='72' text-anchor='middle' fill='#FAF8F5' font-size='10'>informe</text><text x='455' y='87' text-anchor='middle' fill='#FAF8F5' font-size='9'>CLI estable</text><line x1='110' y1='76' x2='140' y2='76' stroke='#3A3D4A' stroke-width='2'/><line x1='240' y1='76' x2='270' y2='76' stroke='#3A3D4A' stroke-width='2'/><line x1='375' y1='76' x2='405' y2='76' stroke='#3A3D4A' stroke-width='2'/><text x='140' y='130' fill='#1E2028' font-size='10'>errores de datos se reportan, no se esconden</text></svg>",
+    "casos_borde": [
+      "Archivo inexistente: resumen vacío sin excepción.",
+      "Línea vacía: se ignora; línea corrupta: cuenta como descartada.",
+      "Nivel desconocido o servicio vacío: evento descartado.",
+      "IP inválida en un mensaje válido: el evento cuenta, la IP no.",
+      "Empate de frecuencia: desempate alfabético por IP.",
+      "Más de tres IPs distintas: el ranking se corta en tres."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Contrato del resumen",
+        "explicacion": "Fija las claves antes de programar. El consumidor conoce total, descartadas, por_nivel, por_servicio, ips, top_ips y errores.",
+        "codigo": "# analizar_bitacora(ruta) -> {\n#   total, descartadas, por_nivel, por_servicio,\n#   ips: {ip: cuenta}, top_ips: [[ip, cuenta], ...], errores: [...]\n# }"
+      },
+      {
+        "titulo": "Paso 2 · Validar eventos sin abortar",
+        "explicacion": "Cada línea se convierte con json.loads dentro de try. Un JSON inválido o un evento malformado se descarta con su contador.",
+        "codigo": "try:\n    evento = json.loads(linea)\nexcept json.JSONDecodeError:\n    descartadas = descartadas + 1\n    continue"
+      },
+      {
+        "titulo": "Paso 3 · Agregar e indicadores",
+        "explicacion": "El mismo recorrido acumula niveles, servicios e IPs válidas. Los errores conservan el número de línea para localizar el problema.",
+        "codigo": "por_nivel[nivel] = por_nivel.get(nivel, 0) + 1\npor_servicio[servicio] = por_servicio.get(servicio, 0) + 1\nips[ip] = ips.get(ip, 0) + 1"
+      },
+      {
+        "titulo": "Paso 4 · Ranking y presentación",
+        "explicacion": "El ranking ordena por cuenta negativa y luego por IP. El informe se deriva del resumen, sin tocar el archivo.",
+        "codigo": "top = []\nfor ip in ips:\n    top.append([ip, ips[ip]])\ntop.sort(key=lambda par: [-par[1], par[0]])\ntop = top[:3]"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Audita una bitácora JSONL y genera un informe",
+    "enunciado": "Implementa analizar_bitacora(ruta): lee JSON Lines con campos nivel (INFO/WARN/ERROR), servicio (texto no vacío) y mensaje (texto). Ignora líneas vacías; cuenta como descartadas las corruptas, no dict, nivel inválido, servicio vacío o mensaje no string. Devuelve {'total', 'descartadas', 'por_nivel', 'por_servicio', 'ips', 'top_ips', 'errores'}. Extrae IPv4 de mensaje con regex y valida octetos 0-255. ips es {ip: cuenta}; top_ips son las 3 primeras [ip, cuenta] ordenadas por cuenta descendente y luego IP. errores es una lista de {'linea': numero_1_based, 'servicio', 'mensaje'} para nivel ERROR. Archivo inexistente devuelve el resumen vacío. Implementa formatear_reporte(resumen) con líneas 'total=N', 'descartadas=N', 'niveles=INFO:x,WARN:y,ERROR:z', 'top_ips=ip:cuenta,ip:cuenta' (o 'top_ips=ninguna') y 'errores=N', unidas con saltos de línea.",
+    "motor": "python",
+    "plantilla_codigo": "import json\nimport re\nfrom pathlib import Path\n\n\ndef analizar_bitacora(ruta):\n    \"\"\"Resume eventos válidos e indicadores de una bitácora JSONL.\"\"\"\n    pass\n\n\ndef formatear_reporte(resumen):\n    \"\"\"Convierte el resumen en un informe CLI determinista.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "import tempfile, json\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'accesos.jsonl'\n    eventos = [\n        {'nivel': 'INFO', 'servicio': 'web', 'mensaje': 'inicio 10.0.0.1'},\n        {'nivel': 'ERROR', 'servicio': 'api', 'mensaje': 'fallo desde 10.0.0.1 y 10.0.0.2'},\n        {'nivel': 'WARN', 'servicio': 'web', 'mensaje': 'lento 10.0.0.2'},\n        {'nivel': 'ERROR', 'servicio': 'api', 'mensaje': 'otro fallo 999.1.1.1'}\n    ]\n    ruta.write_text('\\n'.join(json.dumps(e) for e in eventos), encoding='utf-8')\n    r = analizar_bitacora(ruta)\n    assert r['total'] == 4 and r['descartadas'] == 0, \"Cuenta todos los eventos válidos\"\n    assert r['por_nivel'] == {'INFO': 1, 'ERROR': 2, 'WARN': 1}, \"Cuenta por nivel\"\n    assert r['por_servicio'] == {'web': 2, 'api': 2}, \"Cuenta por servicio\"\n    assert r['ips'] == {'10.0.0.1': 2, '10.0.0.2': 2}, \"Solo IPs válidas\"\n    assert r['top_ips'] == [['10.0.0.1', 2], ['10.0.0.2', 2]], \"Desempata por IP\"\n    assert [e['linea'] for e in r['errores']] == [2, 4], \"Conserva las líneas de error\"",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'sucio.jsonl'\n    ruta.write_text('{\"nivel\":\"INFO\",\"servicio\":\"web\",\"mensaje\":\"ok\"}\\nrota\\n\\n{\"nivel\":\"DEBUG\",\"servicio\":\"web\",\"mensaje\":\"no\"}\\n{\"nivel\":\"WARN\",\"servicio\":\"\",\"mensaje\":\"x\"}\\n[]\\n', encoding='utf-8')\n    r = analizar_bitacora(ruta)\n    assert r['total'] == 1, \"Solo un evento válido\"\n    assert r['descartadas'] == 4, \"Las cuatro líneas inválidas no vacías se descartan\"",
+      "import tempfile\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    r = analizar_bitacora(Path(tmp) / 'ausente.jsonl')\n    assert r == {'total': 0, 'descartadas': 0, 'por_nivel': {}, 'por_servicio': {}, 'ips': {}, 'top_ips': [], 'errores': []}, \"Archivo ausente = resumen vacío\"",
+      "import tempfile, json\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'ips.jsonl'\n    ruta.write_text(json.dumps({'nivel': 'INFO', 'servicio': 'web', 'mensaje': '999.999.999.999 y 192.168.1.1'}), encoding='utf-8')\n    r = analizar_bitacora(ruta)\n    assert r['ips'] == {'192.168.1.1': 1}, \"La IP inválida no entra al ranking\"",
+      "import tempfile, json\nfrom pathlib import Path\nwith tempfile.TemporaryDirectory() as tmp:\n    ruta = Path(tmp) / 'ranking.jsonl'\n    eventos = [{'nivel': 'INFO', 'servicio': 'web', 'mensaje': ip} for ip in ['2.2.2.2', '1.1.1.1', '2.2.2.2', '3.3.3.3', '1.1.1.1', '4.4.4.4']]\n    ruta.write_text('\\n'.join(json.dumps(e) for e in eventos), encoding='utf-8')\n    r = analizar_bitacora(ruta)\n    assert r['top_ips'] == [['1.1.1.1', 2], ['2.2.2.2', 2], ['3.3.3.3', 1]], \"Frecuencia descendente y máximo tres\"",
+      "resumen = {'total': 2, 'descartadas': 1, 'por_nivel': {'INFO': 1, 'ERROR': 1}, 'por_servicio': {}, 'ips': {}, 'top_ips': [['1.1.1.1', 2]], 'errores': [{}]}\nreporte = formatear_reporte(resumen)\nassert reporte == 'total=2\\ndescartadas=1\\nniveles=INFO:1,WARN:0,ERROR:1\\ntop_ips=1.1.1.1:2\\nerrores=1', \"El informe tiene formato exacto y estable\"",
+      "resumen = {'total': 0, 'descartadas': 0, 'por_nivel': {}, 'por_servicio': {}, 'ips': {}, 'top_ips': [], 'errores': []}\nassert formatear_reporte(resumen) == 'total=0\\ndescartadas=0\\nniveles=INFO:0,WARN:0,ERROR:0\\ntop_ips=ninguna\\nerrores=0', \"El informe vacío también es válido\""
+    ],
+    "requisitos": [
+      "Funcional: parsea JSONL y descarta eventos inválidos sin abortar.",
+      "Funcional: cuenta niveles y servicios solo con eventos válidos.",
+      "Funcional: valida cada octeto IPv4 antes de contar.",
+      "Funcional: top_ips ordena por frecuencia y desempata por IP, máximo tres.",
+      "Funcional: conserva línea, servicio y mensaje de cada error.",
+      "Arquitectónico: archivo inexistente produce el resumen vacío.",
+      "Arquitectónico: el informe es determinista y no modifica el archivo.",
+      "Arquitectónico: el resumen estructurado y la presentación están separados."
+    ],
+    "pistas": [
+      "Comprueba ruta.exists() antes de leer y devuelve el resumen vacío.",
+      "Procesa cada línea con su índice desde 1 para los errores.",
+      "Valida IPs con split('.') e int por octeto.",
+      "Ordena el ranking con key=lambda par: [-par[1], par[0]].",
+      "En el informe, consulta los tres niveles con .get(nivel, 0)."
+    ],
+    "solucion_razonada": {
+      "explicacion": "La lectura valida cada evento y acumula en un solo recorrido. Las IPs pasan por regex y por la regla de rango antes de entrar al ranking. El ranking se ordena con una clave explícita para que el informe sea reproducible; formatear_reporte solo presenta el resumen, sin lógica de negocio.",
+      "codigo": "import json\nimport re\nfrom pathlib import Path\n\n\ndef analizar_bitacora(ruta):\n    vacio = {'total': 0, 'descartadas': 0, 'por_nivel': {}, 'por_servicio': {}, 'ips': {}, 'top_ips': [], 'errores': []}\n    ruta = Path(ruta)\n    if not ruta.exists():\n        return vacio\n    total = 0\n    descartadas = 0\n    por_nivel = {}\n    por_servicio = {}\n    ips = {}\n    errores = []\n    for numero, linea in enumerate(ruta.read_text(encoding='utf-8').splitlines(), start=1):\n        if not linea.strip():\n            continue\n        try:\n            evento = json.loads(linea)\n        except json.JSONDecodeError:\n            descartadas = descartadas + 1\n            continue\n        if not isinstance(evento, dict):\n            descartadas = descartadas + 1\n            continue\n        nivel = evento.get('nivel')\n        servicio = evento.get('servicio')\n        mensaje = evento.get('mensaje')\n        if nivel not in ('INFO', 'WARN', 'ERROR'):\n            descartadas = descartadas + 1\n            continue\n        if not isinstance(servicio, str) or not servicio.strip():\n            descartadas = descartadas + 1\n            continue\n        if not isinstance(mensaje, str):\n            descartadas = descartadas + 1\n            continue\n        total = total + 1\n        por_nivel[nivel] = por_nivel.get(nivel, 0) + 1\n        por_servicio[servicio] = por_servicio.get(servicio, 0) + 1\n        for candidata in re.findall(r'\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b', mensaje):\n            valida = True\n            for octeto in candidata.split('.'):\n                if int(octeto) < 0 or int(octeto) > 255:\n                    valida = False\n            if valida:\n                ips[candidata] = ips.get(candidata, 0) + 1\n        if nivel == 'ERROR':\n            errores.append({'linea': numero, 'servicio': servicio, 'mensaje': mensaje})\n    ranking = []\n    for ip in ips:\n        ranking.append([ip, ips[ip]])\n    ranking.sort(key=lambda par: [-par[1], par[0]])\n    return {'total': total, 'descartadas': descartadas, 'por_nivel': por_nivel, 'por_servicio': por_servicio, 'ips': ips, 'top_ips': ranking[:3], 'errores': errores}\n\n\ndef formatear_reporte(resumen):\n    niveles = 'INFO:' + str(resumen['por_nivel'].get('INFO', 0)) + ',WARN:' + str(resumen['por_nivel'].get('WARN', 0)) + ',ERROR:' + str(resumen['por_nivel'].get('ERROR', 0))\n    if resumen['top_ips']:\n        top = ','.join(str(ip) + ':' + str(cuenta) for ip, cuenta in resumen['top_ips'])\n    else:\n        top = 'ninguna'\n    return 'total=' + str(resumen['total']) + '\\ndescartadas=' + str(resumen['descartadas']) + '\\nniveles=' + niveles + '\\ntop_ips=' + top + '\\nerrores=' + str(len(resumen['errores']))"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Logs, monitoreo y alertas como partes del sistema de producción que esta CLI audita.",
+      "cita": "Monitoring tools (such as Sentry, Grafana, and Prometheus) store logs and help analyze data to ensure everything works fine."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is Event Sourcing? How is it different from normal CRUD design?",
+      "paginas": "186-187",
+      "por_que": "El log de solo adición como fuente de verdad y el informe como vista derivada.",
+      "cita": "The event store is an append-only log."
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Reading and Writing Files + Regular Expressions",
+      "paginas": "",
+      "por_que": "Las dos herramientas prácticas del jefe: lectura de archivos y extracción por patrones.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Storage and Retrieval",
+      "paginas": "70-77",
+      "por_que": "La idea de registros append-only y cómo se deriva estado sin reescribir el pasado.",
+      "cita": "an append-only sequence of records"
+    }
+  ]
+}

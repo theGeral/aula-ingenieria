@@ -348,7 +348,7 @@
       "titulo": "Referencias, identidad (is vs ==) y gestión de memoria",
       "motor": "traza",
       "archivo": "sesiones/sesion-17.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Qué apunta a qué y cuándo se libera."
     },
     {
@@ -360,7 +360,7 @@
       "titulo": "Iteradores y Generadores para tuberías de datos",
       "motor": "python",
       "archivo": "sesiones/sesion-18.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Procesar sin cargar todo en RAM."
     },
     {
@@ -372,7 +372,7 @@
       "titulo": "Funciones de primera clase, clausuras y decoradores",
       "motor": "python",
       "archivo": "sesiones/sesion-19.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Funciones que fabrican funciones."
     },
     {
@@ -384,7 +384,7 @@
       "titulo": "Gestores de contexto y ciclo de vida determinista de recursos",
       "motor": "python",
       "archivo": "sesiones/sesion-20.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "with no es azúcar: es un contrato."
     },
     {
@@ -396,7 +396,7 @@
       "titulo": "Concurrencia, Paralelismo y asyncio",
       "motor": "python",
       "archivo": "sesiones/sesion-21.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "E/S-bound vs CPU-bound y el bucle de eventos."
     },
     {
@@ -408,7 +408,7 @@
       "titulo": "Jefe de Mundo 4 · Monitor concurrente de salud de servicios",
       "motor": "python",
       "archivo": "sesiones/jefe-04.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "asyncio, generadores y gestores de contexto propios."
     },
     {
@@ -419,7 +419,7 @@
       "titulo": "Examen del Mundo 4 · Certificación integradora",
       "motor": "python",
       "archivo": "sesiones/examen-04.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Dunders, memoria, generadores, decoradores y asincronía.",
       "numero": 29
     },
@@ -444,7 +444,7 @@
       "titulo": "Programación de red, sockets TCP/UDP y diagnóstico de protocolos",
       "motor": "python",
       "archivo": "sesiones/sesion-23.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Hablar con la red desde Python."
     },
     {
@@ -456,7 +456,7 @@
       "titulo": "Expresiones regulares y extracción automatizada de indicadores",
       "motor": "python",
       "archivo": "sesiones/sesion-24.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "De texto crudo a indicadores estructurados."
     },
     {
@@ -468,7 +468,7 @@
       "titulo": "Jefe de Mundo 5 · Proyecto final: auditoría de bitácoras CLI",
       "motor": "python",
       "archivo": "sesiones/jefe-05.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "Herramienta modular con arquitectura limpia."
     },
     {
@@ -479,7 +479,7 @@
       "titulo": "Examen del Mundo 5 · Certificación integradora",
       "motor": "python",
       "archivo": "sesiones/examen-05.json",
-      "disponible": false,
+      "disponible": true,
       "resumen": "CLI, red, regex y reportes.",
       "numero": 34
     }

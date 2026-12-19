@@ -26,10 +26,9 @@ Luego abre <http://localhost:8000>. También funciona en GitHub Pages o Vercel s
 
 ### Contenido
 
-- **Mundos 1-3 completos**: sesiones 01-15, jefes 1-3 y exámenes 1-3.
-- **Sesiones representativas** de los Mundos 4-5: `sesion-16`, `sesion-22`.
-- El resto de fases aparece en el mapa como "En preparación" y se añaden creando su JSON.
-- La biblioteca local incluye *ByteByteGo System Design 2025*, citado con páginas reales en el Mundo 3.
+- **Los 5 mundos completos**: 24 sesiones + 5 jefes + 5 exámenes (34 nodos disponibles).
+- **Taller de proyectos**: 2 guiados, 1 libre y 1 incidente de producción.
+- La biblioteca local incluye *ByteByteGo System Design 2025*, citado con páginas reales en los Mundos 3-5.
 
 ## Motores de práctica (`RunnerRegistry`)
 

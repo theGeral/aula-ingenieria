@@ -1,0 +1,140 @@
+{
+  "id": "sesion-19",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 04",
+  "titulo": "Funciones de primera clase, clausuras y decoradores",
+  "fuentes_consenso": [
+    "Fluent Python (Luciano Ramalho)",
+    "ByteByteGo System Design 2025",
+    "Clean Architecture",
+    "Python Architecture Patterns"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué ventaja tiene un generador al resumir una bitácora grande?",
+    "opciones": [
+      "Produce cada evento al consumirlo y mantiene memoria acotada",
+      "Ordena automáticamente los eventos",
+      "Repite la secuencia infinitas veces",
+      "Convierte todos los datos a enteros"
+    ],
+    "correcta": 0,
+    "explicacion": "La tubería se evalúa al avanzar: no guarda todos los registros, solo el actual y los acumuladores."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Una función también es un valor",
+        "texto": "En Python puedes asignar una función a una variable, pasarla como argumento y devolverla. Eso permite separar la decisión ('qué cálculo aplicar') del mecanismo ('recorrer y acumular'). La función no se ejecuta hasta usar paréntesis."
+      },
+      {
+        "titulo": "Una clausura recuerda su entorno",
+        "texto": "Cuando una función interna usa una variable de la función exterior, esa variable sobrevive al retorno de la exterior. crear_multiplicador(3) crea una función que recuerda factor=3. Cada llamada a la fábrica crea un entorno independiente."
+      },
+      {
+        "titulo": "Un decorador envuelve comportamiento",
+        "texto": "Un decorador recibe una función y devuelve otra que añade algo alrededor: medir, registrar, reintentar, limitar. El cálculo original sigue siendo el mismo; la envoltura controla cuándo y cómo se llama. @decorador es azúcar para funcion = decorador(funcion)."
+      },
+      {
+        "titulo": "El estado de la envoltura tiene frontera",
+        "texto": "nonlocal permite actualizar una variable de la clausura, como un contador de llamadas. Ese estado pertenece a la función decorada concreta, no al programa entero. Es una pieza pequeña de diseño: un decorador no debería convertirse en un almacén global disfrazado."
+      }
+    ],
+    "modelo_mental": "Función que recibe función → envoltura que recuerda lo necesario → mismo contrato de llamada con una regla adicional.",
+    "invariantes": [
+      "Una fábrica de funciones devuelve funciones, no resultados ya calculados.",
+      "Cada clausura conserva su propio entorno.",
+      "Un decorador conserva los argumentos y el resultado de la función original.",
+      "El contador de llamadas pertenece a una envoltura concreta.",
+      "La función original no se ejecuta si la regla de la envoltura la rechaza."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Fábrica de funciones y decorador con contador'><rect x='25' y='45' width='150' height='45' rx='6' fill='#58498C'/><text x='100' y='65' text-anchor='middle' fill='#FAF8F5' font-size='11'>crear_multiplicador</text><text x='100' y='80' text-anchor='middle' fill='#FAF8F5' font-size='10'>factor = 3</text><rect x='235' y='45' width='115' height='45' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='292' y='65' text-anchor='middle' fill='#1E2028' font-size='11'>clausura</text><text x='292' y='80' text-anchor='middle' fill='#1E2028' font-size='10'>recuerda factor</text><rect x='405' y='45' width='90' height='45' rx='6' fill='#287D56'/><text x='450' y='73' text-anchor='middle' fill='#FAF8F5' font-size='11'>x → 3x</text><line x1='175' y1='67' x2='235' y2='67' stroke='#3A3D4A' stroke-width='2'/><line x1='350' y1='67' x2='405' y2='67' stroke='#3A3D4A' stroke-width='2'/><rect x='125' y='115' width='270' height='35' rx='5' fill='#f2effa' stroke='#58498C' stroke-width='2'/><text x='260' y='137' text-anchor='middle' fill='#1E2028' font-size='11'>decorador: contador → permitir o rechazar → función original</text></svg>",
+    "casos_borde": [
+      "Dos multiplicadores creados con factores distintos no comparten entorno.",
+      "Una función decorada dos veces acumula dos reglas.",
+      "El límite debe contar solo llamadas ejecutadas, no llamadas rechazadas.",
+      "Olvidar devolver el resultado de la función original convierte la salida en None."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Fabricar una función",
+        "explicacion": "La exterior valida y devuelve la interna. La interna usa factor aunque la exterior ya haya terminado.",
+        "codigo": "def crear_multiplicador(factor):\n    def multiplicar(valor):\n        return valor * factor\n    return multiplicar\n\npor_tres = crear_multiplicador(3)\nassert por_tres(5) == 15"
+      },
+      {
+        "titulo": "Paso 2 · Envolver sin cambiar el contrato",
+        "explicacion": "La envoltura acepta cualquier argumento y devuelve exactamente lo que devolvía la función original.",
+        "codigo": "def envoltura(*args, **kwargs):\n    resultado = funcion(*args, **kwargs)\n    return resultado"
+      },
+      {
+        "titulo": "Paso 3 · Recordar llamadas con nonlocal",
+        "explicacion": "El contador vive en la clausura del decorador. Solo se incrementa antes de ejecutar una llamada permitida; al superar el máximo se lanza un error de dominio.",
+        "codigo": "llamadas = 0\n\ndef envoltura(*args, **kwargs):\n    nonlocal llamadas\n    if llamadas >= maximo:\n        raise RuntimeError('límite de llamadas alcanzado')\n    llamadas = llamadas + 1\n    return funcion(*args, **kwargs)"
+      },
+      {
+        "titulo": "Paso 4 · Probar dos instancias independientes",
+        "explicacion": "Decorar dos funciones crea dos contadores. Agotar una no debe bloquear la otra.",
+        "codigo": "a = limitar_llamadas(sumar_uno, 1)\nb = limitar_llamadas(sumar_uno, 1)\nassert a(1) == 2\nassert b(4) == 5"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa crear_multiplicador(factor): devuelve una función que multiplica cualquier número por factor; valida que factor sea int o float (no bool). Implementa limitar_llamadas(funcion, maximo): devuelve una envoltura que permite como máximo maximo llamadas y conserva argumentos y resultado. Si maximo no es un entero positivo, lanza ValueError. Al superar el límite, lanza RuntimeError sin ejecutar la función original. Cada envoltura tiene su propio contador.",
+    "plantilla_codigo": "def crear_multiplicador(factor):\n    \"\"\"Devuelve una función que multiplica por factor.\"\"\"\n    pass\n\n\ndef limitar_llamadas(funcion, maximo):\n    \"\"\"Limita las ejecuciones de funcion a maximo llamadas.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "por_tres = crear_multiplicador(3)\nassert por_tres(5) == 15, \"La clausura recuerda el factor\"\npor_diez = crear_multiplicador(10)\nassert por_diez(2) == 20 and por_tres(2) == 6, \"Las clausuras son independientes\"",
+      "def sumar(a, b):\n    return a + b\nlimitada = limitar_llamadas(sumar, 2)\nassert limitada(2, 3) == 5, \"Conserva argumentos y resultado\"\nassert limitada(10, 1) == 11, \"La segunda llamada también se permite\"",
+      "def sumar(a, b):\n    return a + b\nlimitada = limitar_llamadas(sumar, 1)\nassert limitada(1, 2) == 3\ntry:\n    limitada(4, 5)\n    raise AssertionError('debería bloquear la segunda llamada')\nexcept RuntimeError:\n    pass",
+      "def contador():\n    return 1\na = limitar_llamadas(contador, 1)\nb = limitar_llamadas(contador, 1)\nassert a() == 1 and b() == 1, \"Cada envoltura tiene su propio contador\"",
+      "for malo in [0, -1, True]:\n    try:\n        limitar_llamadas(lambda: 1, malo)\n        raise AssertionError('máximo inválido aceptado')\n    except ValueError:\n        pass",
+      "try:\n    crear_multiplicador('3')\n    raise AssertionError('factor de texto inválido')\nexcept ValueError:\n    pass"
+    ],
+    "pistas": [
+      "En la fábrica, define multiplicar(valor) dentro y devuélvela sin llamarla.",
+      "En el decorador, crea llamadas = 0 fuera de la envoltura y usa nonlocal dentro.",
+      "Comprueba el límite antes de invocar funcion(*args, **kwargs).",
+      "Devuelve siempre el resultado de la función original cuando se permite."
+    ],
+    "bug_hunt": {
+      "codigo": "def auditar(funcion):\n    def envoltura(*args, **kwargs):\n        funcion(*args, **kwargs)\n    return envoltura",
+      "pregunta": "¿Qué contrato rompe esta envoltura?",
+      "opciones": [
+        "Descarta el resultado de la función original: la función decorada siempre devuelve None",
+        "No acepta argumentos posicionales",
+        "La función original se ejecuta dos veces",
+        "Crea una referencia circular"
+      ],
+      "correcta": 0,
+      "explicacion": "La envoltura debe devolver funcion(*args, **kwargs). Ejecutar sin return cambia el contrato observable aunque el cálculo original sí ocurra."
+    },
+    "solucion_razonada": {
+      "explicacion": "La clausura conserva factor; el decorador conserva un contador por envoltura con nonlocal. La regla se evalúa antes de ejecutar y la llamada permitida conserva argumentos y retorno. Así se añade comportamiento sin cambiar la interfaz de la función.",
+      "codigo": "def crear_multiplicador(factor):\n    if isinstance(factor, bool) or not (isinstance(factor, int) or isinstance(factor, float)):\n        raise ValueError('factor debe ser un número')\n    def multiplicar(valor):\n        return valor * factor\n    return multiplicar\n\n\ndef limitar_llamadas(funcion, maximo):\n    if isinstance(maximo, bool) or not isinstance(maximo, int) or maximo <= 0:\n        raise ValueError('maximo debe ser un entero positivo')\n    llamadas = 0\n    def envoltura(*args, **kwargs):\n        nonlocal llamadas\n        if llamadas >= maximo:\n            raise RuntimeError('límite de llamadas alcanzado')\n        llamadas = llamadas + 1\n        return funcion(*args, **kwargs)\n    return envoltura"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "18 Key Design Patterns Every Developer Should Know",
+      "paginas": "122-123",
+      "por_que": "Decorator como forma de añadir comportamiento sin alterar el núcleo: la idea que implementas aquí en funciones.",
+      "cita": "Decorator: Customizer - Adds features to objects without changing their core."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "9 Clean Code Principles To Keep In Mind",
+      "paginas": "149-150",
+      "por_que": "Una función una responsabilidad: la envoltura controla la regla y la original conserva el cálculo.",
+      "cita": "One Function, One Responsibility: Functions should do one thing."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Functions as First-Class Objects y Decorators and Closures",
+      "paginas": "",
+      "por_que": "Funciones como valores, ámbito de las clausuras y decoradores con casos completos.",
+      "cita": null
+    }
+  ]
+}

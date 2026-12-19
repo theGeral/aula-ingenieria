@@ -1,0 +1,138 @@
+{
+  "id": "sesion-20",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 05",
+  "titulo": "Gestores de contexto y ciclo de vida determinista de recursos",
+  "fuentes_consenso": [
+    "Fluent Python (Luciano Ramalho)",
+    "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué debe devolver la envoltura de un decorador cuando permite la llamada?",
+    "opciones": [
+      "El resultado de la función original",
+      "Siempre True",
+      "Una lista de argumentos",
+      "None"
+    ],
+    "correcta": 0,
+    "explicacion": "El decorador añade una regla alrededor, pero conserva el contrato: argumentos y resultado de la función original."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "with es un contrato de entrada y salida",
+        "texto": "Al entrar, Python llama __enter__ y guarda lo que devuelve. Al salir, llama __exit__ siempre: al terminar el bloque, al hacer return y también si hay una excepción. Por eso with sirve para cerrar archivos, conexiones, locks y transacciones sin depender de recordar el finally."
+      },
+      {
+        "titulo": "__exit__ recibe lo que salió mal",
+        "texto": "Si el bloque terminó bien, los tres argumentos de excepción son None. Si falló, __exit__ recibe tipo, valor y traceback. Esa información permite decidir: confirmar cuando todo salió bien, revertir cuando hubo error y cerrar el recurso en ambos casos."
+      },
+      {
+        "titulo": "No tragues la excepción",
+        "texto": "Si __exit__ devuelve True, Python suprime la excepción. Normalmente debe devolver False para que el error siga su curso después de cerrar o revertir. Un gestor que esconde errores convierte un fallo visible en corrupción silenciosa."
+      },
+      {
+        "titulo": "Durabilidad es decidir qué queda escrito",
+        "texto": "Una transacción confirma un conjunto de cambios si todas las operaciones fueron válidas; si una falla, revierte. El registro de transacciones y los logs durables permiten reconstruir qué ocurrió. El gestor de contexto expresa esa frontera en código: dentro trabajo, fuera confirmo o deshago."
+      }
+    ],
+    "modelo_mental": "Entrar prepara; el bloque trabaja; salir siempre cierra y decide confirmar o revertir sin ocultar errores.",
+    "invariantes": [
+      "__exit__ se ejecuta tanto en éxito como en excepción.",
+      "El recurso queda cerrado al salir del bloque.",
+      "Solo se confirma si no hubo excepción.",
+      "Una excepción provoca reversión y se propaga.",
+      "El retorno de __exit__ no es True salvo supresión explícita y justificada."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Ciclo de vida de un gestor de contexto con commit o rollback'><rect x='20' y='52' width='95' height='42' rx='5' fill='#58498C'/><text x='67' y='78' text-anchor='middle' fill='#FAF8F5' font-size='11'>__enter__</text><rect x='150' y='52' width='105' height='42' rx='5' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='202' y='78' text-anchor='middle' fill='#1E2028' font-size='11'>bloque with</text><rect x='290' y='15' width='95' height='42' rx='5' fill='#287D56'/><text x='337' y='41' text-anchor='middle' fill='#FAF8F5' font-size='10'>sin error</text><rect x='290' y='85' width='95' height='42' rx='5' fill='#C9443E'/><text x='337' y='111' text-anchor='middle' fill='#FAF8F5' font-size='10'>excepción</text><rect x='415' y='15' width='90' height='42' rx='5' fill='#287D56'/><text x='460' y='41' text-anchor='middle' fill='#FAF8F5' font-size='10'>confirmar</text><rect x='415' y='85' width='90' height='42' rx='5' fill='#C9443E'/><text x='460' y='111' text-anchor='middle' fill='#FAF8F5' font-size='10'>revertir</text><line x1='115' y1='73' x2='150' y2='73' stroke='#3A3D4A' stroke-width='2'/><line x1='255' y1='65' x2='290' y2='40' stroke='#3A3D4A' stroke-width='2'/><line x1='255' y1='80' x2='290' y2='105' stroke='#3A3D4A' stroke-width='2'/><line x1='385' y1='36' x2='415' y2='36' stroke='#3A3D4A' stroke-width='2'/><line x1='385' y1='106' x2='415' y2='106' stroke='#3A3D4A' stroke-width='2'/><text x='150' y='150' fill='#1E2028' font-size='11'>en ambos caminos: __exit__ cierra el recurso</text></svg>",
+    "casos_borde": [
+      "return dentro del bloque: __exit__ también se ejecuta.",
+      "Excepción en __enter__: el bloque no empieza y __exit__ no se llama.",
+      "Excepción durante el commit o rollback: debe quedar registrada, no ocultarse.",
+      "Devolver True por costumbre y borrar la evidencia del fallo."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Entrar y exponer el recurso",
+        "explicacion": "__enter__ devuelve el objeto que quedará después de as. La transacción comienza sin estar confirmada ni revertida.",
+        "codigo": "def __enter__(self):\n    return self"
+      },
+      {
+        "titulo": "Paso 2 · Decidir según la excepción",
+        "explicacion": "tipo es None solo si el bloque terminó normalmente. Esa es la única situación en la que se confirma.",
+        "codigo": "def __exit__(self, tipo, valor, traza):\n    if tipo is None:\n        self.confirmada = True\n    else:\n        self.revertida = True\n    self.cerrada = True\n    return False"
+      },
+      {
+        "titulo": "Paso 3 · Verificar el camino feliz",
+        "explicacion": "Después del with, el recurso está confirmado y cerrado. No queda una transacción abierta por olvido.",
+        "codigo": "with Transaccion() as t:\n    pass\nassert t.confirmada\nassert t.cerrada\nassert not t.revertida"
+      },
+      {
+        "titulo": "Paso 4 · Verificar el fallo y su propagación",
+        "explicacion": "El bloque revierte y cierra, pero la excepción original sigue visible para el llamador.",
+        "codigo": "try:\n    with Transaccion() as t:\n        raise ValueError('fallo')\nexcept ValueError:\n    pass\nassert t.revertida\nassert t.cerrada\nassert not t.confirmada"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Completa la clase Transaccion con __enter__ y __exit__. __enter__ devuelve self. __exit__(tipo, valor, traza) marca confirmada=True solo si tipo es None; en cualquier excepción marca revertida=True. En ambos casos marca cerrada=True y devuelve False para no suprimir excepciones. Los tres atributos empiezan en False.",
+    "plantilla_codigo": "class Transaccion:\n    def __init__(self):\n        self.confirmada = False\n        self.revertida = False\n        self.cerrada = False\n\n    def __enter__(self):\n        pass\n\n    def __exit__(self, tipo, valor, traza):\n        pass\n",
+    "pruebas_ocultas": [
+      "with Transaccion() as t:\n    pass\nassert t.confirmada is True, \"El bloque exitoso confirma\"\nassert t.revertida is False, \"No revierte en éxito\"\nassert t.cerrada is True, \"Siempre cierra\"",
+      "t = Transaccion()\ntry:\n    with t:\n        raise ValueError('fallo')\n    raise AssertionError('la excepción debería propagarse')\nexcept ValueError:\n    pass\nassert t.revertida is True, \"El error revierte\"\nassert t.confirmada is False, \"No confirma tras error\"\nassert t.cerrada is True, \"También cierra tras error\"",
+      "t = Transaccion()\ntry:\n    with t:\n        raise RuntimeError('otro error')\nexcept RuntimeError:\n    pass\nassert t.revertida is True and t.cerrada is True, \"Cualquier tipo de excepción revierte y cierra\"",
+      "t = Transaccion()\nwith t:\n    resultado = 42\nassert resultado == 42, \"El bloque conserva su trabajo\"\nassert t.confirmada and not t.revertida, \"El estado final es confirmado\""
+    ],
+    "pistas": [
+      "__enter__ es simplemente return self.",
+      "En __exit__, tipo is None distingue éxito de excepción.",
+      "Asigna self.cerrada = True fuera del if para que ocurra siempre.",
+      "Devuelve False al final, nunca True."
+    ],
+    "bug_hunt": {
+      "codigo": "class Conexion:\n    def __exit__(self, tipo, valor, traza):\n        self.cerrar()\n        return True",
+      "pregunta": "¿Qué riesgo introduce este gestor de contexto?",
+      "opciones": [
+        "Suprime cualquier excepción del bloque: cierra la conexión pero esconde el fallo",
+        "No cierra la conexión",
+        "__exit__ recibe demasiados argumentos",
+        "Convierte todas las excepciones en ValueError"
+      ],
+      "correcta": 0,
+      "explicacion": "Devolver True le dice a Python que la excepción ya fue manejada. Cerrar el recurso está bien; ocultar el error no. Salvo una razón explícita, __exit__ debe devolver False."
+    },
+    "solucion_razonada": {
+      "explicacion": "La salida se divide en dos decisiones: confirmar solo en ausencia de excepción y revertir en presencia de ella. El cierre está fuera de la rama para ser incondicional y False permite que el error continúe. Es el ciclo de vida completo del recurso en un contrato pequeño.",
+      "codigo": "class Transaccion:\n    def __init__(self):\n        self.confirmada = False\n        self.revertida = False\n        self.cerrada = False\n\n    def __enter__(self):\n        return self\n\n    def __exit__(self, tipo, valor, traza):\n        if tipo is None:\n            self.confirmada = True\n        else:\n            self.revertida = True\n        self.cerrada = True\n        return False"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "8 System Design Concepts Explained in 1 Diagram",
+      "paginas": "248-249",
+      "por_que": "Durabilidad mediante registro de transacciones: persistir operaciones para reconstruir el estado tras un fallo.",
+      "cita": "Transaction logs persist all operations, allowing the system to reconstruct the state after a crash."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Context Managers and else Blocks",
+      "paginas": "",
+      "por_que": "El protocolo __enter__/__exit__, la propagación de excepciones y el uso correcto de with.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Transactions",
+      "paginas": "",
+      "por_que": "Por qué confirmar o revertir como una unidad es la base de la consistencia.",
+      "cita": null
+    }
+  ]
+}

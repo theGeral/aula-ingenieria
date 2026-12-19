@@ -1,0 +1,33 @@
+{
+  "id": "examen-04",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · EXAMEN",
+  "titulo": "Examen del Mundo 4 · Certificación integradora",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Fluent Python (Luciano Ramalho)",
+    "Python Concurrency with asyncio (Matthew Fowler)",
+    "Clean Architecture"
+  ],
+  "laboratorio": {
+    "motor": "python",
+    "tiempo_limite_segundos": 1200,
+    "enunciado": "Sin pistas. Implementa class Lote y async def procesar_lote. Lote(registros) guarda una lista nueva de registros. __len__ devuelve el número total de registros; __repr__ devuelve 'Lote(N registros)'; __eq__ compara los registros y devuelve NotImplemented con otros tipos; __iter__ es un generador que produce solo los registros cuyo 'valido' es True, en orden, sin crear una lista filtrada. async def procesar_lote(lote, procesar, limite=2) recorre el lote, llama a la función async procesar(registro) con concurrencia máxima limite usando Semaphore y gather, y devuelve los resultados en el orden de iteración. limite debe ser entero positivo o lanza ValueError. Las excepciones de procesar se propagan.",
+    "plantilla_codigo": "import asyncio\n\n\nclass Lote:\n    def __init__(self, registros):\n        pass\n\n    def __len__(self):\n        pass\n\n    def __repr__(self):\n        pass\n\n    def __eq__(self, otro):\n        pass\n\n    def __iter__(self):\n        pass\n\n\nasync def procesar_lote(lote, procesar, limite=2):\n    \"\"\"Procesa los registros válidos del lote con concurrencia acotada.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "lote = Lote([{'id': 1, 'valido': True}, {'id': 2, 'valido': False}])\nassert len(lote) == 2, \"len cuenta todos los registros\"\nassert repr(lote) == 'Lote(2 registros)', \"repr tiene el formato exacto\"",
+      "a = Lote([{'id': 1}])\nb = Lote([{'id': 1}])\nassert a == b, \"Dos lotes con los mismos registros son iguales\"\nassert a != Lote([{'id': 2}]), \"Lotes distintos no son iguales\"",
+      "registros = [{'id': 1, 'valido': True}, {'id': 2, 'valido': False}, {'id': 3, 'valido': True}]\nlote = Lote(registros)\nassert [r['id'] for r in lote] == [1, 3], \"La iteración filtra los válidos en orden\"\nregistros.append({'id': 4, 'valido': True})\nassert len(lote) == 3, \"El constructor no comparte la lista externa\"",
+      "import asyncio\nasync def main():\n    lote = Lote([{'id': 1, 'valido': True}, {'id': 2, 'valido': False}, {'id': 3, 'valido': True}])\n    async def procesar(registro):\n        return registro['id'] * 10\n    resultado = await procesar_lote(lote, procesar)\n    assert resultado == [10, 30], \"Solo procesa los registros válidos\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    activas = 0\n    maximo_activo = 0\n    lote = Lote([{'id': i, 'valido': True} for i in range(5)])\n    async def procesar(registro):\n        nonlocal activas, maximo_activo\n        activas = activas + 1\n        if activas > maximo_activo:\n            maximo_activo = activas\n        await asyncio.sleep(0.005)\n        activas = activas - 1\n        return registro['id']\n    await procesar_lote(lote, procesar, 2)\n    assert maximo_activo <= 2, \"La concurrencia queda acotada\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    lote = Lote([{'id': 'lento', 'valido': True}, {'id': 'rapido', 'valido': True}])\n    async def procesar(registro):\n        await asyncio.sleep(0.02 if registro['id'] == 'lento' else 0.001)\n        return registro['id']\n    resultado = await procesar_lote(lote, procesar, 2)\n    assert resultado == ['lento', 'rapido'], \"El orden de salida es el de iteración\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    lote = Lote([])\n    async def procesar(registro):\n        return registro\n    assert await procesar_lote(lote, procesar) == [], \"Un lote vacío produce []\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    lote = Lote([{'id': 1, 'valido': True}])\n    async def procesar(registro):\n        raise ConnectionError('fallo de red')\n    try:\n        await procesar_lote(lote, procesar)\n        raise AssertionError('la excepción debe propagarse')\n    except ConnectionError:\n        pass\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    lote = Lote([])\n    async def procesar(registro):\n        return registro\n    for malo in [0, -1, True]:\n        try:\n            await procesar_lote(lote, procesar, malo)\n            raise AssertionError('límite inválido aceptado')\n        except ValueError:\n            pass\nasyncio.run(main())"
+    ],
+    "solucion_razonada": {
+      "explicacion": "El Lote implementa protocolos del lenguaje: longitud total, representación inequívoca, igualdad por contenido e iteración perezosa de válidos. procesar_lote reutiliza esa iteración como productor y acota cada procesar con un semáforo; gather conserva el orden. La lista original se copia al construir para que el alias externo no cambie el lote.",
+      "codigo": "import asyncio\n\n\nclass Lote:\n    def __init__(self, registros):\n        self.registros = list(registros)\n\n    def __len__(self):\n        return len(self.registros)\n\n    def __repr__(self):\n        return f'Lote({len(self.registros)} registros)'\n\n    def __eq__(self, otro):\n        if not isinstance(otro, Lote):\n            return NotImplemented\n        return self.registros == otro.registros\n\n    def __iter__(self):\n        for registro in self.registros:\n            if registro.get('valido') is True:\n                yield registro\n\n\nasync def procesar_lote(lote, procesar, limite=2):\n    if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:\n        raise ValueError('limite debe ser un entero positivo')\n    semaforo = asyncio.Semaphore(limite)\n\n    async def trabajar(registro):\n        async with semaforo:\n            return await procesar(registro)\n\n    return await asyncio.gather(*(trabajar(registro) for registro in lote))"
+    }
+  }
+}

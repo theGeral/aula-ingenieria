@@ -103,5 +103,28 @@
       "explicacion": "Cada dunder conecta tu objeto con un protocolo del lenguaje: repr para depurar, add para +, eq para == y abs para abs(). __add__ devuelve un Vector nuevo (sin mutar) y __eq__ respeta otros tipos con NotImplemented.",
       "codigo": "class Vector:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __repr__(self):\n        return f\"Vector({self.x}, {self.y})\"\n\n    def __add__(self, otro):\n        return Vector(self.x + otro.x, self.y + otro.y)\n\n    def __eq__(self, otro):\n        if not isinstance(otro, Vector):\n            return NotImplemented\n        return (self.x, self.y) == (otro.x, otro.y)\n\n    def __abs__(self):\n        return (self.x ** 2 + self.y ** 2) ** 0.5"
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Python Works",
+      "paginas": "337-338",
+      "por_que": "Del código fuente al bytecode y a la máquina virtual: el contexto de los protocolos que implementan los dunder.",
+      "cita": "The Python Virtual Machine (PVM) interprets the bytecode line by line."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "The Python Data Model y Special Methods",
+      "paginas": "",
+      "por_que": "La referencia principal de __repr__, __eq__, __add__, __hash__ y los protocolos del lenguaje.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The Fundamental Pillars of Object-Oriented Programming",
+      "paginas": "141-142",
+      "por_que": "Abstracción, encapsulación, herencia y polimorfismo relacionados con los métodos especiales.",
+      "cita": null
+    }
+  ]
 }

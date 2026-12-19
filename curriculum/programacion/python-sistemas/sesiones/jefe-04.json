@@ -1,0 +1,150 @@
+{
+  "id": "jefe-04",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · JEFE FINAL",
+  "titulo": "Monitor concurrente de salud de servicios",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Python Concurrency with asyncio (Matthew Fowler)",
+    "Fluent Python (Luciano Ramalho)",
+    "Designing Data-Intensive Applications (Martin Kleppmann)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué garantiza asyncio.Semaphore(2) compartido por varias tareas?",
+    "opciones": [
+      "Que como máximo dos tareas estén dentro de la sección crítica al mismo tiempo",
+      "Que solo se ejecuten dos tareas en todo el programa",
+      "Que cada tarea termine en dos segundos",
+      "Que haya dos núcleos de CPU disponibles"
+    ],
+    "correcta": 0,
+    "explicacion": "El semáforo limita la concurrencia dentro del async with, no el número total de tareas ni el tiempo de ejecución."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El jefe integra el Mundo 4",
+        "texto": "Un monitor de salud consulta muchos servicios sin cargar todo el trabajo en una sola espera: corrutinas para solapar la E/S, semáforo para limitar, resultados ordenados para reportar y contratos explícitos para distinguir saludable, degradado y caído."
+      },
+      {
+        "titulo": "Reintentar no es repetir a ciegas",
+        "texto": "Un TimeoutError o ConnectionError puede ser transitorio: se reintenta hasta un máximo y se registra cuántos intentos costó. Un error de contrato (una latencia no numérica) no se reintenta: indica un bug y debe propagarse."
+      },
+      {
+        "titulo": "Saludable y disponible no son sinónimos de rápido",
+        "texto": "Un servicio que responde en 250 ms está disponible, pero degradado si el presupuesto es 100 ms. Latencia es el retardo por petición; throughput sería cuántas responde por segundo. El monitor clasifica cada servicio con su propia medida."
+      },
+      {
+        "titulo": "El informe debe ser determinista",
+        "texto": "Aunque las consultas terminen en cualquier orden, el informe conserva el orden de la configuración. Cada resultado incluye servicio, estado, latencia, intentos y detalle del último error. Sin esos datos, una alerta no es accionable."
+      }
+    ],
+    "modelo_mental": "Configuración → corrutinas acotadas → reintentos selectivos → resultados ordenados y clasificados.",
+    "invariantes": [
+      "La concurrencia activa nunca supera el límite.",
+      "Solo los errores transitorios definidos se reintentan.",
+      "Un éxito con latencia alta es degradado, no caído.",
+      "Agotar los intentos produce estado caído con detalle del último error.",
+      "El orden del informe coincide con el orden de servicios.",
+      "Los errores de contrato no se ocultan."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Monitor concurrente con semáforo, reintentos e informe'><rect x='15' y='55' width='100' height='52' rx='6' fill='#2B6CB0'/><text x='65' y='77' text-anchor='middle' fill='#FAF8F5' font-size='10'>servicios</text><text x='65' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>lista ordenada</text><rect x='150' y='55' width='105' height='52' rx='6' fill='#58498C'/><text x='202' y='77' text-anchor='middle' fill='#FAF8F5' font-size='10'>gather</text><text x='202' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>semáforo</text><rect x='290' y='55' width='105' height='52' rx='6' fill='#58498C'/><text x='342' y='77' text-anchor='middle' fill='#FAF8F5' font-size='10'>consultar</text><text x='342' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>reintentos</text><rect x='430' y='20' width='75' height='35' rx='5' fill='#287D56'/><text x='467' y='42' text-anchor='middle' fill='#FAF8F5' font-size='9'>saludable</text><rect x='430' y='68' width='75' height='35' rx='5' fill='#C98A18'/><text x='467' y='90' text-anchor='middle' fill='#1E2028' font-size='9'>degradado</text><rect x='430' y='116' width='75' height='35' rx='5' fill='#C9443E'/><text x='467' y='138' text-anchor='middle' fill='#FAF8F5' font-size='9'>caído</text><line x1='115' y1='81' x2='150' y2='81' stroke='#3A3D4A' stroke-width='2'/><line x1='255' y1='81' x2='290' y2='81' stroke='#3A3D4A' stroke-width='2'/><line x1='395' y1='70' x2='430' y2='40' stroke='#3A3D4A' stroke-width='2'/><line x1='395' y1='81' x2='430' y2='85' stroke='#3A3D4A' stroke-width='2'/><line x1='395' y1='92' x2='430' y2='130' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Servicio que falla una vez y responde bien en el segundo intento.",
+      "Servicio que falla todos los intentos: estado caído y detalle conservado.",
+      "Respuesta de latencia cero: válida y saludable.",
+      "Latencia exactamente 100: supera el presupuesto y queda degradada.",
+      "Lista vacía de servicios: informe vacío sin crear tareas."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Validar configuración y acotar",
+        "explicacion": "limite e intentos son enteros positivos. El semáforo compartido evita que todas las consultas salgan a la vez.",
+        "codigo": "if limite <= 0 or intentos <= 0:\n    raise ValueError('configuración inválida')\nsemaforo = asyncio.Semaphore(limite)"
+      },
+      {
+        "titulo": "Paso 2 · Un intento que clasifica",
+        "explicacion": "Una latencia válida es un número no negativo. Por debajo de 100 el servicio está saludable; a partir de 100, degradado.",
+        "codigo": "latencia = await consultar(servicio)\nestado = 'saludable' if latencia < 100 else 'degradado'"
+      },
+      {
+        "titulo": "Paso 3 · Reintentar solo fallos transitorios",
+        "explicacion": "TimeoutError y ConnectionError merecen otro intento. Al agotar, se devuelve el estado caído con el detalle del último error.",
+        "codigo": "except (TimeoutError, ConnectionError) as error:\n    if numero == intentos:\n        return {'servicio': servicio, 'estado': 'caido', 'latencia_ms': None, 'intentos': numero, 'detalle': str(error)}"
+      },
+      {
+        "titulo": "Paso 4 · Reunir el informe ordenado",
+        "explicacion": "gather devuelve los resultados en el orden de los servicios aunque las redes respondan en otro orden.",
+        "codigo": "return await asyncio.gather(*(revisar(servicio) for servicio in servicios))"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Supervisa servicios con concurrencia acotada",
+    "enunciado": "Implementa async def supervisar(servicios, consultar, limite=2, intentos=2). consultar(servicio) es async y devuelve una latencia en ms (número >= 0) o lanza TimeoutError/ConnectionError. Para cada servicio, consulta con concurrencia máxima limite y reintenta solo esos dos errores hasta intentos veces. Un éxito devuelve {'servicio', 'estado': 'saludable' si latencia < 100 o 'degradado' en otro caso, 'latencia_ms': latencia, 'intentos': número_usado, 'detalle': None}. Si se agotan los intentos, devuelve estado 'caido', latencia_ms None y detalle con el último error. Devuelve la lista en el orden de servicios. Una latencia no numérica, booleana o negativa lanza ValueError sin reintentar. limite e intentos deben ser enteros positivos.",
+    "motor": "python",
+    "plantilla_codigo": "import asyncio\n\n\nasync def supervisar(servicios, consultar, limite=2, intentos=2):\n    \"\"\"Devuelve un informe de salud por servicio, en orden de entrada.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "import asyncio\nasync def main():\n    async def consultar(servicio):\n        return 40 if servicio == 'api' else 150\n    resultado = await supervisar(['api', 'web'], consultar)\n    assert resultado == [{'servicio': 'api', 'estado': 'saludable', 'latencia_ms': 40, 'intentos': 1, 'detalle': None}, {'servicio': 'web', 'estado': 'degradado', 'latencia_ms': 150, 'intentos': 1, 'detalle': None}], \"Clasifica y conserva el orden\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    llamadas = 0\n    async def consultar(servicio):\n        nonlocal llamadas\n        llamadas = llamadas + 1\n        if llamadas == 1:\n            raise TimeoutError('timeout temporal')\n        return 20\n    resultado = await supervisar(['api'], consultar, intentos=2)\n    assert resultado[0]['estado'] == 'saludable', \"El segundo intento recupera\"\n    assert resultado[0]['intentos'] == 2, \"Registra el intento usado\"\n    assert llamadas == 2, \"Reintenta el error transitorio\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    llamadas = 0\n    async def consultar(servicio):\n        nonlocal llamadas\n        llamadas = llamadas + 1\n        raise ConnectionError('sin conexión')\n    resultado = await supervisar(['db'], consultar, intentos=3)\n    assert resultado[0]['estado'] == 'caido', \"Agotar intentos marca caído\"\n    assert resultado[0]['latencia_ms'] is None, \"No inventa latencia\"\n    assert resultado[0]['intentos'] == 3, \"Usa todos los intentos\"\n    assert 'sin conexión' in resultado[0]['detalle'], \"Conserva la causa\"\n    assert llamadas == 3, \"No se rinde antes\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    activas = 0\n    maximo_activo = 0\n    async def consultar(servicio):\n        nonlocal activas, maximo_activo\n        activas = activas + 1\n        if activas > maximo_activo:\n            maximo_activo = activas\n        await asyncio.sleep(0.005)\n        activas = activas - 1\n        return 10\n    await supervisar(['a', 'b', 'c', 'd'], consultar, limite=2)\n    assert maximo_activo <= 2, \"El semáforo limita la concurrencia\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def consultar(servicio):\n        await asyncio.sleep(0.02 if servicio == 'lento' else 0.001)\n        return 10\n    resultado = await supervisar(['lento', 'rapido'], consultar, limite=2)\n    assert [r['servicio'] for r in resultado] == ['lento', 'rapido'], \"El informe no sigue el orden de llegada\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def consultar(servicio):\n        return '20'\n    try:\n        await supervisar(['api'], consultar)\n        raise AssertionError('latencia inválida debe propagarse')\n    except ValueError:\n        pass\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def consultar(servicio):\n        return 1\n    for limite, intentos in [(0, 2), (2, 0), (True, 2)]:\n        try:\n            await supervisar([], consultar, limite, intentos)\n            raise AssertionError('configuración inválida aceptada')\n        except ValueError:\n            pass\nasyncio.run(main())"
+    ],
+    "requisitos": [
+      "Funcional: clasifica saludable/degradado según el presupuesto de 100 ms.",
+      "Funcional: reintenta TimeoutError y ConnectionError hasta el máximo.",
+      "Funcional: al agotar intentos devuelve caído con detalle del último error.",
+      "Funcional: conserva el orden de servicios en el informe.",
+      "Funcional: registra el número de intentos usados.",
+      "Arquitectónico: la concurrencia activa nunca supera el semáforo.",
+      "Arquitectónico: una latencia inválida lanza ValueError sin reintentar.",
+      "Arquitectónico: no oculta errores ni imprime durante el informe."
+    ],
+    "pistas": [
+      "Crea un solo semáforo y una corrutina revisar por servicio.",
+      "Usa for numero in range(1, intentos + 1) dentro del async with.",
+      "Captura solo (TimeoutError, ConnectionError); lo demás se propaga.",
+      "Devuelve el éxito inmediatamente con el numero de intento actual.",
+      "Usa gather sobre revisar(servicio) para conservar el orden."
+    ],
+    "solucion_razonada": {
+      "explicacion": "Cada servicio tiene su propia máquina de estados pequeña: intentar, validar latencia, clasificar o reintentar. El semáforo se comparte para acotar la E/S y gather conserva el orden. Los errores de contrato no se capturan: solo los fallos transitorios entran en el ciclo de reintentos.",
+      "codigo": "import asyncio\n\n\nasync def supervisar(servicios, consultar, limite=2, intentos=2):\n    if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:\n        raise ValueError('limite debe ser un entero positivo')\n    if isinstance(intentos, bool) or not isinstance(intentos, int) or intentos <= 0:\n        raise ValueError('intentos debe ser un entero positivo')\n    semaforo = asyncio.Semaphore(limite)\n\n    async def revisar(servicio):\n        async with semaforo:\n            for numero in range(1, intentos + 1):\n                try:\n                    latencia = await consultar(servicio)\n                    if isinstance(latencia, bool) or not (isinstance(latencia, int) or isinstance(latencia, float)) or latencia < 0:\n                        raise ValueError('latencia inválida')\n                    estado = 'saludable' if latencia < 100 else 'degradado'\n                    return {'servicio': servicio, 'estado': estado, 'latencia_ms': latencia, 'intentos': numero, 'detalle': None}\n                except (TimeoutError, ConnectionError) as error:\n                    if numero == intentos:\n                        return {'servicio': servicio, 'estado': 'caido', 'latencia_ms': None, 'intentos': numero, 'detalle': str(error)}\n\n    return await asyncio.gather(*(revisar(servicio) for servicio in servicios))"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Latency vs. Throughput",
+      "paginas": "358-359",
+      "por_que": "Por qué el presupuesto de latencia clasifica cada servicio y no mide la capacidad total del monitor.",
+      "cita": "Latency measures the delay per packet. [...] Throughput measures volume per second."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Concurrency is NOT Parallelism",
+      "paginas": "280-281",
+      "por_que": "El fundamento de solapar consultas de red en lugar de dedicar un núcleo a cada servicio.",
+      "cita": "Concurrency is great for tasks that involve waiting, like I/O operations."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Monitoreo y alertas como piezas reales de producción, no como adornos del ejercicio.",
+      "cita": "In case of issues, alerting services notify developers through platforms like Slack for quick resolution."
+    },
+    {
+      "obra": "Python Concurrency with asyncio",
+      "capitulo": "Semáforos, gather y manejo de errores",
+      "paginas": "",
+      "por_que": "Las primitivas exactas que usa el monitor para acotar y coordinar tareas.",
+      "cita": null
+    }
+  ]
+}

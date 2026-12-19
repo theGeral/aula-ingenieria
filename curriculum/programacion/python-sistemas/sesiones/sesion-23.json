@@ -1,0 +1,149 @@
+{
+  "id": "sesion-23",
+  "etapa": 5,
+  "mundo_fase": "MUNDO 5 · FASE 02",
+  "titulo": "Programación de red, sockets TCP/UDP y diagnóstico de protocolos",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
+    "Python Crash Course",
+    "Violent Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior del curso, ¿por qué abrir un registro con 'a' en vez de 'w'?",
+    "opciones": [
+      "Para añadir al final sin borrar el historial",
+      "Para cifrar el archivo",
+      "Para leer más rápido",
+      "Para convertir el texto a binario"
+    ],
+    "correcta": 0,
+    "explicacion": "'a' preserva los eventos anteriores; 'w' trunca el archivo al abrir y destruye el historial."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Un socket es una frontera de bytes",
+        "texto": "TCP ofrece un canal orientado a conexión, fiable, ordenado y sin duplicados; UDP envía datagramas ligeros sin garantías de entrega ni orden. TCP es adecuado para web, correo y archivos; UDP para juegos, streaming y tiempo real. La elección es un trade-off entre fiabilidad y sobrecarga."
+      },
+      {
+        "titulo": "El texto necesita un protocolo",
+        "texto": "La red no transporta 'strings': transporta bytes. Una petición HTTP tiene línea inicial, cabeceras, línea vacía y cuerpo opcional. Codificar al enviar, decodificar al recibir y delimitar mensajes son parte del contrato. Sin eso, dos programas correctos no se entienden."
+      },
+      {
+        "titulo": "DNS traduce antes de conectar",
+        "texto": "Un dominio se resuelve a IP mediante una cadena de consultas y cachés: resolver local, raíz, TLD y servidor autoritativo. Después el cliente abre la conexión con la IP. Diagnosticar 'no responde' exige separar fallo de DNS, de TCP, de TLS y de HTTP."
+      },
+      {
+        "titulo": "Diagnóstico por capas",
+        "texto": "HTTP se apoya en TCP/IP, TLS y DNS; un error 404 no es una caída de red y un timeout no demuestra que la ruta no exista. Herramientas como Wireshark, tcpdump y OpenTelemetry permiten observar paquetes, latencia y comportamiento por capa."
+      }
+    ],
+    "modelo_mental": "Nombre → DNS → conexión TCP → bytes codificados → protocolo HTTP → respuesta validada.",
+    "invariantes": [
+      "Toda cadena enviada por un socket se codifica explícitamente.",
+      "Una petición HTTP/1.1 incluye Host y termina con una línea vacía.",
+      "El estado HTTP es un entero de tres dígitos entre 100 y 599.",
+      "Las cabeceras se separan del cuerpo con una línea vacía.",
+      "Un error de aplicación no se confunde con un fallo de transporte."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Capas de una petición web desde DNS hasta HTTP'><rect x='20' y='55' width='85' height='45' rx='5' fill='#58498C'/><text x='62' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>DNS</text><rect x='125' y='55' width='85' height='45' rx='5' fill='#2B6CB0'/><text x='167' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>TCP</text><rect x='230' y='55' width='85' height='45' rx='5' fill='#287D56'/><text x='272' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>HTTP</text><rect x='335' y='55' width='75' height='45' rx='5' fill='#C98A18'/><text x='372' y='82' text-anchor='middle' fill='#1E2028' font-size='11'>TLS</text><rect x='430' y='55' width='75' height='45' rx='5' fill='#58498C'/><text x='467' y='82' text-anchor='middle' fill='#FAF8F5' font-size='11'>app</text><line x1='105' y1='77' x2='125' y2='77' stroke='#3A3D4A' stroke-width='2'/><line x1='210' y1='77' x2='230' y2='77' stroke='#3A3D4A' stroke-width='2'/><line x1='315' y1='77' x2='335' y2='77' stroke='#3A3D4A' stroke-width='2'/><line x1='410' y1='77' x2='430' y2='77' stroke='#3A3D4A' stroke-width='2'/><text x='20' y='130' fill='#1E2028' font-size='11'>diagnosticar = localizar la capa que falla, no adivinar</text></svg>",
+    "casos_borde": [
+      "Una respuesta fragmentada en varios recv: el cuerpo no siempre llega entero.",
+      "Cabeceras con mayúsculas mezcladas: se normalizan al parsear.",
+      "Texto con acentos: UTF-8 al codificar y tolerancia al decodificar.",
+      "404 o 500 son respuestas HTTP válidas, no errores de socket.",
+      "Ruta sin '/' inicial o Host con salto de línea: entrada inválida."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Construir una petición mínima",
+        "explicacion": "La petición tiene una línea inicial, Host, Connection y una línea vacía final. Cada salto usa CRLF, como espera HTTP/1.1.",
+        "codigo": "peticion = f'GET {ruta} HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n'"
+      },
+      {
+        "titulo": "Paso 2 · Codificar antes de enviar",
+        "explicacion": "sendall trabaja con bytes. En una implementación con socket real, la petición se codifica con UTF-8 antes de salir.",
+        "codigo": "datos = peticion.encode('utf-8')"
+      },
+      {
+        "titulo": "Paso 3 · Separar la respuesta",
+        "explicacion": "La primera línea vacía divide cabeceras y cuerpo. La línea inicial se divide en versión, estado y motivo; cada cabecera se divide en el primer ':'.",
+        "codigo": "cabecera, cuerpo = texto.split('\\r\\n\\r\\n', 1)\nlineas = cabecera.split('\\r\\n')\nversion, estado, motivo = lineas[0].split(' ', 2)"
+      },
+      {
+        "titulo": "Paso 4 · Validar sin confundir capas",
+        "explicacion": "El parser valida la forma del protocolo. Un 500 es una respuesta bien formada: devuelve estado 500, no una excepción de red.",
+        "codigo": "estado = int(estado)\nif estado < 100 or estado > 599:\n    raise ValueError('estado HTTP inválido')"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa crear_peticion(host, ruta='/'): devuelve 'GET {ruta} HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n'. host no puede estar vacío ni contener espacios o saltos; ruta debe empezar por '/'. Implementa analizar_respuesta(respuesta): acepta bytes o str, decodifica bytes con UTF-8 y errors='replace', separa cabeceras y cuerpo por '\\r\\n\\r\\n', y devuelve {'version', 'estado': int, 'motivo', 'cabeceras': {nombre_minuscula: valor}, 'cuerpo'}. Valida versión con prefijo HTTP/, estado entero 100-599 y que cada cabecera tenga ':'. Si la forma es inválida, lanza ValueError.",
+    "plantilla_codigo": "def crear_peticion(host, ruta='/'):\n    \"\"\"Construye una petición HTTP/1.1 mínima.\"\"\"\n    pass\n\n\ndef analizar_respuesta(respuesta):\n    \"\"\"Parsea una respuesta HTTP completa en sus componentes.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert crear_peticion('example.com') == 'GET / HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: close\\r\\n\\r\\n', \"Petición mínima correcta\"",
+      "assert crear_peticion('example.com', '/api/datos') == 'GET /api/datos HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: close\\r\\n\\r\\n', \"Respeta la ruta\"",
+      "for host, ruta in [('', '/'), ('a b', '/'), ('a.com', 'datos'), ('a.com\\r\\nX: y', '/')]:\n    try:\n        crear_peticion(host, ruta)\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass",
+      "cruda = 'HTTP/1.1 200 OK\\r\\nContent-Type: text/plain\\r\\nX-Test: sí\\r\\n\\r\\nhola'\nr = analizar_respuesta(cruda)\nassert r == {'version': 'HTTP/1.1', 'estado': 200, 'motivo': 'OK', 'cabeceras': {'content-type': 'text/plain', 'x-test': 'sí'}, 'cuerpo': 'hola'}, \"Parsea versión, estado, cabeceras y cuerpo\"",
+      "cruda = b'HTTP/1.1 404 Not Found\\r\\nServer: prueba\\r\\n\\r\\nno existe'\nr = analizar_respuesta(cruda)\nassert r['estado'] == 404, \"Un 404 es una respuesta válida\"\nassert r['cuerpo'] == 'no existe', \"Decodifica el cuerpo\"",
+      "r = analizar_respuesta('HTTP/1.1 500 Error\\r\\n\\r\\n')\nassert r['estado'] == 500 and r['cuerpo'] == '', \"Un 500 no se confunde con fallo de socket\"",
+      "for mala in ['', 'no-es-http', 'HTTP/1.1 abc Error\\r\\n\\r\\n', 'HTTP/1.1 200 OK\\r\\nRota\\r\\n\\r\\n']:\n    try:\n        analizar_respuesta(mala)\n        raise AssertionError('respuesta inválida aceptada')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "En crear_peticion valida host y ruta antes de construir el string.",
+      "En analizar_respuesta convierte bytes con respuesta.decode('utf-8', errors='replace').",
+      "Divide primero cabecera y cuerpo; luego la línea inicial con split(' ', 2).",
+      "Normaliza las cabeceras con nombre.strip().lower()."
+    ],
+    "bug_hunt": {
+      "codigo": "peticion = 'GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n'\nsocket.sendall(peticion)",
+      "pregunta": "¿Qué error de frontera tiene este envío?",
+      "opciones": [
+        "sendall espera bytes: falta codificar la petición, por ejemplo con .encode('utf-8')",
+        "Falta incluir el cuerpo JSON",
+        "HTTP/1.1 no permite GET",
+        "El socket debe cerrarse antes de enviar"
+      ],
+      "correcta": 0,
+      "explicacion": "El protocolo se escribe como texto, pero el socket transporta bytes. La codificación explícita es obligatoria para que el envío funcione y los caracteres no ASCII viajen bien."
+    },
+    "solucion_razonada": {
+      "explicacion": "La petición se construye con CRLF y validación de entrada para no inyectar líneas. La respuesta se decodifica, se separa en las dos zonas del protocolo y se valida cada campo. Los estados de error HTTP se devuelven como datos porque pertenecen a la aplicación, no al transporte.",
+      "codigo": "def crear_peticion(host, ruta='/'):\n    if not isinstance(host, str) or not host.strip() or any(c.isspace() for c in host):\n        raise ValueError('host inválido')\n    if not isinstance(ruta, str) or not ruta.startswith('/') or any(c in ruta for c in ['\\r', '\\n']):\n        raise ValueError('ruta inválida')\n    return f'GET {ruta} HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n'\n\n\ndef analizar_respuesta(respuesta):\n    if isinstance(respuesta, bytes):\n        texto = respuesta.decode('utf-8', errors='replace')\n    elif isinstance(respuesta, str):\n        texto = respuesta\n    else:\n        raise ValueError('la respuesta debe ser bytes o str')\n    if '\\r\\n\\r\\n' not in texto:\n        raise ValueError('respuesta HTTP incompleta')\n    cabecera, cuerpo = texto.split('\\r\\n\\r\\n', 1)\n    lineas = cabecera.split('\\r\\n')\n    if not lineas or len(lineas[0].split(' ', 2)) != 3:\n        raise ValueError('línea inicial inválida')\n    version, estado_texto, motivo = lineas[0].split(' ', 2)\n    if not version.startswith('HTTP/'):\n        raise ValueError('versión HTTP inválida')\n    try:\n        estado = int(estado_texto)\n    except ValueError:\n        raise ValueError('estado HTTP no numérico')\n    if estado < 100 or estado > 599:\n        raise ValueError('estado HTTP fuera de rango')\n    cabeceras = {}\n    for linea in lineas[1:]:\n        if ':' not in linea:\n            raise ValueError('cabecera inválida')\n        nombre, valor = linea.split(':', 1)\n        cabeceras[nombre.strip().lower()] = valor.strip()\n    return {'version': version, 'estado': estado, 'motivo': motivo, 'cabeceras': cabeceras, 'cuerpo': cuerpo}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "TCP vs UDP",
+      "paginas": "334",
+      "por_que": "Fiabilidad, orden y control de flujo de TCP frente a la ligereza y ausencia de garantías de UDP.",
+      "cita": "TCP ensures ordered, duplicate-free delivery with flow and congestion control."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How DNS Works",
+      "paginas": "423-424",
+      "por_que": "La cadena completa de resolución antes de abrir una conexión HTTP.",
+      "cita": "DNS is the phonebook of the internet, and every request you make triggers a chain of lookups across multiple servers."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The HTTP Mindmap",
+      "paginas": "421-422",
+      "por_que": "El mapa por capas de HTTP, TCP/IP, DNS, TLS y las herramientas de observabilidad.",
+      "cita": "At the foundation, we have underlying protocols. TCP/IP for IPv4 and IPv6 traffic."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Common Network Protocols Every Engineer Should Know",
+      "paginas": "437-438",
+      "por_que": "El vocabulario de protocolos que aparece al diagnosticar una conexión real.",
+      "cita": "TCP ensures reliable delivery, UDP prioritizes speed, and QUIC brings both worlds together over UDP."
+    }
+  ]
+}

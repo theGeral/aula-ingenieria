@@ -1,0 +1,139 @@
+{
+  "id": "sesion-18",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 03",
+  "titulo": "Iteradores y generadores para tuberías de datos",
+  "fuentes_consenso": [
+    "Fluent Python (Luciano Ramalho)",
+    "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Python Crash Course"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué demuestra a is b en dos contenedores mutables?",
+    "opciones": [
+      "Que ambos nombres apuntan al mismo objeto",
+      "Que tienen el mismo contenido",
+      "Que son del mismo tipo",
+      "Que uno es una copia profunda"
+    ],
+    "correcta": 0,
+    "explicacion": "is compara identidad. Dos listas distintas pueden ser == sin ser el mismo objeto."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Iterable no es lo mismo que iterador",
+        "texto": "Un iterable puede producir un iterador con iter(). El iterador mantiene la posición y entrega un elemento por cada next(), hasta lanzar StopIteration. Un for hace ese trabajo por ti. Una lista es iterable y contiene todo; un generador es un iterador que calcula al avanzar."
+      },
+      {
+        "titulo": "yield suspende, no construye una lista",
+        "texto": "Una función con yield devuelve un generador. El cuerpo no se ejecuta hasta que alguien pide el primer elemento; en cada yield se suspende conservando variables y posición. Por eso puede procesar archivos enormes o secuencias infinitas sin cargarlas en RAM."
+      },
+      {
+        "titulo": "La tubería se evalúa al consumir",
+        "texto": "Encadenar generadores (filtrar → transformar → resumir) es perezoso: no pasa nada hasta que el último eslabón pide datos. Una lista intermedia rompe esa propiedad. Si el consumidor solo necesita un total, no tiene sentido guardar todos los registros."
+      },
+      {
+        "titulo": "Lote contra flujo",
+        "texto": "Batch reúne datos y los procesa en intervalos para análisis histórico; stream procesa eventos continuamente para acciones de baja latencia. Un generador es la unidad pequeña del segundo modelo: cada evento se procesa cuando llega, con memoria acotada."
+      }
+    ],
+    "modelo_mental": "Productor perezoso → transformación perezosa → consumidor. La memoria guarda el elemento actual, no toda la secuencia.",
+    "invariantes": [
+      "Un generador no ejecuta su cuerpo hasta el primer next().",
+      "Un iterador se agota: recorrerlo dos veces no repite los datos.",
+      "Una tubería perezosa no crea listas intermedias.",
+      "Cada evento se procesa una sola vez al consumirlo.",
+      "El resumen de una secuencia grande debe necesitar memoria acotada."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Tubería perezosa de líneas a eventos válidos y resumen'><rect x='15' y='48' width='105' height='48' rx='6' fill='#2B6CB0'/><text x='67' y='69' text-anchor='middle' fill='#FAF8F5' font-size='10'>líneas</text><text x='67' y='84' text-anchor='middle' fill='#FAF8F5' font-size='9'>una a una</text><rect x='150' y='48' width='105' height='48' rx='6' fill='#58498C'/><text x='202' y='69' text-anchor='middle' fill='#FAF8F5' font-size='10'>generador</text><text x='202' y='84' text-anchor='middle' fill='#FAF8F5' font-size='9'>yield válidos</text><rect x='285' y='48' width='105' height='48' rx='6' fill='#58498C'/><text x='337' y='69' text-anchor='middle' fill='#FAF8F5' font-size='10'>transformar</text><text x='337' y='84' text-anchor='middle' fill='#FAF8F5' font-size='9'>sin listas</text><rect x='420' y='48' width='85' height='48' rx='6' fill='#287D56'/><text x='462' y='77' text-anchor='middle' fill='#FAF8F5' font-size='10'>resumen</text><line x1='120' y1='72' x2='150' y2='72' stroke='#3A3D4A' stroke-width='2'/><line x1='255' y1='72' x2='285' y2='72' stroke='#3A3D4A' stroke-width='2'/><line x1='390' y1='72' x2='420' y2='72' stroke='#3A3D4A' stroke-width='2'/><text x='150' y='125' fill='#1E2028' font-size='10'>RAM: elemento actual, no toda la secuencia</text></svg>",
+    "casos_borde": [
+      "Consumir dos veces el mismo generador y obtener una segunda vuelta vacía.",
+      "Una línea inválida en medio del flujo: se salta sin detener la tubería.",
+      "Pedir solo el primer elemento: el resto no debe procesarse.",
+      "Convertir a lista para contar y perder la ventaja de memoria."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · El generador decide al avanzar",
+        "explicacion": "Cada yield entrega un evento válido y suspende la función. No hay una lista de eventos esperando en memoria.",
+        "codigo": "def eventos_validos(lineas):\n    for linea in lineas:\n        partes = linea.split('|')\n        if len(partes) == 3 and partes[0]:\n            yield {'nivel': partes[0], 'servicio': partes[1], 'mensaje': partes[2]}"
+      },
+      {
+        "titulo": "Paso 2 · Encadenar una transformación",
+        "explicacion": "Otra expresión generadora transforma sin construir una lista. Solo se evalúa cuando el consumidor pide el siguiente evento.",
+        "codigo": "def mensajes_de_error(eventos):\n    for evento in eventos:\n        if evento['nivel'] == 'ERROR':\n            yield evento['mensaje']"
+      },
+      {
+        "titulo": "Paso 3 · Resumir en un solo recorrido",
+        "explicacion": "El acumulador es pequeño aunque la entrada sea infinita en la práctica. Contar por nivel requiere un dict, no todos los eventos.",
+        "codigo": "conteo = {}\nfor evento in eventos_validos(lineas):\n    nivel = evento['nivel']\n    conteo[nivel] = conteo.get(nivel, 0) + 1"
+      },
+      {
+        "titulo": "Paso 4 · Probar el agotamiento",
+        "explicacion": "El mismo iterador no vuelve al principio: esa es una propiedad del protocolo, no un error. Si necesitas repetir, crea otro generador.",
+        "codigo": "flujo = eventos_validos(['INFO|web|ok'])\nassert len(list(flujo)) == 1\nassert list(flujo) == []"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa eventos_validos(lineas) como generador: cada línea válida tiene exactamente 3 campos 'nivel|servicio|mensaje', nivel en INFO/WARN/ERROR, servicio no vacío y mensaje no vacío. Produce {'nivel', 'servicio', 'mensaje'} y salta las inválidas. Implementa resumen_eventos(lineas) que consume el generador sin convertirlo en lista y devuelve {'total': int, 'por_nivel': {nivel: cuenta}, 'errores': int}. No cargues toda la entrada en memoria.",
+    "plantilla_codigo": "def eventos_validos(lineas):\n    \"\"\"Produce eventos válidos uno a uno.\"\"\"\n    pass\n\n\ndef resumen_eventos(lineas):\n    \"\"\"Resume el flujo sin guardar los eventos.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "lineas = ['INFO|web|inicio', 'ERROR|api|caída', 'rota', 'WARN|web|lento']\nassert list(eventos_validos(lineas)) == [{'nivel': 'INFO', 'servicio': 'web', 'mensaje': 'inicio'}, {'nivel': 'ERROR', 'servicio': 'api', 'mensaje': 'caída'}, {'nivel': 'WARN', 'servicio': 'web', 'mensaje': 'lento'}], \"Produce solo los eventos válidos\"",
+      "lineas = ['INFO|web|inicio', 'ERROR|api|caída', 'WARN|web|lento', 'ERROR|api|timeout']\nassert resumen_eventos(lineas) == {'total': 4, 'por_nivel': {'INFO': 1, 'ERROR': 2, 'WARN': 1}, 'errores': 2}, \"Cuenta por nivel y errores\"",
+      "assert resumen_eventos([]) == {'total': 0, 'por_nivel': {}, 'errores': 0}, \"La entrada vacía resume en cero\"",
+      "flujo = eventos_validos(['INFO|web|ok'])\nassert len(list(flujo)) == 1, \"La primera pasada tiene un evento\"\nassert list(flujo) == [], \"Un generador consumido queda agotado\"",
+      "lineas = ['DEBUG|web|ignorado', 'INFO||sin servicio', 'ERROR|api|', 'INFO|web|ok']\nassert resumen_eventos(lineas) == {'total': 1, 'por_nivel': {'INFO': 1}, 'errores': 0}, \"Los niveles desconocidos y campos vacíos se descartan\""
+    ],
+    "pistas": [
+      "Usa yield dentro del for de eventos_validos; no append a una lista.",
+      "Comprueba len(partes) == 3, el nivel y los campos no vacíos antes del yield.",
+      "En resumen_eventos recorre directamente eventos_validos(lineas).",
+      "Acumula total y por_nivel; errores es por_nivel.get('ERROR', 0)."
+    ],
+    "bug_hunt": {
+      "codigo": "def eventos_validos(lineas):\n    validos = []\n    for linea in lineas:\n        if '|' in linea:\n            validos.append(linea)\n    return validos",
+      "pregunta": "¿Qué propiedad se pierde al procesar así una bitácora enorme?",
+      "opciones": [
+        "La evaluación perezosa: se guarda toda la salida en RAM en vez de producir cada evento al consumirlo",
+        "La lectura de strings: ya no se pueden recorrer",
+        "La tolerancia a errores: una línea inválida lanza excepción",
+        "El orden de los eventos se invierte"
+      ],
+      "correcta": 0,
+      "explicacion": "Acumular todo convierte un problema de streaming en uno de memoria proporcional a la entrada. Con yield, el resumen solo necesita el evento actual y los acumuladores."
+    },
+    "solucion_razonada": {
+      "explicacion": "El generador valida y entrega cada evento al momento, sin lista intermedia. El resumen recorre esa tubería una vez y mantiene solo dos contadores. Así el costo de memoria depende del número de niveles, no del número de líneas.",
+      "codigo": "def eventos_validos(lineas):\n    for linea in lineas:\n        if not isinstance(linea, str):\n            continue\n        partes = linea.split('|')\n        if len(partes) != 3:\n            continue\n        nivel, servicio, mensaje = partes\n        if nivel not in ('INFO', 'WARN', 'ERROR'):\n            continue\n        if not servicio.strip() or not mensaje.strip():\n            continue\n        yield {'nivel': nivel, 'servicio': servicio, 'mensaje': mensaje}\n\n\ndef resumen_eventos(lineas):\n    total = 0\n    por_nivel = {}\n    for evento in eventos_validos(lineas):\n        total = total + 1\n        nivel = evento['nivel']\n        por_nivel[nivel] = por_nivel.get(nivel, 0) + 1\n    return {'total': total, 'por_nivel': por_nivel, 'errores': por_nivel.get('ERROR', 0)}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Batch vs Stream Processing",
+      "paginas": "351-352",
+      "por_que": "El contraste entre procesar histórico por lotes y actuar sobre eventos con baja latencia.",
+      "cita": "Batch = high-volume, historical accuracy. Stream = low-latency, real-time action."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Iterables, Iterators, and Generators",
+      "paginas": "",
+      "por_que": "El protocolo iter/next, las funciones generadoras y las expresiones generadoras con ejemplos idiomáticos.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Stream Processing",
+      "paginas": "",
+      "por_que": "Por qué procesar eventos como un flujo cambia las decisiones de memoria, latencia y estado.",
+      "cita": null
+    }
+  ]
+}

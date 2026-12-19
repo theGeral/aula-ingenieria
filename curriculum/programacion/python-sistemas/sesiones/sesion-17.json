@@ -1,0 +1,139 @@
+{
+  "id": "sesion-17",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 02",
+  "titulo": "Referencias, identidad (is vs ==) y gestión de memoria",
+  "fuentes_consenso": [
+    "Fluent Python (Luciano Ramalho)",
+    "ByteByteGo System Design 2025",
+    "Python Crash Course",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué devuelve __add__ en un objeto de valor bien diseñado?",
+    "opciones": [
+      "Un objeto nuevo con el resultado, sin mutar los operandos",
+      "El mismo objeto modificado",
+      "Siempre None",
+      "Una dirección de memoria"
+    ],
+    "correcta": 0,
+    "explicacion": "Los objetos de valor se comportan como los números: a + b crea otro valor. Mutar un operando sorprende a quien comparte la referencia."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Una variable es una etiqueta",
+        "texto": "En Python, a = [1, 2] no guarda la lista dentro de a: guarda una referencia al objeto lista. Con b = a, las dos etiquetas apuntan al mismo objeto. Cambiar el objeto por una etiqueta lo cambia para las dos."
+      },
+      {
+        "titulo": "is pregunta identidad; == pregunta valor",
+        "texto": "a == b es True si el contenido es equivalente, aunque sean dos listas distintas. a is b solo es True si ambas referencias apuntan al mismo objeto. Para saber si compartes estado mutable, is es la pregunta correcta; para comparar datos, ==."
+      },
+      {
+        "titulo": "Copiar es decidir qué se comparte",
+        "texto": "list(a) y a[:] copian el contenedor exterior, pero los objetos internos siguen compartidos. Una copia profunda recorre la estructura y crea contenedores nuevos en cada nivel. Copiar todo tiene costo: se copia cuando se necesita independencia, no por superstición."
+      },
+      {
+        "titulo": "La memoria se libera cuando ya no hay camino",
+        "texto": "El recolector de basura recupera objetos que ya no son alcanzables desde una referencia viva. La memoria RAM es el espacio de trabajo temporal del programa; los contenedores que compartes siguen vivos mientras alguien pueda llegar a ellos. La clave práctica no es contar referencias a mano: es saber qué alias mantienen vivo un objeto."
+      }
+    ],
+    "modelo_mental": "Nombre → referencia → objeto. Identidad es qué objeto es; igualdad es qué contiene; copiar es elegir qué deja de compartirse.",
+    "invariantes": [
+      "a is b implica que un cambio mutable en uno se observa en el otro.",
+      "a == b no implica a is b.",
+      "Una copia superficial comparte los objetos internos.",
+      "Una copia profunda rompe el alias en todos los contenedores mutables.",
+      "Los escalares inmutables pueden compartirse sin riesgo de mutación."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Dos etiquetas que apuntan a la misma lista y una copia independiente'><rect x='20' y='30' width='90' height='32' rx='5' fill='#58498C'/><text x='65' y='51' text-anchor='middle' fill='#FAF8F5' font-size='12'>a</text><rect x='20' y='90' width='90' height='32' rx='5' fill='#58498C'/><text x='65' y='111' text-anchor='middle' fill='#FAF8F5' font-size='12'>b = a</text><rect x='190' y='58' width='140' height='45' rx='6' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='260' y='86' text-anchor='middle' fill='#1E2028' font-size='12'>lista [1, 2]</text><line x1='110' y1='46' x2='190' y2='70' stroke='#3A3D4A' stroke-width='2'/><line x1='110' y1='106' x2='190' y2='90' stroke='#3A3D4A' stroke-width='2'/><text x='185' y='135' fill='#1E2028' font-size='11'>a is b → True</text><rect x='375' y='58' width='125' height='45' rx='6' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='437' y='86' text-anchor='middle' fill='#1E2028' font-size='12'>copia [1, 2]</text><text x='375' y='135' fill='#287D56' font-size='11'>independiente</text></svg>",
+    "casos_borde": [
+      "Copiar una lista de listas y mutar una lista interna.",
+      "Comparar None: usa is None, no == None.",
+      "Enteros pequeños compartidos por el intérprete: is no demuestra una regla general.",
+      "Una copia profunda con ciclos de referencias necesita memoización."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Ver el alias con is",
+        "explicacion": "Antes de copiar, comprueba si dos nombres apuntan al mismo objeto. La igualdad de contenido no responde esa pregunta.",
+        "codigo": "a = [[\"teclado\"]]\nb = a\nassert a is b\nassert a == b"
+      },
+      {
+        "titulo": "Paso 2 · La copia superficial no basta",
+        "explicacion": "Copiar la lista exterior crea otro contenedor, pero la lista interna sigue siendo la misma. El alias se movió un nivel más abajo.",
+        "codigo": "c = list(a)\nassert c is not a\nassert c[0] is a[0]"
+      },
+      {
+        "titulo": "Paso 3 · Copiar los niveles mutables",
+        "explicacion": "Para independizar el carrito, crea un dict nuevo, una lista nueva y un dict nuevo por cada artículo. Los strings y números se pueden compartir porque son inmutables.",
+        "codigo": "articulos = []\nfor articulo in carrito[\"articulos\"]:\n    articulos.append(dict(articulo))\ncopia = {\"articulos\": articulos, \"cupones\": list(carrito[\"cupones\"])}"
+      },
+      {
+        "titulo": "Paso 4 · Probar independencia mutando la copia",
+        "explicacion": "Una copia solo se demuestra al usarla: cambia la copia y comprueba que el original no cambió en ningún nivel.",
+        "codigo": "copia[\"articulos\"][0][\"cantidad\"] = 99\nassert carrito[\"articulos\"][0][\"cantidad\"] == 1\nassert copia[\"cupones\"] is not carrito[\"cupones\"]"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa clonar_carrito(carrito): devuelve un carrito nuevo con la forma {'articulos': [{'sku', 'cantidad', 'precio'}], 'cupones': [...]}. La lista de artículos, cada dict de artículo y la lista de cupones deben ser objetos nuevos: modificar cualquiera de ellos en la copia no puede cambiar el original. No uses copy.deepcopy: construye la copia explícita. Conserva los valores y el orden. Lanza ValueError si carrito no es un dict o faltan las dos listas.",
+    "plantilla_codigo": "def clonar_carrito(carrito):\n    \"\"\"Copia independiente de un carrito con artículos y cupones.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "original = {'articulos': [{'sku': 'A', 'cantidad': 1, 'precio': 10}], 'cupones': ['X']}\ncopia = clonar_carrito(original)\nassert copia == original, \"La copia conserva contenido y orden\"\nassert copia is not original, \"El dict exterior es nuevo\"",
+      "original = {'articulos': [{'sku': 'A', 'cantidad': 1, 'precio': 10}], 'cupones': ['X']}\ncopia = clonar_carrito(original)\nassert copia['articulos'] is not original['articulos'], \"La lista de artículos es nueva\"\nassert copia['articulos'][0] is not original['articulos'][0], \"Cada artículo es nuevo\"\nassert copia['cupones'] is not original['cupones'], \"La lista de cupones es nueva\"",
+      "original = {'articulos': [{'sku': 'A', 'cantidad': 1, 'precio': 10}], 'cupones': ['X']}\ncopia = clonar_carrito(original)\ncopia['articulos'][0]['cantidad'] = 9\ncopia['articulos'].append({'sku': 'B', 'cantidad': 2, 'precio': 5})\ncopia['cupones'].append('Y')\nassert original == {'articulos': [{'sku': 'A', 'cantidad': 1, 'precio': 10}], 'cupones': ['X']}, \"Ningún cambio de la copia toca el original\"",
+      "original = {'articulos': [], 'cupones': []}\nassert clonar_carrito(original) == original, \"Un carrito vacío también se copia\"",
+      "try:\n    clonar_carrito({'articulos': []})\n    raise AssertionError('falta cupones')\nexcept ValueError:\n    pass"
+    ],
+    "pistas": [
+      "Comprueba primero la forma del carrito y lanza ValueError si no sirve.",
+      "Crea articulos = [] y añade dict(articulo) por cada elemento.",
+      "Usa list(carrito['cupones']) para la lista de cupones.",
+      "Devuelve un dict literal nuevo con las dos listas nuevas."
+    ],
+    "bug_hunt": {
+      "codigo": "def registrar_pedido(carrito):\n    copia = list(carrito)\n    copia.append('pagado')\n    return copia\n\ncesta = ['nuevo']\nregistrar_pedido(cesta)\nprint(cesta)",
+      "pregunta": "¿Qué comparten todavía cesta y copia después de list(carrito)?",
+      "opciones": [
+        "Los objetos internos: la lista exterior es nueva, pero sus elementos son los mismos",
+        "Nada: list siempre hace una copia profunda",
+        "La variable cesta queda apuntando a copia",
+        "El valor 'pagado' cambia el original"
+      ],
+      "correcta": 0,
+      "explicacion": "list copia solo el contenedor. Los elementos internos mantienen su identidad; si son mutables, una modificación en ellos se observa desde las dos listas."
+    },
+    "solucion_razonada": {
+      "explicacion": "La copia se construye nivel por nivel: dict exterior nuevo, lista nueva de artículos, dict nuevo por artículo y lista nueva de cupones. Los valores inmutables se comparten sin problema. El contrato se prueba tanto con is como con una mutación posterior.",
+      "codigo": "def clonar_carrito(carrito):\n    if not isinstance(carrito, dict):\n        raise ValueError('el carrito debe ser un dict')\n    if 'articulos' not in carrito or 'cupones' not in carrito:\n        raise ValueError('faltan articulos o cupones')\n    if not isinstance(carrito['articulos'], list) or not isinstance(carrito['cupones'], list):\n        raise ValueError('articulos y cupones deben ser listas')\n    articulos = []\n    for articulo in carrito['articulos']:\n        articulos.append(dict(articulo))\n    return {'articulos': articulos, 'cupones': list(carrito['cupones'])}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Computer Memory Works?",
+      "paginas": "170-171",
+      "por_que": "La pirámide de memoria y el papel de la RAM como espacio de trabajo temporal.",
+      "cita": "RAM is the workspace of your computer."
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Object References, Mutability, and Recycling",
+      "paginas": "",
+      "por_que": "La explicación más clara de variables como etiquetas, identidad, copias superficiales y profundas.",
+      "cita": null
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Capítulo 4 · Working with Lists",
+      "paginas": "",
+      "por_que": "Copias de listas y por qué una rebanada no copia el contenido interno.",
+      "cita": null
+    }
+  ]
+}

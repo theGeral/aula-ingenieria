@@ -102,5 +102,35 @@
       "explicacion": "Abrir en 'a' preserva el historial; cada línea es un JSON independiente. La lectura tolera líneas corruptas y trata el archivo ausente como registro vacío: el log es la fuente de verdad y leerlo nunca debe tumbarse.",
       "codigo": "import json\nfrom pathlib import Path\n\n\ndef agregar_registro(ruta, datos):\n    ruta = Path(ruta)\n    with ruta.open(\"a\", encoding=\"utf-8\") as archivo:\n        archivo.write(json.dumps(datos, ensure_ascii=False) + \"\\n\")\n    return len(ruta.read_text(encoding=\"utf-8\").splitlines())\n\n\ndef leer_registros(ruta):\n    ruta = Path(ruta)\n    if not ruta.exists():\n        return []\n    registros = []\n    for linea in ruta.read_text(encoding=\"utf-8\").splitlines():\n        linea = linea.strip()\n        if not linea:\n            continue\n        try:\n            registros.append(json.loads(linea))\n        except json.JSONDecodeError:\n            continue\n    return registros"
     }
-  }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is Event Sourcing? How is it different from normal CRUD design?",
+      "paginas": "186-187",
+      "por_que": "El registro append-only como fuente de verdad y el estado derivado reproduciendo eventos.",
+      "cita": "The event store is an append-only log."
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Capítulo 10 · Reading and Writing Files",
+      "paginas": "217-242",
+      "por_que": "Rutas, apertura, lectura y escritura de archivos con encoding explícito.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 3 · Storage and Retrieval",
+      "paginas": "70-77",
+      "por_que": "La base de los registros de solo adición y la recuperación del estado.",
+      "cita": "an append-only sequence of records"
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How Do Companies Ship Code to Production?",
+      "paginas": "184-185",
+      "por_que": "El camino de una automatización desde el desarrollo hasta producción y monitoreo.",
+      "cita": null
+    }
+  ]
 }

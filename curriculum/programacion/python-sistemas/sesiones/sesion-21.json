@@ -1,0 +1,151 @@
+{
+  "id": "sesion-21",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 06",
+  "titulo": "Concurrencia, paralelismo y asyncio",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Python Concurrency with asyncio (Matthew Fowler)",
+    "Fluent Python (Luciano Ramalho)",
+    "Designing Data-Intensive Applications (Martin Kleppmann)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué __exit__ debe devolver normalmente False?",
+    "opciones": [
+      "Para que la excepción del bloque siga propagándose después de cerrar o revertir",
+      "Para confirmar siempre la transacción",
+      "Para evitar que __enter__ se ejecute",
+      "Para convertir el recurso en una lista"
+    ],
+    "correcta": 0,
+    "explicacion": "Cerrar el recurso no significa ocultar el error. True suprime la excepción y puede convertir un fallo en corrupción silenciosa."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Concurrencia no es paralelismo",
+        "texto": "Concurrencia es organizar tareas que se solapan en el tiempo, incluso en un solo núcleo: mientras una espera, otra avanza. Paralelismo es ejecutar cómputos al mismo tiempo en varios núcleos. La primera sirve para esperar mejor; el segundo, para calcular más por unidad de tiempo."
+      },
+      {
+        "titulo": "E/S-bound frente a CPU-bound",
+        "texto": "Descargar páginas, consultar una base de datos o leer archivos deja al programa esperando entrada/salida: asyncio brilla ahí. Multiplicar matrices o comprimir imágenes ocupa la CPU sin esperas: un bucle de eventos no acelera eso; necesitas procesos o delegar el cómputo."
+      },
+      {
+        "titulo": "await cede el control",
+        "texto": "async def define una corrutina. await pausa esa corrutina mientras espera y permite que el bucle ejecute otras. asyncio.gather agenda varias y devuelve sus resultados en el orden de entrada, no en el orden en que terminaron."
+      },
+      {
+        "titulo": "Concurrencia sin límite es otra forma de saturar",
+        "texto": "Lanzar mil peticiones a la vez puede tumbar al servidor y a tu propio proceso. Un Semaphore limita cuántas tareas entran en la sección crítica. Conservar el orden de resultados y limitar la concurrencia son parte del contrato, no detalles opcionales."
+      },
+      {
+        "titulo": "Procesos e hilos no son lo mismo",
+        "texto": "Los procesos suelen tener memoria independiente; los hilos de un proceso comparten memoria. Compartir facilita comunicarse, pero exige cuidado con el estado mutable. La elección de herramienta depende del trabajo y del riesgo, no de la moda."
+      }
+    ],
+    "modelo_mental": "Bucle de eventos + corrutinas que esperan + límite de concurrencia = muchas esperas útiles sin bloquear el programa.",
+    "invariantes": [
+      "await no bloquea el hilo: cede el control al bucle.",
+      "asyncio.gather conserva el orden de entrada en los resultados.",
+      "El número de tareas simultáneas no supera el semáforo.",
+      "Una excepción de una tarea no se oculta.",
+      "asyncio no acelera trabajo CPU-bound por sí solo."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Tres tareas concurrentes compartiendo el tiempo del bucle'><text x='20' y='20' fill='#1E2028' font-size='11'>bucle de eventos</text><rect x='20' y='35' width='90' height='25' fill='#58498C'/><rect x='150' y='35' width='90' height='25' fill='#58498C'/><rect x='280' y='35' width='90' height='25' fill='#58498C'/><text x='65' y='52' text-anchor='middle' fill='#FAF8F5' font-size='10'>A espera</text><text x='195' y='52' text-anchor='middle' fill='#FAF8F5' font-size='10'>A espera</text><text x='325' y='52' text-anchor='middle' fill='#FAF8F5' font-size='10'>A listo</text><rect x='110' y='75' width='90' height='25' fill='#2B6CB0'/><rect x='240' y='75' width='90' height='25' fill='#2B6CB0'/><rect x='370' y='75' width='90' height='25' fill='#2B6CB0'/><text x='155' y='92' text-anchor='middle' fill='#FAF8F5' font-size='10'>B espera</text><text x='285' y='92' text-anchor='middle' fill='#FAF8F5' font-size='10'>B espera</text><text x='415' y='92' text-anchor='middle' fill='#FAF8F5' font-size='10'>B listo</text><rect x='65' y='115' width='90' height='25' fill='#287D56'/><rect x='200' y='115' width='90' height='25' fill='#287D56'/><rect x='335' y='115' width='90' height='25' fill='#287D56'/><text x='110' y='132' text-anchor='middle' fill='#FAF8F5' font-size='10'>C espera</text><text x='245' y='132' text-anchor='middle' fill='#FAF8F5' font-size='10'>C espera</text><text x='380' y='132' text-anchor='middle' fill='#FAF8F5' font-size='10'>C listo</text><text x='20' y='158' fill='#1E2028' font-size='10'>mientras una espera, otra avanza; no hace falta un núcleo por tarea</text></svg>",
+    "casos_borde": [
+      "Lista vacía: gather devuelve una lista vacía.",
+      "Una tarea que termina antes no puede adelantarse en el resultado.",
+      "Un error en una tarea debe propagarse con su causa.",
+      "Un límite de 1 convierte la ejecución en secuencial.",
+      "Un límite de 0 o negativo es configuración inválida."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Una corrutina que espera",
+        "explicacion": "asyncio.sleep suspende sin bloquear. Mientras la descarga espera, otra tarea puede usar el bucle.",
+        "codigo": "async def descargar(url):\n    await asyncio.sleep(0.01)\n    return 'contenido de ' + url"
+      },
+      {
+        "titulo": "Paso 2 · Limitar la sección crítica",
+        "explicacion": "El semáforo se crea una vez y cada tarea lo adquiere con async with. El límite se aplica a la espera real de la descarga.",
+        "codigo": "semaforo = asyncio.Semaphore(limite)\n\nasync def trabajar(url):\n    async with semaforo:\n        return await descargar(url)"
+      },
+      {
+        "titulo": "Paso 3 · Reunir conservando el orden",
+        "explicacion": "gather agenda todas las corrutinas trabajar(url) y devuelve una lista alineada con urls aunque terminen en otro orden.",
+        "codigo": "resultados = await asyncio.gather(*(trabajar(url) for url in urls))\nreturn resultados"
+      },
+      {
+        "titulo": "Paso 4 · Ejecutar desde código síncrono",
+        "explicacion": "asyncio.run crea y cierra el bucle para una llamada de aplicación. Las pruebas pueden usarlo con una función main async.",
+        "codigo": "async def main():\n    return await consultar_todos(['a', 'b'], descargar, 2)\n\nassert asyncio.run(main()) == ['contenido de a', 'contenido de b']"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa async def consultar_todos(urls, descargar, limite=2): ejecuta descargar(url) para todas las URLs con concurrencia máxima limite usando asyncio.Semaphore y asyncio.gather. Devuelve los resultados en el mismo orden que urls. descargar es una función async recibida por inyección. Una lista vacía devuelve []. Si limite no es un entero positivo, lanza ValueError. No ocultes excepciones de descargar.",
+    "plantilla_codigo": "import asyncio\n\n\nasync def consultar_todos(urls, descargar, limite=2):\n    \"\"\"Descarga todas las URLs con concurrencia acotada y orden estable.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "import asyncio\nasync def main():\n    activas = 0\n    maximo_activo = 0\n    async def descargar(url):\n        nonlocal activas, maximo_activo\n        activas = activas + 1\n        if activas > maximo_activo:\n            maximo_activo = activas\n        await asyncio.sleep(0.005)\n        activas = activas - 1\n        return url.upper()\n    resultado = await consultar_todos(['a', 'b', 'c', 'd'], descargar, 2)\n    assert resultado == ['A', 'B', 'C', 'D'], \"Conserva el orden de las URLs\"\n    assert maximo_activo <= 2, \"Nunca supera el límite\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def descargar(url):\n        await asyncio.sleep(0.02 if url == 'lenta' else 0.001)\n        return url\n    resultado = await consultar_todos(['lenta', 'rapida'], descargar, 2)\n    assert resultado == ['lenta', 'rapida'], \"El orden no depende de cuál termina antes\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def descargar(url):\n        return url\n    assert await consultar_todos([], descargar, 2) == [], \"La entrada vacía devuelve []\"\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def descargar(url):\n        if url == 'mala':\n            raise ConnectionError('sin red')\n        return url\n    try:\n        await consultar_todos(['mala'], descargar, 1)\n        raise AssertionError('la excepción debe propagarse')\n    except ConnectionError:\n        pass\nasyncio.run(main())",
+      "import asyncio\nasync def main():\n    async def descargar(url):\n        return url\n    for malo in [0, -1, True]:\n        try:\n            await consultar_todos(['a'], descargar, malo)\n            raise AssertionError('límite inválido aceptado')\n        except ValueError:\n            pass\nasyncio.run(main())"
+    ],
+    "pistas": [
+      "Valida limite antes de crear el semáforo.",
+      "Crea semaforo = asyncio.Semaphore(limite) una sola vez.",
+      "Dentro de trabajar(url), usa async with semaforo y await descargar(url).",
+      "Devuelve await asyncio.gather(*(trabajar(url) for url in urls))."
+    ],
+    "bug_hunt": {
+      "codigo": "async def consultar_todos(urls, descargar):\n    resultados = []\n    for url in urls:\n        resultados.append(await descargar(url))\n    return resultados",
+      "pregunta": "¿Qué oportunidad de concurrencia desperdicia esta versión?",
+      "opciones": [
+        "Espera cada descarga antes de empezar la siguiente: es secuencial aunque use async/await",
+        "Devuelve los resultados desordenados",
+        "No acepta funciones async",
+        "Bloquea el bucle con time.sleep"
+      ],
+      "correcta": 0,
+      "explicacion": "await dentro del for suspende hasta terminar cada descarga antes de crear la siguiente. Para solapar esperas hay que agendar las tareas con gather y, si hace falta, limitar con un semáforo."
+    },
+    "solucion_razonada": {
+      "explicacion": "Cada corrutina adquiere el mismo semáforo antes de esperar la descarga. gather las agenda todas y conserva el orden de entrada. Así se solapan las esperas sin superar el límite y las excepciones se propagan de forma natural.",
+      "codigo": "import asyncio\n\n\nasync def consultar_todos(urls, descargar, limite=2):\n    if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:\n        raise ValueError('limite debe ser un entero positivo')\n    semaforo = asyncio.Semaphore(limite)\n\n    async def trabajar(url):\n        async with semaforo:\n            return await descargar(url)\n\n    return await asyncio.gather(*(trabajar(url) for url in urls))"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Concurrency is NOT Parallelism",
+      "paginas": "280-281",
+      "por_que": "La distinción esencial: tareas solapadas para esperar mejor frente a ejecución simultánea en varios núcleos.",
+      "cita": "Concurrency is great for tasks that involve waiting, like I/O operations."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is the difference between Process and Thread?",
+      "paginas": "355",
+      "por_que": "Memoria independiente de procesos frente a memoria compartida de hilos, y el costo del cambio de contexto.",
+      "cita": "Each process has its own memory space. Threads that belong to the same process share the same memory."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Things Every Developer Should Know: Concurrency is NOT parallelism",
+      "paginas": "399",
+      "por_que": "Una segunda explicación visual del mismo concepto para comprobar que puedes explicarlo sin repetir la definición.",
+      "cita": null
+    },
+    {
+      "obra": "Python Concurrency with asyncio",
+      "capitulo": "asyncio, corrutinas y gather",
+      "paginas": "",
+      "por_que": "El modelo del bucle de eventos y la coordinación de tareas concurrentes en Python.",
+      "cita": null
+    }
+  ]
+}
