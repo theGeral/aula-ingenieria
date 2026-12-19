@@ -26,7 +26,7 @@
     ],
     "solucion_razonada": {
       "explicacion": "Una pila mantiene el invariante 'pila = delimitadores abiertos sin cerrar'. Al abrir se apila; al cerrar, si la pila está vacía o el tope no coincide, el invariante se rompe y el resultado es False. Al final, solo es válido si la pila quedó vacía. Es O(n) en tiempo y O(n) en el peor caso de memoria.",
-      "codigo": "def es_balanceado(texto):\n    pares = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    abiertas = []\n    for caracter in texto:\n        if caracter in \"([{\":\n            abiertas.append(caracter)\n        elif caracter in \")]}\":\n            if not abiertas or abiertas[-1] != pares[caracter]:\n                return False\n            abiertas.pop()\n    return not abiertas"
+      "codigo": "def es_balanceado(texto):\n    pares = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    abiertas = []\n    for caracter in texto:\n        if caracter in \"([{\":\n            abiertas.append(caracter)\n        elif caracter in \")]}\":\n            if not abiertas:\n                return False\n            if abiertas[-1] != pares[caracter]:\n                return False\n            abiertas.pop()\n    return not abiertas"
     }
   }
 }

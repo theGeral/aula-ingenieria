@@ -245,8 +245,9 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
 
   function traducirCondicion(cond) {
     let s = String(cond);
-    s = s.replace(/([A-Za-z_][\w.\[\]()'"]*|"[^"]*"|'[^']*')\s+not\s+in\s+([A-Za-z_][\w.\[\]()]*)/g, "!pyIn($1, $2)");
-    s = s.replace(/([A-Za-z_][\w.\[\]()'"]*|"[^"]*"|'[^']*')\s+in\s+([A-Za-z_][\w.\[\]()]*)/g, "pyIn($1, $2)");
+    // "in" / "not in": el operando izquierdo puede ser una cadena con paréntesis.
+    s = s.replace(/([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')\s+not\s+in\s+([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')/g, "!pyIn($1, $2)");
+    s = s.replace(/([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')\s+in\s+([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')/g, "pyIn($1, $2)");
     return `pyTruthy(${traducirExpresion(s)})`;
   }
 

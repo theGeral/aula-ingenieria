@@ -1,0 +1,12 @@
+{
+  "name": "aula-ingenieria",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herramientas de verificación de Aula de Ingeniería (solo desarrollo; la app no tiene build).",
+  "scripts": {
+    "test": "python tools/verificar.py"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

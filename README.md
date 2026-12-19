@@ -65,6 +65,21 @@ aula-ingenieria/
         └── talleres/           Proyectos: indice.json + proyecto-*.json
 ```
 
+## Verificación a un comando
+
+```powershell
+cd C:\Users\geral\Documents\Aprendizaje\aula-ingenieria
+npm ci                        # una vez: instala jsdom para la prueba de humo
+python tools/verificar.py     # toda la batería
+python tools/verificar.py --rapido   # sin humo jsdom ni detector
+python tools/verificar.py --solo validar,python,talleres
+```
+
+Etapas: esquema del currículo y del taller, soluciones de referencia en Python
+real, motor de respaldo (regresión), retos libres, sesiones y talleres en el
+motor de respaldo, prueba de humo end-to-end con jsdom y detector de Impeccable.
+Falla con código 1 si cualquier etapa falla: no imprime "todo en verde" a medias.
+
 ## Añadir contenido
 
 1. Crea `sesiones/sesion-XX.json` con el esquema de cualquier sesión existente (`pizarra`, `clase_guiada`, `laboratorio` o `tarea_sistemas`, `aduana_repaso`, `fuentes_consenso`).

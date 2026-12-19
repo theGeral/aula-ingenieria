@@ -220,6 +220,8 @@ versión, ejecutar la batería en un runner y no desplegar si falla.
 ## Qué falta (sin maquillaje)
 
 1. Pipeline de CI/CD y observabilidad de verdad (métricas, trazas, alertas).
+   La batería local ya existe como un solo comando (`tools/verificar.py`); falta
+   ejecutarla en un runner remoto.
 2. Puerta visual automatizada en un navegador real.
 3. Adaptador REST para sincronizar progreso entre dispositivos.
 4. Medición de rendimiento con presupuesto (payload y primera interacción).
