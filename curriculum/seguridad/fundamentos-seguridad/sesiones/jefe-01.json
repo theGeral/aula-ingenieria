@@ -1,0 +1,150 @@
+{
+  "id": "seg-jefe-01",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · JEFE FINAL",
+  "titulo": "Auditoría de accesos: permisos, credenciales y señales de abuso",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué se guarda una sal junto al hash de una contraseña?",
+    "opciones": [
+      "Para que la misma clave produzca hashes distintos y no sirvan tablas precalculadas",
+      "Para cifrar el hash y poder descifrarlo",
+      "Para que el hash sea más corto",
+      "Para que la contraseña se pueda recuperar"
+    ],
+    "correcta": 0,
+    "explicacion": "La sal rompe la igualdad entre usuarios con la misma clave: un atacante no puede reutilizar el mismo cálculo para todos."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El jefe integra el Mundo 1",
+        "texto": "Una auditoría de accesos es el mismo patrón de todo el curso: datos crudos, validación, decisión y reporte. Cada línea de la bitácora dice lo que el sistema permitió; la política dice lo que debería permitir. La diferencia entre ambas es el hallazgo."
+      },
+      {
+        "titulo": "Dos errores distintos",
+        "texto": "Un acceso indebido (el sistema concedió y la política negaba) es una brecha: hay que cerrarlo ya. Un acceso denegado (el sistema negó y la política permitía) es una fricción: puede ser un rol mal configurado o una política obsoleta. Un buen informe distingue ambos; confundirlos hace perder tiempo."
+      },
+      {
+        "titulo": "La señal de abuso se cuenta, no se siente",
+        "texto": "Muchos intentos denegados para el mismo usuario en poco tiempo es la firma de fuerza bruta o de una credencial filtrada. Un umbral explícito (3 o más) y una lista sin duplicados evita que una ráfaga de 100 líneas haga parecer 100 usuarios sospechosos."
+      },
+      {
+        "titulo": "Un informe accionable",
+        "texto": "Cada hallazgo incluye usuario, acción y recurso: sin esos datos no se puede reproducir ni corregir. Y el orden importa: mismo informe para la misma evidencia, para que dos personas comparen sin ruido."
+      }
+    ],
+    "modelo_mental": "Bitácora (lo que pasó) + política (lo que debía pasar) → hallazgos clasificados y señales de abuso.",
+    "invariantes": [
+      "Solo las líneas bien formadas cuentan como válidas.",
+      "Un acceso indebido exige política que niega y sistema que concede.",
+      "Un acceso denegado exige política que concede y sistema que niega.",
+      "La sospecha se agrupa por usuario, no por línea.",
+      "Los hallazgos conservan usuario, acción y recurso.",
+      "La entrada no se modifica."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Cruzar bitácora y política para producir hallazgos'><rect x='15' y='25' width='120' height='55' rx='6' fill='#2B6CB0'/><text x='75' y='48' text-anchor='middle' fill='#FAF8F5' font-size='11'>bitácora</text><text x='75' y='64' text-anchor='middle' fill='#FAF8F5' font-size='9'>“permitido=true”</text><rect x='15' y='95' width='120' height='55' rx='6' fill='#58498C'/><text x='75' y='118' text-anchor='middle' fill='#FAF8F5' font-size='11'>política</text><text x='75' y='134' text-anchor='middle' fill='#FAF8F5' font-size='9'>rol → recurso → acción</text><rect x='200' y='58' width='110' height='58' rx='6' fill='#C98A18'/><text x='255' y='82' text-anchor='middle' fill='#1E2028' font-size='11'>cruzar</text><text x='255' y='98' text-anchor='middle' fill='#1E2028' font-size='9'>permitido vs esperado</text><rect x='365' y='20' width='140' height='40' rx='5' fill='#C9443E'/><text x='435' y='44' text-anchor='middle' fill='#FAF8F5' font-size='10'>indebidos (brecha)</text><rect x='365' y='72' width='140' height='40' rx='5' fill='#C98A18'/><text x='435' y='96' text-anchor='middle' fill='#1E2028' font-size='10'>denegados (fricción)</text><rect x='365' y='124' width='140' height='40' rx='5' fill='#287D56'/><text x='435' y='148' text-anchor='middle' fill='#FAF8F5' font-size='10'>sospechosos (abuso)</text><line x1='135' y1='52' x2='200' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='135' y1='122' x2='200' y2='98' stroke='#3A3D4A' stroke-width='2'/><line x1='310' y1='75' x2='365' y2='42' stroke='#C9443E' stroke-width='2'/><line x1='310' y1='87' x2='365' y2='92' stroke='#C98A18' stroke-width='2'/><line x1='310' y1='100' x2='365' y2='140' stroke='#287D56' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Línea con 3 o 5 campos: malformada, no se intenta adivinar.",
+      "Permitido distinto de true/false ('sí', '1'): malformada.",
+      "Usuario sin rol: la política esperada es negar; un 'true' es indebido.",
+      "Tres denegaciones válidas para el mismo usuario: sospechoso; dos: no.",
+      "Cien denegaciones del mismo usuario: un solo sospechoso.",
+      "Acceso denegado que la política también negaba: no es hallazgo, es coherencia."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Parsear sin confiar",
+        "explicacion": "Se separa la línea en exactamente cuatro campos y se valida el flag antes de contarla. Lo que no encaja se cuenta como malformado.",
+        "codigo": "partes = linea.split()\nif len(partes) != 4 or partes[3] not in ('true', 'false'):\n    malformadas = malformadas + 1\n    continue\nusuario, accion, recurso, permitido = partes"
+      },
+      {
+        "titulo": "Paso 2 · Reutilizar la decisión de autorización",
+        "explicacion": "La misma función pura de la sesión 2 decide lo esperado. El jefe no reimplementa la política ni la mezcla con el parsing.",
+        "codigo": "def autorizado(roles, politicas, usuario, recurso, accion):\n    rol = roles.get(usuario)\n    if rol is None:\n        return False\n    permisos = politicas.get(rol)\n    if permisos is None:\n        return False\n    for patron in permisos:\n        if patron != recurso and patron != '*':\n            continue\n        for permitida in permisos[patron]:\n            if permitida == accion or permitida == '*':\n                return True\n    return False"
+      },
+      {
+        "titulo": "Paso 3 · Clasificar la diferencia",
+        "explicacion": "Concedido pero no esperado es brecha; denegado pero esperado es fricción. También se acumula el fallo por usuario para la señal de abuso.",
+        "codigo": "if concedido and not esperado:\n    indebidos.append({'usuario': usuario, 'accion': accion, 'recurso': recurso})\nif not concedido and esperado:\n    denegados.append({'usuario': usuario, 'accion': accion, 'recurso': recurso})\nif not concedido:\n    fallos[usuario] = fallos.get(usuario, 0) + 1"
+      },
+      {
+        "titulo": "Paso 4 · Cerrar el informe",
+        "explicacion": "Los sospechosos se deduplican por usuario y se ordenan: el informe debe ser comparable entre ejecuciones.",
+        "codigo": "sospechosos = []\nfor usuario in fallos:\n    if fallos[usuario] >= 3:\n        sospechosos.append(usuario)\nsospechosos = sorted(sospechosos)"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Cruza la bitácora de accesos con la política de permisos",
+    "enunciado": "Implementa auditar_accesos(lineas, politicas, roles). lineas es una lista de textos 'usuario accion recurso permitido' con permitido 'true' o 'false'. politicas es {rol: {recurso: [acciones]}} (comodines '*') y roles {usuario: rol}. Cuenta malformadas las líneas no texto, con distinto de 4 campos o flag distinto de true/false. Para cada línea válida, calcula lo esperado con la política: si el sistema concedió (true) y la política negaba, añade a indebidos {'usuario', 'accion', 'recurso'}; si el sistema negó (false) y la política concedía, añade a denegados con la misma forma. Sospechosos son los usuarios con 3 o más líneas válidas denegadas, sin duplicados y ordenados alfabéticamente. Devuelve {'validas': int, 'malformadas': int, 'indebidos': [...], 'denegados': [...], 'sospechosos': [...]}. No muta las entradas; lanza ValueError si lineas no es lista o politicas/roles no son dict.",
+    "motor": "python",
+    "plantilla_codigo": "def auditar_accesos(lineas, politicas, roles):\n    \"\"\"Cruza lo que el sistema permitió con lo que la política permitía.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "roles = {'ana': 'lector', 'luis': 'admin'}\npoliticas = {'lector': {'/notas': ['leer']}, 'admin': {'*': ['*']}}\nlineas = ['ana leer /notas true', 'luis escribir /x true', 'ana escribir /notas false']\nr = auditar_accesos(lineas, politicas, roles)\nassert r['validas'] == 3, \"Todas las líneas están bien formadas\"\nassert r['indebidos'] == [], \"Nadie accedió sin permiso\"\nassert r['denegados'] == [], \"Nadie fue negado teniendo permiso\"\nassert r['sospechosos'] == [], \"Un solo fallo no es señal de abuso\"",
+      "roles = {'ana': 'lector'}\npoliticas = {'lector': {'/notas': ['leer']}}\nr = auditar_accesos(['ana escribir /notas true'], politicas, roles)\nassert r['indebidos'] == [{'usuario': 'ana', 'accion': 'escribir', 'recurso': '/notas'}], \"Conceder lo que la política niega es brecha\"",
+      "roles = {'luis': 'admin'}\npoliticas = {'admin': {'*': ['*']}}\nr = auditar_accesos(['luis escribir /x false'], politicas, roles)\nassert r['denegados'] == [{'usuario': 'luis', 'accion': 'escribir', 'recurso': '/x'}], \"Negar lo que la política concede es fricción\"",
+      "roles = {'ana': 'lector'}\npoliticas = {'lector': {'/notas': ['leer']}}\nlineas = ['ana leer /notas false', 'ana leer /notas false', 'ana leer /notas false']\nr = auditar_accesos(lineas, politicas, roles)\nassert r['sospechosos'] == ['ana'], \"Tres denegaciones marcan al usuario\"\nr2 = auditar_accesos(lineas[:2], politicas, roles)\nassert r2['sospechosos'] == [], \"Dos no alcanzan\"",
+      "roles = {'ana': 'lector'}\npoliticas = {'lector': {'/notas': ['leer']}}\nlineas = ['rota', 'ana leer', 'ana leer /notas quizas', None, 'ana leer /notas false']\nr = auditar_accesos(lineas, politicas, roles)\nassert r['malformadas'] == 4, \"Cada línea inválida se cuenta\"\nassert r['validas'] == 1, \"Solo una línea es válida\"",
+      "roles = {}\npoliticas = {}\nr = auditar_accesos(['beto leer /x true'], politicas, roles)\nassert r['indebidos'] == [{'usuario': 'beto', 'accion': 'leer', 'recurso': '/x'}], \"Usuario sin rol no debería acceder\"",
+      "roles = {'ana': 'lector'}\npoliticas = {'lector': {'/notas': ['leer']}}\nroles_copia = {'ana': 'lector'}\npoliticas_copia = {'lector': {'/notas': ['leer']}}\nauditar_accesos(['ana leer /notas true'], politicas, roles)\nassert roles == roles_copia, \"No muta roles\"\nassert politicas == politicas_copia, \"No muta políticas\"\nfor malos in [(None, {}, {}), ([], None, {}), ([], {}, None)]:\n    try:\n        auditar_accesos(malos[0], malos[1], malos[2])\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass"
+    ],
+    "requisitos": [
+      "Funcional: parsea solo líneas con 4 campos y flag true/false.",
+      "Funcional: calcula lo esperado con la política y los roles.",
+      "Funcional: separa accesos indebidos de accesos denegados.",
+      "Funcional: agrupa por usuario para la señal de abuso.",
+      "Funcional: conserva usuario, acción y recurso en cada hallazgo.",
+      "Arquitectónico: no muta las entradas y valida tipos.",
+      "Arquitectónico: el informe es determinista.",
+      "Arquitectónico: no imprime durante la auditoría."
+    ],
+    "pistas": [
+      "Escribe una función auxiliar autorizado(roles, politicas, usuario, recurso, accion) y úsala en el ciclo.",
+      "Cuenta el flag válido antes de añadir la línea a validas.",
+      "Acumula los fallos por usuario en un dict: un usuario, una entrada.",
+      "Para cerrar: recorre el dict de fallos y filtra >= 3; luego ordena la lista."
+    ],
+    "solucion_razonada": {
+      "explicacion": "La auditoría es una comparación de dos fuentes: la bitácora dice lo que ocurrió y la política lo que debía ocurrir. Se parsea y valida una vez, se decide con la misma función pura de autorización y se clasifica la diferencia en brecha o fricción. La sospecha se agrupa por usuario para que el volumen no distorsione el informe.",
+      "codigo": "def autorizado(roles, politicas, usuario, recurso, accion):\n    rol = roles.get(usuario)\n    if rol is None:\n        return False\n    permisos = politicas.get(rol)\n    if permisos is None:\n        return False\n    for patron in permisos:\n        if patron != recurso and patron != '*':\n            continue\n        for permitida in permisos[patron]:\n            if permitida == accion or permitida == '*':\n                return True\n    return False\n\n\ndef auditar_accesos(lineas, politicas, roles):\n    if not isinstance(lineas, list) or not isinstance(politicas, dict) or not isinstance(roles, dict):\n        raise ValueError('lineas debe ser lista y politicas/roles dict')\n    validas = 0\n    malformadas = 0\n    indebidos = []\n    denegados = []\n    fallos = {}\n    for linea in lineas:\n        if not isinstance(linea, str):\n            malformadas = malformadas + 1\n            continue\n        partes = linea.split()\n        if len(partes) != 4:\n            malformadas = malformadas + 1\n            continue\n        usuario, accion, recurso, permitido = partes\n        if permitido != 'true' and permitido != 'false':\n            malformadas = malformadas + 1\n            continue\n        validas = validas + 1\n        esperado = autorizado(roles, politicas, usuario, recurso, accion)\n        concedido = permitido == 'true'\n        if concedido and not esperado:\n            indebidos.append({'usuario': usuario, 'accion': accion, 'recurso': recurso})\n        if not concedido and esperado:\n            denegados.append({'usuario': usuario, 'accion': accion, 'recurso': recurso})\n        if not concedido:\n            fallos[usuario] = fallos.get(usuario, 0) + 1\n    sospechosos = []\n    for usuario in fallos:\n        if fallos[usuario] >= 3:\n            sospechosos.append(usuario)\n    return {'validas': validas, 'malformadas': malformadas, 'indebidos': indebidos, 'denegados': denegados, 'sospechosos': sorted(sospechosos)}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Access Control Clearly Explained",
+      "paginas": "324-325",
+      "por_que": "El modelo de permisos que la auditoría contrasta contra la realidad.",
+      "cita": "RBAC = roles. ABAC = attributes. ACL = explicit permissions."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Monitoreo y alertas: una auditoría sin observabilidad es un informe que nadie lee.",
+      "cita": "In case of issues, alerting services notify developers through platforms like Slack for quick resolution."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Backend y Arquitectura · permisos, sesiones y modos de falla",
+      "paginas": "",
+      "por_que": "El mapa de fallos que estás clasificando (IDOR, authz rota, sesiones) con labs para practicar.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 1 · Reliability",
+      "paginas": "",
+      "por_que": "Un sistema fiable registra lo que ocurre; el log es la evidencia sobre la que se audita.",
+      "cita": null
+    }
+  ]
+}

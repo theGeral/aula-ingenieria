@@ -6,11 +6,28 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-BASE = Path(__file__).resolve().parent.parent / "curriculum" / "programacion" / "python-sistemas" / "sesiones"
+RAIZ = Path(__file__).resolve().parent.parent
+MANIFIESTO = RAIZ / "curriculum" / "manifest.json"
+
+
+def ruta_de_sesion(sesion_id):
+    manifiesto = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+    for catedra in manifiesto["catedras"]:
+        for asignatura in catedra["asignaturas"]:
+            ruta_curso = RAIZ / asignatura["curso"]
+            curso = json.loads(ruta_curso.read_text(encoding="utf-8"))
+            for fase in curso["fases"]:
+                if fase["id"] == sesion_id and fase.get("archivo"):
+                    return ruta_curso.parent / fase["archivo"]
+    return None
 
 
 def verificar(sesion_id):
-    datos = json.loads((BASE / f"{sesion_id}.json").read_text(encoding="utf-8"))
+    ruta = ruta_de_sesion(sesion_id)
+    if not ruta or not ruta.exists():
+        print(f"[MAL] {sesion_id}: no está en el currículo")
+        return False
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
     bloque = datos.get("laboratorio") or datos.get("tarea_sistemas")
     if not bloque:
         print(f"[SIN LAB] {sesion_id}")

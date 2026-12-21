@@ -28,7 +28,14 @@
       "titulo": "Ciberseguridad y OSINT",
       "descripcion": "Pentesting, hacking ético, Metasploit y búsqueda de fuentes abiertas.",
       "icono": "🛡",
-      "asignaturas": []
+      "asignaturas": [
+        {
+          "id": "fundamentos-seguridad",
+          "titulo": "Fundamentos de Seguridad",
+          "descripcion": "1 mundo · 3 fases · amenazas, permisos y credenciales",
+          "curso": "curriculum/seguridad/fundamentos-seguridad/curso.json"
+        }
+      ]
     },
     {
       "id": "ia",

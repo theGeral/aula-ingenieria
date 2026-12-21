@@ -1,0 +1,153 @@
+{
+  "id": "seg-sesion-03",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 03",
+  "titulo": "Contraseñas: sal, hash y comparación en tiempo constante",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Fluent Python (Luciano Ramalho)",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué decide la autorización?",
+    "opciones": [
+      "Si el sujeto puede ejecutar la acción sobre el recurso",
+      "Quién es el usuario",
+      "Qué contraseña escribió",
+      "Qué lenguaje usa el servidor"
+    ],
+    "correcta": 0,
+    "explicacion": "La autenticación establece la identidad; la autorización compara el sujeto, el recurso y la acción contra una política."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Nunca guardes la contraseña",
+        "texto": "Se guarda un resumen irreversible (hash), no la clave ni su cifrado. El cifrado se puede descifrar con la llave; el hash está pensado para no volver atrás. Si la base se filtra, lo que se filtra no debe ser la contraseña."
+      },
+      {
+        "titulo": "La sal hace único cada hash",
+        "texto": "Sin sal, dos usuarios con la misma contraseña comparten hash y una tabla precalculada (rainbow table) los rompe a la vez. Con una sal única por usuario, el mismo password produce hashes distintos y la tabla no sirve. La sal no es secreta: se guarda junto al hash."
+      },
+      {
+        "titulo": "Hash lento a propósito",
+        "texto": "SHA-256 está diseñado para ser rápido: malo para contraseñas. Se usan funciones lentas y costosas en memoria (scrypt, argon2, bcrypt) para que probar millones de candidatos cueste caro. Nunca inventes tu propia función criptográfica: en producción usa hashlib.scrypt o argon2, con parámetros documentados."
+      },
+      {
+        "titulo": "Comparar sin regalar tiempo",
+        "texto": "El operador == puede cortar en el primer carácter distinto: el tiempo revela cuántos caracteres acertó el atacante (ataque de temporización). La comparación de tiempo constante recorre siempre toda la entrada. En producción: hmac.compare_digest o secrets.compare_digest."
+      },
+      {
+        "titulo": "Una política útil, no un muro",
+        "texto": "Longitud mínima alta, lista de contraseñas comunes y mensajes que digan qué corregir enseña más que reglas ocultas (una mayúscula obligatoria no arregla 'Password1!'). La política es un contrato: devuelve los problemas, no un booleano mudo."
+      }
+    ],
+    "modelo_mental": "Clave nunca almacenada; sal única; hash lento; comparación constante; política con mensajes.",
+    "invariantes": [
+      "El registro guarda sal y hash, nunca la clave.",
+      "La misma clave con sal distinta produce hash distinto.",
+      "La verificación es True solo si la clave coincide.",
+      "La comparación recorre toda la entrada, sin cortar en el primer fallo.",
+      "La política enumera los problemas, no solo un sí/no.",
+      "La clave no se normaliza con strip: los espacios pueden ser parte válida."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Registro de credenciales y verificación'><rect x='15' y='50' width='105' height='48' rx='6' fill='#2B6CB0'/><text x='67' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>clave</text><text x='67' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>secreta</text><rect x='145' y='50' width='105' height='48' rx='6' fill='#C98A18'/><text x='197' y='70' text-anchor='middle' fill='#1E2028' font-size='10'>sal única</text><text x='197' y='85' text-anchor='middle' fill='#1E2028' font-size='9'>no secreta</text><rect x='275' y='50' width='105' height='48' rx='6' fill='#58498C'/><text x='327' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>hash lento</text><text x='327' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>+ sal</text><rect x='405' y='50' width='100' height='48' rx='6' fill='#287D56'/><text x='455' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>registro</text><text x='455' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>sal + hash</text><line x1='120' y1='74' x2='145' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='250' y1='74' x2='275' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='380' y1='74' x2='405' y2='74' stroke='#3A3D4A' stroke-width='2'/><rect x='145' y='115' width='330' height='32' rx='5' fill='#fbf1f0' stroke='#C9443E' stroke-width='2'/><text x='310' y='136' text-anchor='middle' fill='#1E2028' font-size='10'>al verificar: recalcular y comparar en tiempo constante</text></svg>",
+    "casos_borde": [
+      "Clave vacía o solo espacios: es válida como texto, pero la política la rechaza por corta.",
+      "Sal vacía: registro inválido, debe rechazarse.",
+      "Hash con distinta longitud: la comparación constante devuelve False sin romper.",
+      "Acentos: el hash depende de la codificación; aquí del texto tal cual (en producción, UTF-8 explícito).",
+      "Registro sin la clave 'hash': error del dominio, no KeyError accidental."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Un hash didáctico, no criptográfico",
+        "explicacion": "Para practicar el flujo sin depender de importaciones usamos un hash determinista y débil. Sirve para razonar, nunca para producción.",
+        "codigo": "def hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)"
+      },
+      {
+        "titulo": "Paso 2 · Registrar con sal",
+        "explicacion": "La sal se guarda en claro junto al hash y se mezcla con la clave antes de hashear. Dos usuarios con la misma clave obtienen hashes distintos.",
+        "codigo": "def registrar_clave(clave, sal):\n    if not clave or not sal:\n        raise ValueError(\"clave y sal son obligatorias\")\n    return {\"sal\": sal, \"hash\": hash_didactico(sal + clave)}"
+      },
+      {
+        "titulo": "Paso 3 · Comparar en tiempo constante",
+        "explicacion": "Recorrer todos los caracteres de la misma longitud evita revelar el prefijo correcto por el tiempo de respuesta.",
+        "codigo": "def comparar_constante(a, b):\n    if len(a) != len(b):\n        return False\n    diferencia = 0\n    for i in range(len(a)):\n        if a[i] != b[i]:\n            diferencia = diferencia + 1\n    return diferencia == 0"
+      },
+      {
+        "titulo": "Paso 4 · Política con mensajes",
+        "explicacion": "La política devuelve una lista de problemas en orden fijo: el usuario sabe qué arreglar y las pruebas pueden verificar cada regla.",
+        "codigo": "def evaluar_politica(clave):\n    problemas = []\n    if len(clave) < 12:\n        problemas.append(\"muy corta\")\n    if not tiene_letra(clave):\n        problemas.append(\"sin letras\")\n    if not tiene_digito(clave):\n        problemas.append(\"sin dígitos\")\n    return problemas"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Usa el hash_didactico de la plantilla (didáctico, no criptográfico) e implementa: registrar_clave(clave, sal) → {'sal': sal, 'hash': hash_didactico(sal + clave)}, con ValueError si clave o sal no son texto no vacío; verificar_clave(clave, registro) → True solo si el hash coincide, con comparación en tiempo constante (recorre toda la cadena), y ValueError si registro no es dict o le faltan 'sal'/'hash' como texto; comparar_constante(a, b) → True si son iguales, comparando todos los caracteres cuando tienen la misma longitud; evaluar_politica(clave, comunes) → lista de problemas en este orden: 'muy corta' si len < 12, 'sin letras' si no hay ninguna letra, 'sin dígitos' si no hay dígito y 'común' si clave.lower() está en comunes. Si clave no es texto, ValueError. No normalices con strip.",
+    "plantilla_codigo": "LETRAS = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZáéíóúÁÉÍÓÚñÑ\"\nDIGITOS = \"0123456789\"\n\n\ndef hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef registrar_clave(clave, sal):\n    \"\"\"Devuelve {'sal', 'hash'} sin guardar la clave.\"\"\"\n    pass\n\n\ndef comparar_constante(a, b):\n    \"\"\"Compara sin cortar en el primer fallo.\"\"\"\n    pass\n\n\ndef verificar_clave(clave, registro):\n    \"\"\"True si la clave corresponde al registro.\"\"\"\n    pass\n\n\ndef evaluar_politica(clave, comunes):\n    \"\"\"Lista de problemas en orden fijo.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "r1 = registrar_clave('secreta123', 'sal-a')\nr2 = registrar_clave('secreta123', 'sal-b')\nassert r1['hash'] != r2['hash'], \"La misma clave con sal distinta da hashes distintos\"\nassert 'secreta123' not in str(r1), \"El registro no contiene la clave\"\nassert r1['sal'] == 'sal-a', \"La sal se conserva en claro\"",
+      "registro = registrar_clave('mi clave con espacios', 'x')\nassert verificar_clave('mi clave con espacios', registro) is True, \"La clave correcta verifica\"\nassert verificar_clave('mi clave con espacio', registro) is False, \"Una clave distinta no\"",
+      "assert comparar_constante('abc', 'abc') is True, \"Iguales\"\nassert comparar_constante('abc', 'abd') is False, \"Un carácter distinto\"\nassert comparar_constante('abc', 'ab') is False, \"Distinta longitud\"\nassert comparar_constante('', '') is True, \"Vacías iguales\"",
+      "comunes = ['123456', 'password']\nassert evaluar_politica('ClaveSegura123', comunes) == [], \"Una clave fuerte no tiene problemas\"\nassert evaluar_politica('corta1', comunes) == ['muy corta'], \"Solo el problema de longitud\"\nassert evaluar_politica('123456789012', ['123456789012']) == ['sin letras', 'común'], \"Sin letras y común, en orden\"\nassert evaluar_politica('abcdefghijkl', comunes) == ['sin dígitos'], \"Sin dígitos\"",
+      "try:\n    registrar_clave('clave', '')\n    raise AssertionError('sal vacía')\nexcept ValueError:\n    pass\ntry:\n    verificar_clave('x', {'sal': 'a'})\n    raise AssertionError('registro incompleto')\nexcept ValueError:\n    pass",
+      "comunes = ['password']\nclave = 'Password1234'\nevaluar_politica(clave, comunes)\nassert clave == 'Password1234', \"No muta ni normaliza la clave\""
+    ],
+    "pistas": [
+      "registrar_clave devuelve un dict nuevo: no añadas la clave a ningún lado.",
+      "En comparar_constante, comprueba la longitud primero y luego recorre con range(len(a)).",
+      "verificar_clave recalcula hash_didactico(registro['sal'] + clave) y lo compara con registro['hash'].",
+      "En evaluar_politica recorre la clave una vez acumulando si hay letra y si hay dígito; usa LETRAS y DIGITOS con in."
+    ],
+    "bug_hunt": {
+      "codigo": "def verificar(clave, registro):\n    return hash_didactico(clave) == registro[\"hash\"]",
+      "pregunta": "¿Qué dos defectos de seguridad tiene esta verificación?",
+      "opciones": [
+        "Ignora la sal (misma clave, mismo hash en todos los usuarios) y compara con ==, que filtra el prefijo correcto por tiempo",
+        "Hashea la clave dos veces",
+        "No convierte la clave a entero",
+        "Debería usar md5 en vez del hash didáctico"
+      ],
+      "correcta": 0,
+      "explicacion": "Sin sal, el hash identifica la clave y no al usuario; y == puede cortar en el primer carácter distinto. La corrección es hash_didactico(registro['sal'] + clave) con comparación de tiempo constante."
+    },
+    "solucion_razonada": {
+      "explicacion": "El registro separa sal y hash, nunca la clave. Verificar recalcula mezclando la sal y compara recorriendo toda la cadena; la política devuelve problemas ordenados y verificables. Todo el flujo es determinista y no muta sus entradas.",
+      "codigo": "LETRAS = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZáéíóúÁÉÍÓÚñÑ\"\nDIGITOS = \"0123456789\"\n\n\ndef hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef registrar_clave(clave, sal):\n    if not isinstance(clave, str) or not clave:\n        raise ValueError('la clave debe ser texto no vacío')\n    if not isinstance(sal, str) or not sal:\n        raise ValueError('la sal debe ser texto no vacío')\n    return {'sal': sal, 'hash': hash_didactico(sal + clave)}\n\n\ndef comparar_constante(a, b):\n    if not isinstance(a, str) or not isinstance(b, str):\n        raise ValueError('se comparan textos')\n    if len(a) != len(b):\n        return False\n    diferencia = 0\n    for i in range(len(a)):\n        if a[i] != b[i]:\n            diferencia = diferencia + 1\n    return diferencia == 0\n\n\ndef verificar_clave(clave, registro):\n    if not isinstance(registro, dict):\n        raise ValueError('el registro debe ser un dict')\n    if not isinstance(registro.get('sal'), str) or not isinstance(registro.get('hash'), str):\n        raise ValueError('el registro necesita sal y hash de texto')\n    if not isinstance(clave, str):\n        raise ValueError('la clave debe ser texto')\n    calculado = hash_didactico(registro['sal'] + clave)\n    return comparar_constante(calculado, registro['hash'])\n\n\ndef evaluar_politica(clave, comunes):\n    if not isinstance(clave, str):\n        raise ValueError('la clave debe ser texto')\n    problemas = []\n    if len(clave) < 12:\n        problemas.append('muy corta')\n    tiene_letra = False\n    tiene_digito = False\n    for caracter in clave:\n        if caracter in LETRAS:\n            tiene_letra = True\n        if caracter in DIGITOS:\n            tiene_digito = True\n    if not tiene_letra:\n        problemas.append('sin letras')\n    if not tiene_digito:\n        problemas.append('sin dígitos')\n    if clave.lower() in comunes:\n        problemas.append('común')\n    return problemas"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Top 12 Tips for API Security",
+      "paginas": "65",
+      "por_que": "El contexto real de las credenciales: HTTPS, OAuth2, WebAuthn y claves por niveles.",
+      "cita": "● Use HTTPS ● Use OAuth2 ● Use WebAuthn ● Use Leveled API Keys"
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Cookies vs Sessions",
+      "paginas": "322-323",
+      "por_que": "Dónde vive la identidad tras el login y qué se expone si el almacenamiento del cliente no se protege.",
+      "cita": "Store data on the server; the client only keeps a Session ID in a cookie."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Seguridad web",
+      "paginas": "",
+      "por_que": "La ruta en español para seguir practicando autenticación, sesiones y autorización en labs.",
+      "cita": null
+    },
+    {
+      "obra": "Fluent Python",
+      "capitulo": "Text versus bytes y secuencias de texto",
+      "paginas": "",
+      "por_que": "Por qué la codificación importa al hashear y comparar texto con acentos.",
+      "cita": null
+    }
+  ]
+}

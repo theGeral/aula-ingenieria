@@ -1,0 +1,82 @@
+{
+  "id": "fundamentos-seguridad",
+  "titulo": "Fundamentos de Seguridad",
+  "descripcion": "Primer curso de la cátedra de Seguridad: modelar amenazas, decidir permisos y tratar credenciales como secretos.",
+  "catedra": "seguridad",
+  "mundos": [
+    {
+      "numero": 1,
+      "titulo": "Fundamentos: amenazas, identidad y credenciales",
+      "enfoque": "Modelo de amenaza, triada CIA, autenticación vs autorización, mínimo privilegio, contraseñas y comparación en tiempo constante.",
+      "fases": [
+        "seg-sesion-01",
+        "seg-sesion-02",
+        "seg-sesion-03"
+      ],
+      "jefe": "seg-jefe-01",
+      "examen": "seg-examen-01"
+    }
+  ],
+  "fases": [
+    {
+      "numero": 1,
+      "id": "seg-sesion-01",
+      "mundo": 1,
+      "etiqueta": "1-1",
+      "tipo": "sesion",
+      "titulo": "Modelo de amenaza y triada CIA",
+      "motor": "python",
+      "archivo": "sesiones/sesion-01.json",
+      "disponible": true,
+      "resumen": "Qué proteges, de quién y con qué control."
+    },
+    {
+      "numero": 2,
+      "id": "seg-sesion-02",
+      "mundo": 1,
+      "etiqueta": "1-2",
+      "tipo": "sesion",
+      "titulo": "Autenticación vs. autorización y mínimo privilegio",
+      "motor": "python",
+      "archivo": "sesiones/sesion-02.json",
+      "disponible": true,
+      "resumen": "Quién eres no es qué puedes hacer."
+    },
+    {
+      "numero": 3,
+      "id": "seg-sesion-03",
+      "mundo": 1,
+      "etiqueta": "1-3",
+      "tipo": "sesion",
+      "titulo": "Contraseñas: sal, hash y comparación en tiempo constante",
+      "motor": "python",
+      "archivo": "sesiones/sesion-03.json",
+      "disponible": true,
+      "resumen": "Nunca guardes la clave; nunca compares a ciegas."
+    },
+    {
+      "numero": 4,
+      "id": "seg-jefe-01",
+      "mundo": 1,
+      "etiqueta": "1-J",
+      "tipo": "jefe",
+      "titulo": "Jefe de Mundo 1 · Auditoría de accesos: permisos, credenciales y señales de abuso",
+      "motor": "python",
+      "archivo": "sesiones/jefe-01.json",
+      "disponible": true,
+      "resumen": "Cruza lo que el sistema permitió con lo que la política permitía."
+    },
+    {
+      "id": "seg-examen-01",
+      "mundo": 1,
+      "etiqueta": "1-E",
+      "tipo": "examen",
+      "titulo": "Examen del Mundo 1 · Certificación integradora",
+      "motor": "python",
+      "archivo": "sesiones/examen-01.json",
+      "disponible": true,
+      "resumen": "Sesión firmada: integridad, expiración y autorización.",
+      "numero": 5
+    }
+  ]
+}

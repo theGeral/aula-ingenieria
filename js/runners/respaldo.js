@@ -29,7 +29,21 @@ const pyRange = (a, b, c) => {
 const pySum = (xs) => Array.from(xs).reduce((a, b) => a + b, 0);
 const pyMin = (...xs) => Math.min(...(xs.length === 1 && xs[0] != null && typeof xs[0] !== "string" && typeof xs[0][Symbol.iterator] === "function" ? xs[0] : xs));
 const pyMax = (...xs) => Math.max(...(xs.length === 1 && xs[0] != null && typeof xs[0] !== "string" && typeof xs[0][Symbol.iterator] === "function" ? xs[0] : xs));
-const pySorted = (xs) => Array.from(xs).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const pyCompare = (a, b) => {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+      const c = pyCompare(a[i], b[i]);
+      if (c !== 0) return c;
+    }
+    return a.length - b.length;
+  }
+  if (a === b) return 0;
+  if (a == null) return -1;
+  if (b == null) return 1;
+  return a < b ? -1 : 1;
+};
+const pySorted = (xs) => Array.from(xs).sort(pyCompare);
 const pyEnumerate = (xs) => Array.from(xs).map((x, i) => [i, x]);
 const pyZip = (...ls) => { const n = Math.min(...ls.map((l) => l.length)); const out = []; for (let i = 0; i < n; i++) out.push(ls.map((l) => l[i])); return out; };
 const pyTruthy = (x) => x == null ? false
@@ -50,6 +64,7 @@ const pyIsInstance = (x, tipo) => tipo === "int" ? Number.isInteger(x)
 const pyInt = (x) => { const n = Number(x); if (x === "" || x === null || Number.isNaN(n)) throw pyError("ValueError", "invalid literal for int(): " + pyStr(x)); return Math.trunc(n); };
 const pyFloat = (x) => { const n = Number(x); if (x === "" || x === null || Number.isNaN(n)) throw pyError("ValueError", "could not convert string to float: " + pyStr(x)); return n; };
 const pyAbs = (x) => Math.abs(x);
+const pyOrd = (c) => { const s = String(c); if (s.length !== 1) throw pyError("TypeError", "ord() expected a character"); return s.charCodeAt(0); };
 const pyBool = (x) => Boolean(x);
 const pyRound = (x, n) => { const f = Math.pow(10, n || 0); return Math.round(x * f) / f; };
 const pyIter = (x) => Array.isArray(x) || typeof x === "string" ? x
@@ -60,7 +75,7 @@ const pyIn = (x, y) => y instanceof Set ? y.has(x)
   : typeof y === "string" ? y.includes(x)
   : y != null && Object.prototype.hasOwnProperty.call(Object(y), x);
 const pyItems = (o) => Object.entries(o);
-const pyGet = (o, k, d) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : d);
+const pyGet = (o, k, d) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : (d === undefined ? null : d));
 const pyJoin = (sep, xs) => Array.from(xs).join(sep);
 const pyFloor = (a, b) => Math.floor(a / b);
 const pySetDefault = (o, k, v) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : (o[k] = v));
@@ -196,6 +211,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
       len: "pyLen", range: "pyRange", sum: "pySum", min: "pyMin", max: "pyMax",
       sorted: "pySorted", enumerate: "pyEnumerate", zip: "pyZip", int: "pyInt",
       float: "pyFloat", str: "pyStr", print: "pyPrint", abs: "pyAbs", bool: "pyBool",
+      ord: "pyOrd",
       round: "pyRound",
     };
     for (const [py, js] of Object.entries(funciones)) {

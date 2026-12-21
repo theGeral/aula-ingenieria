@@ -34,8 +34,13 @@ NODOS_DISPONIBLES = None
 def sesiones_disponibles():
     import json
 
-    curso = json.loads((RAIZ / "curriculum" / "programacion" / "python-sistemas" / "curso.json").read_text(encoding="utf-8"))
-    return [f["id"] for f in curso["fases"] if f.get("disponible")]
+    manifiesto = json.loads((RAIZ / "curriculum" / "manifest.json").read_text(encoding="utf-8"))
+    ids = []
+    for catedra in manifiesto["catedras"]:
+        for asignatura in catedra["asignaturas"]:
+            curso = json.loads((RAIZ / asignatura["curso"]).read_text(encoding="utf-8"))
+            ids.extend(f["id"] for f in curso["fases"] if f.get("disponible"))
+    return ids
 
 
 def ejecutar(nombre, comando, **kwargs):

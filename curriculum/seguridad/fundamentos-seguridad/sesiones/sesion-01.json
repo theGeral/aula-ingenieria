@@ -1,0 +1,148 @@
+{
+  "id": "seg-sesion-01",
+  "etapa": 1,
+  "mundo_fase": "MUNDO 1 · FASE 01",
+  "titulo": "Modelo de amenaza y triada CIA",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "Antes de proteger un sistema, ¿qué se define primero?",
+    "opciones": [
+      "Qué activos valen la pena proteger y de qué amenazas",
+      "El firewall que se va a comprar",
+      "El lenguaje de programación",
+      "La contraseña del administrador"
+    ],
+    "correcta": 0,
+    "explicacion": "Un modelo de amenaza empieza por los activos, los adversarios y la superficie: sin eso, cualquier control es decoración."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Del susto al modelo",
+        "texto": "Una amenaza es quién o qué puede hacer daño; una vulnerabilidad es la debilidad que lo permitiría; el riesgo combina probabilidad e impacto; un control es la medida que reduce uno de los dos. Seguridad madura es nombrar los cuatro, no comprar herramientas."
+      },
+      {
+        "titulo": "La triada CIA",
+        "texto": "Confidencialidad: solo quien debe ve el dato. Integridad: el dato no cambia sin que se note. Disponibilidad: el sistema responde cuando se necesita. Un respaldo protege disponibilidad e integridad; el cifrado, confidencialidad; un checksum, integridad."
+      },
+      {
+        "titulo": "Límites de confianza",
+        "texto": "Cada lugar donde el dato cambia de manos (navegador → servidor, proceso → disco, servicio → base de datos) es una frontera: el que recibe no debe confiar en el formato de quien envía. Validar en la frontera es parte del diseño, no paranoia."
+      },
+      {
+        "titulo": "Priorizar no es dramatizar",
+        "texto": "Con probabilidad e impacto en una escala común, el riesgo se vuelve comparable: un activo crítico con amenaza probable va antes que un detalle improbable. Lo que no se puede justificar con números, se documenta como supuesto."
+      }
+    ],
+    "modelo_mental": "Activo → amenaza → vulnerabilidad → control. Sin activo no hay riesgo; sin control no hay mitigación.",
+    "invariantes": [
+      "Cada control responde a una amenaza concreta sobre un activo concreto.",
+      "Un riesgo se expresa con probabilidad e impacto, no solo con una etiqueta.",
+      "El riesgo residual se documenta después de aplicar el control.",
+      "Una amenaza que no afecta ningún activo no se prioriza.",
+      "La prioridad debe poder justificarse con la fórmula, no con la intuición."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 170' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Cadena de riesgo: activo, amenaza, vulnerabilidad y control'><rect x='15' y='55' width='100' height='52' rx='6' fill='#2B6CB0'/><text x='65' y='77' text-anchor='middle' fill='#FAF8F5' font-size='11'>Activo</text><text x='65' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>algo que vale</text><rect x='140' y='55' width='100' height='52' rx='6' fill='#C9443E'/><text x='190' y='77' text-anchor='middle' fill='#FAF8F5' font-size='11'>Amenaza</text><text x='190' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>quién puede</text><rect x='265' y='55' width='105' height='52' rx='6' fill='#C98A18'/><text x='317' y='77' text-anchor='middle' fill='#1E2028' font-size='11'>Vulnerabilidad</text><text x='317' y='93' text-anchor='middle' fill='#1E2028' font-size='9'>debilidad</text><rect x='395' y='55' width='105' height='52' rx='6' fill='#287D56'/><text x='447' y='77' text-anchor='middle' fill='#FAF8F5' font-size='11'>Control</text><text x='447' y='93' text-anchor='middle' fill='#FAF8F5' font-size='9'>mitiga</text><line x1='115' y1='81' x2='140' y2='81' stroke='#3A3D4A' stroke-width='2'/><line x1='240' y1='81' x2='265' y2='81' stroke='#3A3D4A' stroke-width='2'/><line x1='370' y1='81' x2='395' y2='81' stroke='#3A3D4A' stroke-width='2'/><text x='15' y='135' fill='#1E2028' font-size='11'>riesgo = probabilidad × impacto · el control reduce uno de los dos</text><text x='15' y='155' fill='#55575f' font-size='10'>riesgo residual = lo que queda después del control (se documenta)</text></svg>",
+    "casos_borde": [
+      "Activo con impacto cero: no genera riesgo priorizable.",
+      "Una amenaza que afecta a dos activos: se evalúa por activo, no una sola vez.",
+      "Un control reduce probabilidad pero no impacto (o al contrario): se declara cuál.",
+      "Probabilidad alta con impacto bajo frente a lo contrario: decide la fórmula, no la intuición.",
+      "Evento con activo desconocido: se descarta y se cuenta, no se inventa el activo."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Catálogo de activos",
+        "explicacion": "La criticidad es una escala pequeña y explícita (1-5). Sin catálogo no hay a qué asignar riesgo.",
+        "codigo": "activos = {\"base_datos\": 5, \"web\": 3, \"correo\": 2}"
+      },
+      {
+        "titulo": "Paso 2 · Eventos con probabilidad e impacto",
+        "explicacion": "Cada evento nombra el activo y la amenaza. Los números deben ser comparables: mismos rangos para todos.",
+        "codigo": "eventos = [\n    {\"activo\": \"base_datos\", \"amenaza\": \"sql\", \"probabilidad\": 3, \"impacto\": 5},\n    {\"activo\": \"web\", \"amenaza\": \"xss\", \"probabilidad\": 4, \"impacto\": 2},\n]"
+      },
+      {
+        "titulo": "Paso 3 · Calcular y clasificar",
+        "explicacion": "El riesgo es el producto; la clasificación parte el valor en bandas comprensibles. Las bandas son una decisión documentada.",
+        "codigo": "riesgo = probabilidad * impacto\n# alto: >= 15 · medio: 8-14 · bajo: < 8"
+      },
+      {
+        "titulo": "Paso 4 · Ordenar con desempate determinista",
+        "explicacion": "Ordenar por el número solo no basta: dos riesgos iguales deben aparecer siempre en el mismo orden. Se ordena por (-riesgo, activo, amenaza).",
+        "codigo": "claves = [(-15, \"base_datos\", \"sql\"), (-8, \"web\", \"xss\")]\nassert sorted(claves) == [(-15, \"base_datos\", \"sql\"), (-8, \"web\", \"xss\")]"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa evaluar_riesgos(activos, eventos): activos es un dict {nombre: criticidad 1-5} y eventos una lista de dicts con 'activo', 'amenaza' (texto no vacío), 'probabilidad' e 'impacto' (enteros 1-5, no bool). Descarta los eventos malformados o con activo desconocido y cuéntalos. Devuelve {'riesgos': [{'activo', 'amenaza', 'riesgo', 'nivel'}], 'descartados': int, 'criticos': int}, con riesgo = probabilidad × impacto, nivel 'alto' si ≥ 15, 'medio' si ≥ 8 y 'bajo' en otro caso, ordenados por riesgo descendente, luego activo y luego amenaza. criticos cuenta los riesgos ≥ 15. No muta las entradas; si activos no es dict o eventos no es lista, lanza ValueError.",
+    "plantilla_codigo": "def evaluar_riesgos(activos, eventos):\n    \"\"\"Clasifica eventos de riesgo por activo y amenaza.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "activos = {'bd': 5, 'web': 3}\neventos = [{'activo': 'bd', 'amenaza': 'sql', 'probabilidad': 3, 'impacto': 5}, {'activo': 'web', 'amenaza': 'xss', 'probabilidad': 4, 'impacto': 2}, {'activo': 'web', 'amenaza': 'ddos', 'probabilidad': 2, 'impacto': 2}]\nr = evaluar_riesgos(activos, eventos)\nassert r['riesgos'] == [{'activo': 'bd', 'amenaza': 'sql', 'riesgo': 15, 'nivel': 'alto'}, {'activo': 'web', 'amenaza': 'xss', 'riesgo': 8, 'nivel': 'medio'}, {'activo': 'web', 'amenaza': 'ddos', 'riesgo': 4, 'nivel': 'bajo'}], \"Ordena por riesgo y clasifica por bandas\"\nassert r['criticos'] == 1, \"Solo uno llega a alto\"",
+      "activos = {'b': 1, 'a': 1}\neventos = [{'activo': 'b', 'amenaza': 'z', 'probabilidad': 2, 'impacto': 5}, {'activo': 'a', 'amenaza': 'y', 'probabilidad': 5, 'impacto': 2}]\nr = evaluar_riesgos(activos, eventos)\norden = []\nfor x in r['riesgos']:\n    orden.append(x['activo'])\nassert orden == ['a', 'b'], \"A igual riesgo desempata por activo\"",
+      "activos = {'web': 3}\neventos = [{'activo': 'desconocido', 'amenaza': 'x', 'probabilidad': 1, 'impacto': 1}, {'activo': 'web', 'amenaza': '', 'probabilidad': 1, 'impacto': 1}, {'activo': 'web', 'amenaza': 'y', 'probabilidad': 0, 'impacto': 1}, {'activo': 'web', 'amenaza': 'z', 'probabilidad': 2, 'impacto': True}, 'roto']\nr = evaluar_riesgos(activos, eventos)\nassert r['riesgos'] == [], \"Ningún evento era válido\"\nassert r['descartados'] == 5, \"Todo lo inválido se cuenta\"",
+      "assert evaluar_riesgos({}, []) == {'riesgos': [], 'descartados': 0, 'criticos': 0}, \"Sin datos, resumen vacío\"",
+      "activos = {'web': 3}\neventos = [{'activo': 'web', 'amenaza': 'x', 'probabilidad': 1, 'impacto': 2}]\ncopia = [{'activo': 'web', 'amenaza': 'x', 'probabilidad': 1, 'impacto': 2}]\nevaluar_riesgos(activos, eventos)\nassert eventos == copia, \"No muta los eventos\"",
+      "for activos, eventos in [(None, []), ({}, 'no')]:\n    try:\n        evaluar_riesgos(activos, eventos)\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Valida el tipo del evento antes de leer sus claves.",
+      "Comprueba rango y tipo de probabilidad e impacto: excluye bool, que en Python es int.",
+      "Guarda en una lista de tuplas (-riesgo, activo, amenaza, riesgo) y ordena con sorted: el desempate sale de la tupla.",
+      "Construye el dict final después de ordenar: así evitas comparar dicts.",
+      "Cuenta los criticos mientras recorres el resultado ordenado."
+    ],
+    "bug_hunt": {
+      "codigo": "def priorizar(eventos):\n    return sorted(eventos, key=lambda e: e[\"impacto\"])",
+      "pregunta": "¿Qué falla en esta priorización de riesgos?",
+      "opciones": [
+        "Ordena solo por impacto: ignora la probabilidad y no valida nada, así que un evento improbable parece más urgente que uno probable y grave",
+        "sorted muta la lista original",
+        "Debería usar max en vez de sorted",
+        "La lambda no acepta diccionarios"
+      ],
+      "correcta": 0,
+      "explicacion": "El riesgo es el producto de probabilidad e impacto. Ordenar por un solo factor sesga la cola: un impacto 5 con probabilidad 1 (riesgo 5) no debe ir antes que 4×4 (riesgo 16). Además, sin validación, un evento roto rompe la priorización entera."
+    },
+    "solucion_razonada": {
+      "explicacion": "Se filtra primero (forma, activo conocido, rangos) y se acumula el descarte. Cada riesgo válido se convierte en una tupla con el negativo del riesgo para ordenar descendente y con activo/amenaza como desempate estable. La clasificación por bandas se decide con la fórmula, no con la intuición.",
+      "codigo": "def evaluar_riesgos(activos, eventos):\n    if not isinstance(activos, dict) or not isinstance(eventos, list):\n        raise ValueError('activos debe ser dict y eventos lista')\n    claves = []\n    descartados = 0\n    for evento in eventos:\n        if not isinstance(evento, dict):\n            descartados = descartados + 1\n            continue\n        nombre = evento.get('activo')\n        amenaza = evento.get('amenaza')\n        probabilidad = evento.get('probabilidad')\n        impacto = evento.get('impacto')\n        if nombre not in activos:\n            descartados = descartados + 1\n            continue\n        if not isinstance(amenaza, str) or not amenaza.strip():\n            descartados = descartados + 1\n            continue\n        if isinstance(probabilidad, bool) or not isinstance(probabilidad, int) or probabilidad < 1 or probabilidad > 5:\n            descartados = descartados + 1\n            continue\n        if isinstance(impacto, bool) or not isinstance(impacto, int) or impacto < 1 or impacto > 5:\n            descartados = descartados + 1\n            continue\n        riesgo = probabilidad * impacto\n        claves.append((-riesgo, nombre, amenaza, riesgo))\n    claves = sorted(claves)\n    riesgos = []\n    criticos = 0\n    for _, nombre, amenaza, riesgo in claves:\n        nivel = 'bajo'\n        if riesgo >= 8:\n            nivel = 'medio'\n        if riesgo >= 15:\n            nivel = 'alto'\n        if riesgo >= 15:\n            criticos = criticos + 1\n        riesgos.append({'activo': nombre, 'amenaza': amenaza, 'riesgo': riesgo, 'nivel': nivel})\n    return {'riesgos': riesgos, 'descartados': descartados, 'criticos': criticos}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Threat modeling y hardening de Linux",
+      "paginas": "",
+      "por_que": "La ruta en español que cubre el tema con labs propios: úsala para practicar el modelo de amenaza sobre sistemas reales.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "The System Design Topic Map",
+      "paginas": "162-163",
+      "por_que": "Ubica seguridad y observabilidad dentro del mapa completo de un sistema: no son un apéndice, son una capa.",
+      "cita": "The observability area deals with topics like monitoring, tracing, and logging."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "What is a Firewall?",
+      "paginas": "407-408",
+      "por_que": "Un control concreto (de red y de host) para contrastar con el modelo: qué amenaza reduce y qué no.",
+      "cita": "A firewall is your network’s first line of defense."
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "Límites de confianza y regla de dependencia",
+      "paginas": "",
+      "por_que": "Por qué cada frontera debe validar y por qué el núcleo no confía en el detalle externo.",
+      "cita": null
+    }
+  ]
+}

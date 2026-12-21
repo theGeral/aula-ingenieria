@@ -1,0 +1,7 @@
+OverTheWire: https://overthewire.org/wargames/
+Linux Journey (ahora en LabEx): https://labex.io/linuxjourney
+PortSwigger Web Security Academy: https://portswigger.net/web-security
+CyLab Security Academy (ex picoCTF): https://picoctf.org/
+CyberDefenders (gratis, con horas limitadas): https://cyberdefenders.org/
+Blue Team Labs Online: https://blueteamlabs.online/
+Open Security Labs: https://github.com/ValentinTorassa/Op...
