@@ -58,6 +58,11 @@ const Renderer = (() => {
     return `<span class="insignia${tipo ? " insignia--" + tipo : ""}">${esc(texto)}</span>`;
   }
 
+  function tecla(texto, accion = false) {
+    const flecha = ["◂", "▸", "▴", "▾"].includes(texto);
+    return `<kbd class="tecla${accion ? " tecla--accion" : ""}${flecha ? " tecla--flecha" : ""}">${esc(texto)}</kbd>`;
+  }
+
   function ventana({ titulo = "", insignia: bad = "", cuerpo = "", clase = "", id = "", barra = "" }) {
     return `<section class="ventana ${clase}" ${id ? `id="${id}"` : ""}>
   ${titulo || bad || barra ? `<div class="ventana-barra">${bad}${titulo ? `<span class="titulo">${esc(titulo)}</span>` : ""}${barra}</div>` : ""}
@@ -79,11 +84,11 @@ const Renderer = (() => {
   };
 
   const ICONOS_ESTADO = {
-    dominado: "✓",
-    disponible: "▶",
-    en_curso: "◐",
-    bloqueado: "✕",
-    preparacion: "…",
+    dominado: "icono-pixel--dominado",
+    disponible: "icono-pixel--disponible",
+    en_curso: "icono-pixel--en-curso",
+    bloqueado: "icono-pixel--bloqueado",
+    preparacion: "icono-pixel--bloqueado",
   };
 
   function nodoHtml(fase, estado, opciones = {}) {
@@ -100,7 +105,7 @@ const Renderer = (() => {
     <strong>${esc(fase.titulo)}</strong>
     <span>${esc(fase.resumen || "")}</span>
   </span>
-  <span class="estado-nodo" aria-hidden="true">${ICONOS_ESTADO[estado] || ""} ${ETIQUETAS_ESTADO[estado] || estado}</span>`;
+  <span class="estado-nodo" aria-hidden="true"><span class="icono-pixel ${ICONOS_ESTADO[estado] || ""}"></span> ${ETIQUETAS_ESTADO[estado] || estado}</span>`;
     if (!clicable) {
       return `<div class="${clases.join(" ")}" title="${esc(titulo)}" aria-disabled="true">${contenido}</div>`;
     }
@@ -205,6 +210,7 @@ ${repaso ? `<section class="ventana plan-hoy" aria-label="Plan de hoy">
   function tarjetasPizarra(pizarra) {
     const tarjetas = (pizarra.dialogo || []).map(
       (dialogo, indice) => `
+  <span class="retrato" aria-hidden="true"><span class="retrato-pixel"></span></span>
   <h3><span class="marca-dialogo">DIÁLOGO ${indice + 1}</span> ${esc(dialogo.titulo)}</h3>
   <div class="lectura"><p>${esc(dialogo.texto)}</p></div>`
     );
@@ -233,10 +239,11 @@ ${repaso ? `<section class="ventana plan-hoy" aria-label="Plan de hoy">
     <h2>Planteamiento del problema</h2>
     <span class="contador">${indice + 1} / ${total}</span>
   </div>
-  <div class="tarjeta-dialogo lectura">
+  <div class="tarjeta-dialogo lectura ${indice < (sesion.pizarra.dialogo || []).length ? "tarjeta-dialogo--rpg" : ""}">
     ${tarjetas[indice]}
     <div class="fila" style="justify-content:space-between;margin-top:16px">
       <button type="button" class="boton boton--pequeno" data-accion="pizarra-anterior" ${indice === 0 ? "disabled" : ""}>◂ Anterior</button>
+      <span class="ayuda pista-teclas">${tecla("◂")} ${tecla("▸")}</span>
       <button type="button" class="boton boton--primario boton--pequeno" data-accion="pizarra-siguiente" ${indice === total - 1 ? "disabled" : ""}>Siguiente ▾</button>
     </div>
   </div>
@@ -445,7 +452,7 @@ ${pistasAcordeon(lab.pistas)}
         : `${reloj}${avisoAgotado}${editor(ui.codigo, bloqueado)}
 <div class="editor-acciones">
   <button type="button" class="boton boton--exito" data-accion="ejecutar"${bloqueado ? " disabled" : ""}>▶ Ejecutar pruebas</button>
-  <span class="ayuda">${bloqueado ? "Tiempo agotado" : "Ctrl + Enter también ejecuta"}</span>
+  <span class="ayuda">${bloqueado ? "Tiempo agotado" : `${tecla("Ctrl")} + ${tecla("Enter")} también ejecuta`}</span>
 </div>
 ${consola(ui.consola)}
 ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
@@ -500,7 +507,7 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
       ${editor(ui.codigo)}
       <div class="editor-acciones">
         <button type="button" class="boton boton--exito" data-accion="ejecutar">▶ Ejecutar pruebas</button>
-        <span class="ayuda">Ctrl + Enter también ejecuta</span>
+        <span class="ayuda">${tecla("Ctrl")} + ${tecla("Enter")} también ejecuta</span>
       </div>
       ${consola(ui.consola)}
       ${pruebas(ui.resultados)}
@@ -822,7 +829,7 @@ ${guardado?.hitos?.[hito.id]?.aprobado ? `<div class="feedback feedback--ok">Hit
       : `${editor(ui.codigo)}
 <div class="editor-acciones">
   <button type="button" class="boton boton--exito" data-accion="ejecutar-proyecto">▶ Ejecutar pruebas</button>
-  <span class="ayuda">Ctrl + Enter también ejecuta</span>
+  <span class="ayuda">${tecla("Ctrl")} + ${tecla("Enter")} también ejecuta</span>
 </div>
 ${consola(ui.consola)}
 ${pruebas(ui.resultados)}

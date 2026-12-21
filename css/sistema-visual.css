@@ -18,6 +18,14 @@
   --editor-texto: #E6E2D8;
   --radio: 8px;
   --radio-boton: 6px;
+  --pixel: 3px;
+  --pixel-marco: 2px;
+  --recorte-pixel: polygon(
+    0 var(--pixel), var(--pixel) var(--pixel), var(--pixel) 0,
+    calc(100% - var(--pixel)) 0, calc(100% - var(--pixel)) var(--pixel), 100% var(--pixel),
+    100% calc(100% - var(--pixel)), calc(100% - var(--pixel)) calc(100% - var(--pixel)), calc(100% - var(--pixel)) 100%,
+    var(--pixel) 100%, var(--pixel) calc(100% - var(--pixel)), 0 calc(100% - var(--pixel))
+  );
   --fuente-pixel: "Press Start 2P", "Silkscreen", monospace;
   --fuente-lectura: "Atkinson Hyperlegible", "Plus Jakarta Sans", system-ui, sans-serif;
   --fuente-codigo: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
@@ -131,9 +139,11 @@ a { color: var(--indigo); }
 .ventana {
   background: var(--papel);
   border: 2px solid var(--borde-fuerte);
-  border-radius: var(--radio);
-  box-shadow: inset 0 0 0 1px var(--borde-suave), 0 4px 0 rgba(58, 61, 74, 0.16);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--borde-suave);
+  filter: drop-shadow(0 4px 0 rgba(58, 61, 74, 0.16));
   overflow: hidden;
+  clip-path: var(--recorte-pixel);
 }
 
 .ventana-barra {
@@ -184,18 +194,19 @@ a { color: var(--indigo); }
   font-weight: 700;
   font-size: 0.9rem;
   padding: 9px 16px;
-  border-radius: var(--radio-boton);
+  border-radius: 0;
   border: 2px solid var(--borde-fuerte);
   background: var(--papel);
   color: var(--tinta);
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--borde-fuerte);
-  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  filter: drop-shadow(0 3px 0 var(--borde-fuerte));
+  transition: transform 120ms steps(2), filter 120ms steps(2), background 120ms ease;
   user-select: none;
+  clip-path: var(--recorte-pixel);
 }
 .boton:hover { background: #f2efe8; }
-.boton:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--borde-fuerte); }
-.boton:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: 0 3px 0 var(--borde-fuerte); }
+.boton:active { transform: translateY(2px); filter: drop-shadow(0 1px 0 var(--borde-fuerte)); }
+.boton:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: drop-shadow(0 3px 0 rgba(58, 61, 74, 0.35)); }
 .boton--primario { background: var(--indigo); color: var(--papel); }
 .boton--primario:hover { background: #6656a0; }
 .boton--exito { background: var(--verde); color: var(--papel); }
@@ -206,12 +217,29 @@ a { color: var(--indigo); }
 .boton--pequeno { padding: 5px 10px; font-size: 0.8rem; }
 
 .boton:focus-visible,
+.nodo:focus-visible,
+.pestana:focus-visible,
+.aduana-opcion:focus-visible,
+.campo:focus-visible,
+.tecla:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--papel), inset 0 0 0 5px var(--azul);
+}
+
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 3px solid var(--azul);
   outline-offset: 2px;
+}
+
+/* Un solo estilo de esquina en todo el sistema (recorte pixelado) */
+.insignia, .nodo, .pestana, .aduana-opcion, .acordeon, .hito-item, .hito-marca,
+.campo, .editor-caja, .consola, pre.codigo, .dia, .tecla, .marca-icono,
+.barra-progreso, .feedback, .lectura-item, .diagrama, .modelo-mental,
+.puntuacion, .examen-inicio, .repaso-referencia, .rejilla-resumen div, .prueba {
+  border-radius: 0;
+  clip-path: var(--recorte-pixel);
 }
 
 /* ============================================================
@@ -226,7 +254,7 @@ textarea:focus-visible,
   background: #fffdf9;
   color: var(--tinta);
 }
-.campo:focus { outline: 3px solid var(--azul); outline-offset: 1px; }
+.campo:focus { outline: none; box-shadow: inset 0 0 0 3px var(--azul); }
 
 textarea.campo { min-height: 120px; resize: vertical; }
 
@@ -739,6 +767,167 @@ pre.codigo .fn { color: #82aaff; }
   border: 2px solid var(--borde-fuerte);
   transform: rotate(45deg);
 }
+
+/* ============================================================
+   Chrome 16-bit: iconos pixel, teclas SNES, retrato y marco
+   ============================================================ */
+
+/* Iconos pixel-art dibujados con box-shadow (sin imágenes) */
+.icono-pixel {
+  display: inline-block;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  flex: none;
+}
+.icono-pixel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  background: currentColor;
+}
+.icono-pixel--bloqueado::before {
+  background: transparent;
+  box-shadow: 4px 0px, 6px 0px, 8px 0px, 10px 0px, 2px 2px, 12px 2px, 2px 4px, 12px 4px, 0px 6px, 2px 6px, 4px 6px, 6px 6px, 8px 6px, 10px 6px, 12px 6px, 14px 6px, 0px 8px, 2px 8px, 4px 8px, 6px 8px, 8px 8px, 10px 8px, 12px 8px, 14px 8px, 0px 10px, 2px 10px, 4px 10px, 10px 10px, 12px 10px, 14px 10px, 0px 12px, 2px 12px, 4px 12px, 10px 12px, 12px 12px, 14px 12px, 0px 14px, 2px 14px, 4px 14px, 6px 14px, 8px 14px, 10px 14px, 12px 14px, 14px 14px;
+}
+.icono-pixel--disponible::before {
+  background: transparent;
+  box-shadow: 2px 2px, 2px 4px, 4px 4px, 6px 4px, 2px 6px, 4px 6px, 6px 6px, 8px 6px, 10px 6px, 2px 8px, 4px 8px, 6px 8px, 8px 8px, 10px 8px, 12px 8px, 14px 8px, 2px 10px, 4px 10px, 6px 10px, 8px 10px, 10px 10px, 2px 12px, 4px 12px, 6px 12px, 2px 14px;
+}
+.icono-pixel--en-curso::before {
+  background: transparent;
+  box-shadow: 4px 0px, 6px 0px, 8px 0px, 10px 0px, 2px 2px, 12px 2px, 0px 4px, 8px 4px, 14px 4px, 0px 6px, 8px 6px, 14px 6px, 0px 8px, 8px 8px, 14px 8px, 0px 10px, 14px 10px, 2px 12px, 12px 12px, 4px 14px, 6px 14px, 8px 14px, 10px 14px;
+}
+.icono-pixel--dominado::before {
+  background: transparent;
+  box-shadow: 6px 0px, 4px 2px, 6px 2px, 8px 2px, 0px 4px, 2px 4px, 4px 4px, 6px 4px, 8px 4px, 10px 4px, 12px 4px, 2px 6px, 4px 6px, 6px 6px, 8px 6px, 10px 6px, 4px 8px, 6px 8px, 8px 8px, 2px 10px, 4px 10px, 8px 10px, 10px 10px, 0px 12px, 2px 12px, 10px 12px, 12px 12px;
+}
+.icono-pixel--jefe::before {
+  background: transparent;
+  box-shadow: 4px 0px, 6px 0px, 8px 0px, 10px 0px, 2px 2px, 4px 2px, 6px 2px, 8px 2px, 10px 2px, 12px 2px, 0px 4px, 2px 4px, 4px 4px, 6px 4px, 8px 4px, 10px 4px, 12px 4px, 14px 4px, 0px 6px, 2px 6px, 6px 6px, 8px 6px, 12px 6px, 14px 6px, 0px 8px, 2px 8px, 4px 8px, 6px 8px, 8px 8px, 10px 8px, 12px 8px, 14px 8px, 2px 10px, 4px 10px, 10px 10px, 12px 10px, 4px 12px, 6px 12px, 8px 12px, 10px 12px, 4px 14px, 10px 14px;
+}
+.icono-pixel--examen::before {
+  background: transparent;
+  box-shadow: 4px 0px, 6px 0px, 8px 0px, 10px 0px, 2px 2px, 12px 2px, 0px 4px, 6px 4px, 8px 4px, 14px 4px, 0px 6px, 6px 6px, 8px 6px, 14px 6px, 2px 8px, 12px 8px, 4px 10px, 6px 10px, 8px 10px, 10px 10px, 6px 12px, 8px 12px, 4px 14px, 6px 14px, 8px 14px, 10px 14px;
+}
+
+.estado-nodo { display: inline-flex; align-items: center; gap: 6px; }
+.nodo--dominado .estado-nodo { color: var(--verde); }
+.nodo--disponible .estado-nodo { color: var(--indigo); }
+.nodo--en_curso .estado-nodo { color: #8a5d0f; }
+
+/* Teclas estilo mando SNES */
+.tecla {
+  display: inline-block;
+  font-family: var(--fuente-pixel);
+  font-size: 8px;
+  line-height: 1;
+  padding: 5px 6px 4px;
+  background: var(--papel);
+  color: var(--tinta);
+  border: 2px solid var(--borde-fuerte);
+  box-shadow: 0 2px 0 var(--borde-fuerte);
+  vertical-align: 1px;
+}
+.tecla--accion { background: var(--verde); color: var(--papel); }
+.tecla--flecha { font-size: 13px; padding: 3px 8px 2px; }
+.pista-teclas { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Retrato de personaje para el diálogo RPG */
+.retrato {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--borde-fuerte);
+  background: #f2effa;
+  box-shadow: inset 0 0 0 2px var(--papel);
+  flex: none;
+}
+.retrato-pixel {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 2px;
+  height: 2px;
+  background: transparent;
+  box-shadow: 10px 2px, 12px 2px, 14px 2px, 16px 2px, 18px 2px, 20px 2px, 6px 4px, 8px 4px, 10px 4px, 12px 4px, 14px 4px, 16px 4px, 18px 4px, 20px 4px, 22px 4px, 24px 4px, 4px 6px, 6px 6px, 8px 6px, 10px 6px, 12px 6px, 14px 6px, 16px 6px, 18px 6px, 20px 6px, 22px 6px, 24px 6px, 26px 6px, 4px 8px, 6px 8px, 8px 8px, 10px 8px, 20px 8px, 22px 8px, 24px 8px, 26px 8px, 4px 10px, 26px 10px, 4px 12px, 8px 12px, 22px 12px, 26px 12px, 4px 14px, 26px 14px, 4px 16px, 14px 16px, 16px 16px, 26px 16px, 4px 18px, 26px 18px, 4px 20px, 6px 20px, 8px 20px, 22px 20px, 24px 20px, 26px 20px, 6px 22px, 8px 22px, 10px 22px, 12px 22px, 14px 22px, 16px 22px, 18px 22px, 20px 22px, 22px 22px, 24px 22px, 8px 24px, 10px 24px, 12px 24px, 18px 24px, 20px 24px, 22px 24px, 6px 26px, 8px 26px, 10px 26px, 12px 26px, 18px 26px, 20px 26px, 22px 26px, 24px 26px, 8px 28px, 10px 28px, 20px 28px, 22px 28px;
+  color: var(--indigo);
+}
+
+/* Cuadro de diálogo RPG en La Pizarra */
+.tarjeta-dialogo--rpg {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 6px 16px;
+  align-items: start;
+}
+.tarjeta-dialogo--rpg > .retrato { grid-row: 1 / span 2; }
+.tarjeta-dialogo--rpg > h3 { grid-column: 2; margin: 0; }
+.tarjeta-dialogo--rpg > .lectura { grid-column: 2; }
+.tarjeta-dialogo--rpg > .fila { grid-column: 1 / -1; }
+.tarjeta-dialogo--rpg h3::after {
+  content: "▼";
+  margin-left: 8px;
+  color: var(--indigo);
+  font-size: 0.7em;
+  animation: parpadeo 1.2s steps(2) infinite;
+}
+
+/* Marco de ventana SNES */
+.ventana-barra::before {
+  content: "";
+  width: 2px;
+  height: 2px;
+  flex: none;
+  background: var(--indigo);
+  box-shadow: 2px 0 var(--indigo), 4px 0 var(--indigo), 6px 0 var(--indigo), 8px 0 var(--indigo),
+    0 2px var(--indigo), 8px 2px var(--indigo),
+    0 4px var(--indigo), 4px 4px var(--indigo), 8px 4px var(--indigo),
+    0 6px var(--indigo), 8px 6px var(--indigo),
+    0 8px var(--indigo), 2px 8px var(--indigo), 4px 8px var(--indigo), 6px 8px var(--indigo), 8px 8px var(--indigo),
+    2px 10px var(--indigo), 6px 10px var(--indigo);
+}
+.ventana-barra::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-left: auto;
+  background: var(--borde-fuerte);
+  box-shadow: 10px 0 0 var(--borde-fuerte);
+  opacity: 0.55;
+}
+
+/* Cursor de menú de consola */
+.nodo .info strong { position: relative; }
+.nodo:hover .info strong::before,
+.nodo:focus-visible .info strong::before {
+  content: "▶";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.62rem;
+  color: var(--indigo);
+  animation: parpadeo 1s steps(2) infinite;
+}
+
+.marca-icono { box-shadow: none; filter: drop-shadow(0 3px 0 var(--borde-fuerte)); }
+
+/* Superficies del navegador: scroll, selección y cursor */
+* { scrollbar-color: var(--indigo) var(--lienzo); scrollbar-width: thin; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--lienzo); }
+::-webkit-scrollbar-thumb { background: var(--indigo); border: 2px solid var(--lienzo); }
+::-webkit-scrollbar-thumb:hover { background: #6656a0; }
+.editor-texto::-webkit-scrollbar-track, .consola::-webkit-scrollbar-track { background: #14161c; }
+.editor-texto::-webkit-scrollbar-thumb, .consola::-webkit-scrollbar-thumb { background: #585d6b; border-color: #14161c; }
+::selection { background: rgba(88, 73, 140, 0.45); }
+.campo { caret-color: var(--indigo); }
 
 /* ============================================================
    Responsive
