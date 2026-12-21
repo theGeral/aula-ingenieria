@@ -1,0 +1,148 @@
+{
+  "id": "seg-sesion-05",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 02",
+  "titulo": "Inyección: consultas parametrizadas y comandos sin shell",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Open Security Labs",
+    "Automate the Boring Stuff with Python",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué diferencia hay entre validar la entrada y escapar la salida?",
+    "opciones": [
+      "Validar rechaza datos inválidos; escapar hace seguro un dato válido en un contexto concreto",
+      "Son lo mismo con distinto nombre",
+      "Validar es para el cliente y escapar para el servidor",
+      "Escapar rechaza y validar transforma"
+    ],
+    "correcta": 0,
+    "explicacion": "Son capas distintas: la validación decide si el dato se acepta; el escape depende del contexto donde se muestra."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "La inyección confunde dato con código",
+        "texto": "Si un programa concatena un valor en una consulta SQL, un comando de shell o HTML, el valor puede aportar sintaxis. La inyección no es un fallo del lenguaje: es un fallo de composición. La defensa es que el dato nunca se analice como código."
+      },
+      {
+        "titulo": "Parametrizar: el driver separa consulta y valores",
+        "texto": "Una consulta parametrizada envía la estructura (SELECT ... WHERE id = ?) y los valores por un canal distinto. El motor de la base compila la consulta antes de recibir el dato: un valor con comillas o guiones es solo un valor. Nunca se construye SQL con f-strings ni con +."
+      },
+      {
+        "titulo": "Allowlist para lo que no puede ser parámetro",
+        "texto": "No se pueden parametrizar nombres de tabla, columnas, operadores ni orden. Esas decisiones son estructura: se eligen de una lista explícita. Si se acepta el campo del usuario, la lista es la frontera."
+      },
+      {
+        "titulo": "Comandos: argumentos separados, sin shell",
+        "texto": "subprocess.run([programa, argumento], shell=False) entrega argumentos como valores. Concatenar y pasar por una shell reintroduce la inyección: un punto y coma o un pipe se convierten en órdenes nuevas. La regla es la misma: datos separados de la sintaxis."
+      }
+    ],
+    "modelo_mental": "Estructura por allowlist; valores por parámetros; nunca una cadena que mezcle ambos.",
+    "invariantes": [
+      "Ningún valor del usuario aparece en el texto de la consulta.",
+      "La estructura (tabla, campo, orden) sale de una allowlist.",
+      "Los parámetros conservan el orden de la consulta.",
+      "Un valor malicioso es un dato más, no sintaxis.",
+      "No se usa shell para ejecutar comandos con datos externos."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Separación entre estructura permitida y valores parametrizados'><rect x='15' y='25' width='130' height='50' rx='6' fill='#2B6CB0'/><text x='80' y='45' text-anchor='middle' fill='#FAF8F5' font-size='10'>entrada</text><text x='80' y='60' text-anchor='middle' fill='#FAF8F5' font-size='9'>tabla, campo, valor</text><rect x='175' y='20' width='140' height='60' rx='6' fill='#C98A18'/><text x='245' y='42' text-anchor='middle' fill='#1E2028' font-size='10'>allowlist</text><text x='245' y='57' text-anchor='middle' fill='#1E2028' font-size='9'>estructura</text><text x='245' y='71' text-anchor='middle' fill='#1E2028' font-size='9'>usuarios, estado…</text><rect x='175' y='95' width='140' height='50' rx='6' fill='#58498C'/><text x='245' y='115' text-anchor='middle' fill='#FAF8F5' font-size='10'>parámetros</text><text x='245' y='130' text-anchor='middle' fill='#FAF8F5' font-size='9'>valores aparte</text><rect x='350' y='55' width='155' height='60' rx='6' fill='#287D56'/><text x='427' y='78' text-anchor='middle' fill='#FAF8F5' font-size='10'>consulta final</text><text x='427' y='94' text-anchor='middle' fill='#FAF8F5' font-size='9'>SELECT … WHERE id = ?</text><line x1='145' y1='50' x2='175' y2='45' stroke='#3A3D4A' stroke-width='2'/><line x1='145' y1='60' x2='175' y2='120' stroke='#3A3D4A' stroke-width='2'/><line x1='315' y1='50' x2='350' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='315' y1='120' x2='350' y2='95' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Filtro con valor que contiene comillas, ' OR 1=1 o --: debe quedar en parámetros.",
+      "Filtros vacíos: consulta sin WHERE ni parámetros.",
+      "Orden con dirección inválida ('desc asc') o campo desconocido: rechazar.",
+      "Valor None: se parametriza o se rechaza por contrato, pero nunca se concatena.",
+      "Nombre de tabla con espacios o mayúsculas: no está en la allowlist."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Validar la estructura",
+        "explicacion": "Tabla y campos deben estar en listas explícitas. Es el único lugar donde el usuario elige algo que no puede ser parámetro.",
+        "codigo": "if tabla not in ['usuarios', 'pedidos']:\n    raise ValueError('tabla no permitida')\nfor campo in filtros:\n    if campo not in ['id', 'estado', 'ciudad']:\n        raise ValueError('campo no permitido')"
+      },
+      {
+        "titulo": "Paso 2 · Construir la estructura con placeholders",
+        "explicacion": "Cada condición añade un ? fijo; el valor va a la lista de parámetros en el mismo orden.",
+        "codigo": "partes = []\nparametros = []\nfor campo in filtros:\n    partes.append(campo + ' = ?')\n    parametros.append(filtros[campo])\nsql = 'SELECT * FROM ' + tabla\nif partes:\n    sql = sql + ' WHERE ' + ' AND '.join(partes)"
+      },
+      {
+        "titulo": "Paso 3 · Orden también por allowlist",
+        "explicacion": "La dirección se normaliza a ASC o DESC; cualquier otra cosa es un error, no una cadena que se pega.",
+        "codigo": "if orden is not None:\n    piezas = orden.split()\n    if len(piezas) > 2:\n        raise ValueError('orden inválido')\n    direccion = 'ASC' if len(piezas) == 1 else piezas[1].upper()\n    if direccion not in ('ASC', 'DESC'):\n        raise ValueError('dirección inválida')"
+      },
+      {
+        "titulo": "Paso 4 · Probar con carga maliciosa",
+        "explicacion": "El test decisivo no es el caso feliz: es que el SQL generado no contenga el payload y que el payload viaje en parámetros.",
+        "codigo": "sql, params = construir_consulta('usuarios', {'ciudad': \"' OR 1=1 --\"})\nassert \"' OR 1=1 --\" not in sql\nassert params == [\"' OR 1=1 --\"]"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa construir_consulta(tabla, filtros, orden=None): devuelve (sql, parametros). Tablas permitidas: usuarios y pedidos. Campos de filtro y de orden permitidos: id, estado y ciudad. filtros es un dict campo → valor; cada filtro añade 'campo = ?' unido por ' AND ' en orden de inserción, y su valor va a parametros en el mismo orden. orden es None, 'campo' o 'campo asc|desc' (se normaliza a mayúsculas y se emite 'ORDER BY campo ASC|DESC'). La estructura sale solo de la allowlist; los valores nunca se concatenan. Lanza ValueError si tabla no está permitida, un campo u orden no lo está, la dirección no es asc/desc, filtros no es dict u orden no es texto. No muta filtros.",
+    "plantilla_codigo": "def construir_consulta(tabla, filtros, orden=None):\n    \"\"\"Devuelve (sql con placeholders, lista de parámetros).\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "sql, params = construir_consulta('usuarios', {'id': 5, 'estado': 'activo'})\nassert sql == 'SELECT * FROM usuarios WHERE id = ? AND estado = ?', \"Estructura con placeholders en orden\"\nassert params == [5, 'activo'], \"Parámetros en el mismo orden\"",
+      "assert construir_consulta('pedidos', {}) == ('SELECT * FROM pedidos', []), \"Sin filtros no hay WHERE\"",
+      "sql, params = construir_consulta('usuarios', {'ciudad': 'Rosario'}, 'id desc')\nassert sql == 'SELECT * FROM usuarios WHERE ciudad = ? ORDER BY id DESC', \"Orden normalizado\"\nassert params == ['Rosario'], \"Un solo parámetro\"\nsql2, _ = construir_consulta('usuarios', {}, 'id')\nassert sql2 == 'SELECT * FROM usuarios ORDER BY id ASC', \"Sin dirección explícita usa ASC\"",
+      "carga = \"' OR 1=1 --\"\nsql, params = construir_consulta('usuarios', {'ciudad': carga})\nassert carga not in sql, \"El payload no se concatena en el SQL\"\nassert params == [carga], \"El payload viaja como parámetro\"",
+      "for tabla, filtros, orden in [('secretos', {}, None), ('usuarios', {'clave': 1}, None), ('usuarios', {}, 'sueldo'), ('usuarios', {}, 'id sideways')]:\n    try:\n        construir_consulta(tabla, filtros, orden)\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass",
+      "filtros = {'id': 1}\ncopia = {'id': 1}\nconstruir_consulta('usuarios', filtros)\nassert filtros == copia, \"No muta los filtros\"\nfor malos in [(None, {}, None), ('usuarios', None, None), ('usuarios', {}, 5)]:\n    try:\n        construir_consulta(malos[0], malos[1], malos[2])\n        raise AssertionError('tipo inválido aceptado')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Valida tabla, campos y orden antes de construir nada.",
+      "Recorre filtros como dict: el orden de inserción es el orden de la consulta.",
+      "Usa ' AND '.join(partes) para las condiciones.",
+      "El valor va a parametros, nunca al string sql."
+    ],
+    "bug_hunt": {
+      "codigo": "def buscar(nombre):\n    return \"SELECT * FROM usuarios WHERE nombre = '\" + nombre + \"'\"",
+      "pregunta": "¿Qué permite este código con nombre = \"x' OR '1'='1\"?",
+      "opciones": [
+        "Que el valor cambie la sintaxis de la consulta (inyección SQL): debe ser un parámetro separado y la estructura ir por allowlist",
+        "Que la consulta sea más rápida",
+        "Que el nombre se convierta en entero",
+        "Nada: las comillas se escapan solas"
+      ],
+      "correcta": 0,
+      "explicacion": "El valor cierra la comilla y añade una condición siempre verdadera. Parametrizar evita que el dato se analice como SQL; escapar a mano es frágil y específico del dialecto."
+    },
+    "solucion_razonada": {
+      "explicacion": "La función separa dos decisiones: estructura (allowlist) y valores (parámetros). Valida primero, construye los placeholders con el orden de inserción del dict y normaliza el orden a una dirección conocida. El SQL resultante es constante respecto al valor: el payload no puede cambiar su forma.",
+      "codigo": "def construir_consulta(tabla, filtros, orden=None):\n    TABLAS = ['usuarios', 'pedidos']\n    CAMPOS = ['id', 'estado', 'ciudad']\n    DIRECCIONES = ['ASC', 'DESC']\n    if not isinstance(filtros, dict):\n        raise ValueError('filtros debe ser dict')\n    if orden is not None and not isinstance(orden, str):\n        raise ValueError('orden debe ser texto')\n    if tabla not in TABLAS:\n        raise ValueError('tabla no permitida')\n    permitidos = CAMPOS\n    partes = []\n    parametros = []\n    for campo in filtros:\n        if campo not in permitidos:\n            raise ValueError('campo no permitido')\n        partes.append(campo + ' = ?')\n        parametros.append(filtros[campo])\n    sql = 'SELECT * FROM ' + tabla\n    if partes:\n        sql = sql + ' WHERE ' + ' AND '.join(partes)\n    if orden is not None:\n        piezas = orden.split()\n        if len(piezas) < 1 or len(piezas) > 2:\n            raise ValueError('orden inválido')\n        campo_orden = piezas[0]\n        if campo_orden not in permitidos:\n            raise ValueError('campo de orden no permitido')\n        direccion = 'ASC'\n        if len(piezas) == 2:\n            direccion = piezas[1].upper()\n            if direccion not in DIRECCIONES:\n                raise ValueError('dirección inválida')\n        sql = sql + ' ORDER BY ' + campo_orden + ' ' + direccion\n    return sql, parametros"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "SQL Injection (SQLi)",
+      "paginas": "341-342",
+      "por_que": "Las variantes de inyección y por qué el dato del atacante se convierte en consulta.",
+      "cita": "SQL Injection is one of the oldest and most dangerous web vulnerabilities."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Backend y Arquitectura · APIs y modos de falla",
+      "paginas": "",
+      "por_que": "Labs en español donde la validación y la autorización se practican sobre peticiones reales.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Launching Other Programs from Python (subprocess)",
+      "paginas": "",
+      "por_que": "La forma correcta de lanzar comandos: argumentos separados y sin shell.",
+      "cita": null
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "Límites y detalles reemplazables",
+      "paginas": "",
+      "por_que": "Por qué la base de datos es un detalle detrás de un puerto y la política de acceso pertenece al núcleo.",
+      "cita": null
+    }
+  ]
+}

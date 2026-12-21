@@ -1,0 +1,150 @@
+{
+  "id": "seg-jefe-03",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · JEFE FINAL",
+  "titulo": "Investigación de un incidente de phishing",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "CyberDefenders",
+    "Blue Team Labs Online",
+    "ByteByteGo System Design 2025"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué una alerta de fuerza bruta no se bloquea sin investigar?",
+    "opciones": [
+      "Porque es una hipótesis: puede ser un usuario que se equivocó de contraseña y hay que confirmar antes de actuar",
+      "Porque bloquear usuarios nunca es útil",
+      "Porque los logs siempre mienten",
+      "Porque el umbral no puede configurarse"
+    ],
+    "correcta": 0,
+    "explicacion": "Detectar no es castigar: la alerta aporta evidencia y la respuesta debe ser proporcional y confirmada."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Correlacionar es unir fuentes",
+        "texto": "Un correo sospechoso, un clic y un login posterior son piezas separadas. La investigación las une por usuario y tiempo: el correo explica el anzuelo, el clic la víctima, el login la consecuencia. Sin correlación, tienes tres listas y ninguna historia."
+      },
+      {
+        "titulo": "El tiempo es la clave de la causalidad",
+        "texto": "Un login anterior al clic no es consecuencia del clic. Una ventana corta (60 s) hace plausible la relación; una de horas la vuelve accidental. La ventana es una decisión documentada, no una verdad absoluta."
+      },
+      {
+        "titulo": "La evidencia decide el veredicto",
+        "texto": "Un informe mezcla lo observado (indices de correos, usuarios comprometidos, evidencias alteradas) con lo inferido (el veredicto). Nunca al revés: primero los hechos reproducibles y después la interpretación."
+      },
+      {
+        "titulo": "Falsos positivos y falsos negativos cuestan distinto",
+        "texto": "Marcar un correo legítimo molesta; no marcar uno malo puede costar una cuenta. El analista ajusta con evidencia, no con miedo: revisa qué prueba sostiene cada índice antes de escalar."
+      }
+    ],
+    "modelo_mental": "Correo (anzuelo) + clic (víctima) + login (consecuencia) + evidencia (sello) → informe con hechos y veredicto.",
+    "invariantes": [
+      "Solo se correlacionan eventos del mismo usuario.",
+      "Un login solo cuenta como consecuencia si ocurre después del clic y dentro de la ventana.",
+      "Las evidencias se validan recalculando su huella.",
+      "El informe conserva índices y orden determinista.",
+      "Las entradas no se modifican."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Correlación de correo, clic y login por usuario y tiempo'><rect x='15' y='30' width='120' height='35' rx='5' fill='#2B6CB0'/><text x='75' y='52' text-anchor='middle' fill='#FAF8F5' font-size='10'>correo riesgoso</text><rect x='15' y='95' width='120' height='35' rx='5' fill='#58498C'/><text x='75' y='117' text-anchor='middle' fill='#FAF8F5' font-size='10'>evidencia (hash)</text><rect x='180' y='60' width='130' height='42' rx='5' fill='#C98A18'/><text x='245' y='78' text-anchor='middle' fill='#1E2028' font-size='10'>correlacionar</text><text x='245' y='93' text-anchor='middle' fill='#1E2028' font-size='9'>usuario + tiempo</text><rect x='360' y='15' width='145' height='30' rx='4' fill='#FAF8F5' stroke='#C9443E' stroke-width='2'/><text x='432' y='35' text-anchor='middle' fill='#1E2028' font-size='9'>correos_riesgo: [1, 4]</text><rect x='360' y='60' width='145' height='30' rx='4' fill='#FAF8F5' stroke='#C98A18' stroke-width='2'/><text x='432' y='80' text-anchor='middle' fill='#1E2028' font-size='9'>comprometidos: [ana]</text><rect x='360' y='105' width='145' height='30' rx='4' fill='#FAF8F5' stroke='#58498C' stroke-width='2'/><text x='432' y='125' text-anchor='middle' fill='#1E2028' font-size='9'>alteradas: [e2]</text><line x1='135' y1='48' x2='180' y2='70' stroke='#3A3D4A' stroke-width='2'/><line x1='135' y1='112' x2='180' y2='92' stroke='#3A3D4A' stroke-width='2'/><line x1='310' y1='72' x2='360' y2='35' stroke='#3A3D4A' stroke-width='2'/><line x1='310' y1='81' x2='360' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='310' y1='90' x2='360' y2='118' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Login justo antes del clic: no es consecuencia.",
+      "Diferencia exactamente de 60: dentro de la ventana; 61: fuera.",
+      "Correo inválido en la lista: se ignora sin romper el índice de los demás.",
+      "Evidencia sin hash: no se puede demostrar, cuenta como alterada.",
+      "Usuario con varios clics: vale el último clic previo al login."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Índices de correos riesgosos",
+        "explicacion": "Se conserva la posición original del correo en la lista para que el informe sea rastreable.",
+        "codigo": "riesgosos = []\nfor indice, correo in enumerate(correos):\n    try:\n        analisis = analizar_correo(correo)\n    except ValueError:\n        continue\n    if analisis['veredicto'] != 'bajo':\n        riesgosos.append(indice)"
+      },
+      {
+        "titulo": "Paso 2 · Clics por usuario",
+        "explicacion": "Se guarda el último clic visto; si el login llega después y cerca, la relación es plausible.",
+        "codigo": "if accion == 'clic':\n    clics[usuario] = t\nelif accion == 'login' and usuario in clics:\n    diferencia = t - clics[usuario]\n    if diferencia >= 0 and diferencia <= 60:\n        comprometidos[usuario] = True"
+      },
+      {
+        "titulo": "Paso 3 · Evidencia sin confiar",
+        "explicacion": "Se recalcula la huella; un hash ausente o distinto no demuestra integridad.",
+        "codigo": "if not isinstance(guardado, str) or guardado != hash_didactico(contenido):\n    alteradas.append(identificador)"
+      },
+      {
+        "titulo": "Paso 4 · Informe determinista",
+        "explicacion": "Los índices de correos conservan el orden de entrada; usuarios e ids se ordenan. El veredicto viene de hechos, no de una intuición.",
+        "codigo": "return {'correos_riesgo': riesgosos, 'comprometidos': sorted(lista_usuarios), 'alteradas': sorted(alteradas)}"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Investiga el incidente uniendo correo, accesos y evidencia",
+    "enunciado": "La plantilla ya incluye hash_didactico y analizar_correo. Implementa investigar_incidente(correos, eventos, evidencias): devuelve {'correos_riesgo': [índices 0-based de correos con veredicto distinto de 'bajo' en orden], 'comprometidos': [usuarios ordenados], 'alteradas': [ids ordenados]}. Los correos inválidos (ValueError) se ignoran. En eventos ({'t': int, 'usuario': str, 'accion': str}) un usuario está comprometido si tras un clic suyo hay un login del mismo usuario con diferencia entre 0 y 60 inclusive (vale el último clic previo). Las evidencias ({'id', 'contenido', 'hash'}) están alteradas si el hash no es texto o no coincide con hash_didactico(contenido); id no texto no entra. Ignora eventos y evidencias malformados. Lanza ValueError si los tres argumentos no son listas. No muta.",
+    "motor": "python",
+    "plantilla_codigo": "def hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef analizar_correo(correo):\n    \"\"\"Puntúa señales de phishing; lanza ValueError si el correo es inválido.\"\"\"\n    if not isinstance(correo, dict):\n        raise ValueError('correo inválido')\n    remitente = correo.get('remitente')\n    if not isinstance(remitente, str):\n        raise ValueError('remitente inválido')\n    texto = (str(correo.get('asunto', '')) + ' ' + str(correo.get('cuerpo', ''))).lower()\n    puntaje = 0\n    if 'urgente' in texto:\n        puntaje = puntaje + 1\n    if 'http://bit.ly/' in texto:\n        puntaje = puntaje + 2\n    if 'contraseña' in texto:\n        puntaje = puntaje + 2\n    for adjunto in correo.get('adjuntos', []):\n        if isinstance(adjunto, str) and adjunto.lower().endswith('.exe'):\n            puntaje = puntaje + 3\n    veredicto = 'bajo'\n    if puntaje >= 2:\n        veredicto = 'medio'\n    if puntaje >= 5:\n        veredicto = 'alto'\n    return {'puntaje': puntaje, 'veredicto': veredicto}\n\n\ndef investigar_incidente(correos, eventos, evidencias):\n    \"\"\"Correlaciona correo, accesos y evidencia.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "correos = [{'remitente': 'a@b.com', 'asunto': 'hola', 'cuerpo': 'normal'}, {'remitente': 'a@b.com', 'asunto': 'urgente', 'cuerpo': 'contraseña'}]\nr = investigar_incidente(correos, [], [])\nassert r['correos_riesgo'] == [1], \"Solo el segundo supera el umbral\"\nassert r['comprometidos'] == [], \"Sin eventos no hay comprometidos\"\nassert r['alteradas'] == [], \"Sin evidencias no hay alteradas\"",
+      "eventos = [{'t': 10, 'usuario': 'ana', 'accion': 'clic'}, {'t': 40, 'usuario': 'ana', 'accion': 'login'}]\nr = investigar_incidente([], eventos, [])\nassert r['comprometidos'] == ['ana'], \"Clic y login cercanos comprometen\"",
+      "r = investigar_incidente([], [{'t': 10, 'usuario': 'ana', 'accion': 'clic'}, {'t': 71, 'usuario': 'ana', 'accion': 'login'}], [])\nassert r['comprometidos'] == [], \"61 segundos ya no es la misma ventana\"\nr2 = investigar_incidente([], [{'t': 10, 'usuario': 'ana', 'accion': 'clic'}, {'t': 70, 'usuario': 'ana', 'accion': 'login'}], [])\nassert r2['comprometidos'] == ['ana'], \"Exactamente 60 sí entra\"",
+      "r = investigar_incidente([], [{'t': 50, 'usuario': 'luis', 'accion': 'login'}, {'t': 10, 'usuario': 'luis', 'accion': 'clic'}], [])\nassert r['comprometidos'] == [], \"Un login anterior al clic no es consecuencia\"",
+      "evidencias = [{'id': 'e1', 'contenido': 'ok', 'hash': hash_didactico('ok')}, {'id': 'e2', 'contenido': 'ok', 'hash': 'malo'}, {'id': 'e3', 'contenido': 'x'}]\nr = investigar_incidente([], [], evidencias)\nassert r['alteradas'] == ['e2', 'e3'], \"Hash distinto o ausente se marca, ordenado\"\nassert 'e1' not in r['alteradas']",
+      "eventos = [{'t': 5, 'usuario': 'ana', 'accion': 'clic'}, {'t': 15, 'usuario': 'ana', 'accion': 'login'}, {'t': 100, 'usuario': 'beto', 'accion': 'clic'}, {'t': 130, 'usuario': 'beto', 'accion': 'login'}]\nr = investigar_incidente([], eventos, [])\nassert r['comprometidos'] == ['ana', 'beto'], \"Ordena y acumula usuarios\"",
+      "correos = [{'remitente': 'a@b.com', 'asunto': 'x'}, 'roto', {'remitente': 'a@b.com', 'asunto': 'urgente', 'cuerpo': 'contraseña'}]\nr = investigar_incidente(correos, [], [])\nassert r['correos_riesgo'] == [2], \"El índice inválido no desplaza a los demás\"",
+      "correos = []\neventos = [{'t': 1, 'usuario': 'ana', 'accion': 'clic'}]\nevidencias = [{'id': 'e1', 'contenido': 'a', 'hash': hash_didactico('a')}]\ncorreos_copia = []\neventos_copia = [{'t': 1, 'usuario': 'ana', 'accion': 'clic'}]\nevidencias_copia = [{'id': 'e1', 'contenido': 'a', 'hash': hash_didactico('a')}]\ninvestigar_incidente(correos, eventos, evidencias)\nassert correos == correos_copia, \"No muta correos\"\nassert eventos == eventos_copia, \"No muta eventos\"\nassert evidencias == evidencias_copia, \"No muta evidencias\"\nfor malos in [(None, [], []), ([], None, []), ([], [], None)]:\n    try:\n        investigar_incidente(malos[0], malos[1], malos[2])\n        raise AssertionError('tipo inválido')\n    except ValueError:\n        pass"
+    ],
+    "requisitos": [
+      "Funcional: índices de correos con veredicto no bajo, en orden.",
+      "Funcional: compromiso solo con login posterior al clic y dentro de 60.",
+      "Funcional: evidencias alteradas por hash ausente o distinto.",
+      "Funcional: listas de usuarios e ids ordenadas.",
+      "Arquitectónico: entradas malformadas se ignoran sin romper el informe.",
+      "Arquitectónico: no muta las entradas.",
+      "Arquitectónico: el veredicto se deriva de hechos reproducibles.",
+      "Arquitectónico: no imprime durante la investigación."
+    ],
+    "pistas": [
+      "Usa enumerate(correos) para conservar el índice original.",
+      "Envuelve analizar_correo en try/except ValueError y continúa.",
+      "Guarda el último clic por usuario en un dict y compáralo en el login.",
+      "Para evidencias, valida id y contenido antes de recalcular la huella.",
+      "Ordena las listas al final y construye el dict de retorno una sola vez."
+    ],
+    "solucion_razonada": {
+      "explicacion": "La investigación une tres fuentes con reglas explícitas: el correo aporta el anzuelo, los eventos la secuencia causal acotada en tiempo y la evidencia el sello de integridad. Cada fuente se valida por separado y el informe final solo contiene hechos ordenados y reproducibles.",
+      "codigo": "def hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef analizar_correo(correo):\n    \"\"\"Puntúa señales de phishing; lanza ValueError si el correo es inválido.\"\"\"\n    if not isinstance(correo, dict):\n        raise ValueError('correo inválido')\n    remitente = correo.get('remitente')\n    if not isinstance(remitente, str):\n        raise ValueError('remitente inválido')\n    texto = (str(correo.get('asunto', '')) + ' ' + str(correo.get('cuerpo', ''))).lower()\n    puntaje = 0\n    if 'urgente' in texto:\n        puntaje = puntaje + 1\n    if 'http://bit.ly/' in texto:\n        puntaje = puntaje + 2\n    if 'contraseña' in texto:\n        puntaje = puntaje + 2\n    for adjunto in correo.get('adjuntos', []):\n        if isinstance(adjunto, str) and adjunto.lower().endswith('.exe'):\n            puntaje = puntaje + 3\n    veredicto = 'bajo'\n    if puntaje >= 2:\n        veredicto = 'medio'\n    if puntaje >= 5:\n        veredicto = 'alto'\n    return {'puntaje': puntaje, 'veredicto': veredicto}\n\n\ndef investigar_incidente(correos, eventos, evidencias):\n    if not isinstance(correos, list) or not isinstance(eventos, list) or not isinstance(evidencias, list):\n        raise ValueError('los tres argumentos deben ser listas')\n    riesgosos = []\n    for indice, correo in enumerate(correos):\n        try:\n            analisis = analizar_correo(correo)\n        except ValueError:\n            continue\n        if analisis['veredicto'] != 'bajo':\n            riesgosos.append(indice)\n    clics = {}\n    comprometidos = {}\n    for evento in eventos:\n        if not isinstance(evento, dict):\n            continue\n        t = evento.get('t')\n        usuario = evento.get('usuario')\n        accion = evento.get('accion')\n        if isinstance(t, bool) or not isinstance(t, int):\n            continue\n        if not isinstance(usuario, str) or not usuario:\n            continue\n        if accion == 'clic':\n            clics[usuario] = t\n        elif accion == 'login' and usuario in clics:\n            diferencia = t - clics[usuario]\n            if diferencia >= 0 and diferencia <= 60:\n                comprometidos[usuario] = True\n    lista_comprometidos = []\n    for usuario in comprometidos:\n        lista_comprometidos.append(usuario)\n    alteradas = []\n    for evidencia in evidencias:\n        if not isinstance(evidencia, dict):\n            continue\n        identificador = evidencia.get('id')\n        contenido = evidencia.get('contenido')\n        guardado = evidencia.get('hash')\n        if not isinstance(identificador, str) or not isinstance(contenido, str):\n            continue\n        if not isinstance(guardado, str) or guardado != hash_didactico(contenido):\n            alteradas.append(identificador)\n    return {'correos_riesgo': riesgosos, 'comprometidos': sorted(lista_comprometidos), 'alteradas': sorted(alteradas)}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Incident response",
+      "paginas": "",
+      "por_que": "Revisar un incidente simulado y escribir un informe basado en la evidencia disponible es exactamente este jefe.",
+      "cita": null
+    },
+    {
+      "obra": "CyberDefenders",
+      "capitulo": "Lab de phishing / DFIR (requiere cuenta)",
+      "paginas": "",
+      "por_que": "Casos reales donde correo, accesos y artefactos se correlacionan.",
+      "cita": null
+    },
+    {
+      "obra": "Blue Team Labs Online",
+      "capitulo": "Investigaciones de Security Ops (registro gratuito)",
+      "paginas": "",
+      "por_que": "El flujo del analista: hipótesis, evidencia, conclusión.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Logs, monitoreo y alertas: la materia prima de la investigación.",
+      "cita": null
+    }
+  ]
+}

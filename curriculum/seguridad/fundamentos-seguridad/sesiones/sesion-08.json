@@ -1,0 +1,148 @@
+{
+  "id": "seg-sesion-08",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 02",
+  "titulo": "Cadena de evidencia: huellas, integridad y línea de tiempo",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Designing Data-Intensive Applications (Martin Kleppmann)"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué hace un login exitoso con los fallos acumulados de un usuario?",
+    "opciones": [
+      "Los reinicia: la credencial ya funcionó",
+      "Los duplica",
+      "Los ordena alfabéticamente",
+      "No cambia nada"
+    ],
+    "correcta": 0,
+    "explicacion": "Un éxito indica que la credencial era válida: los fallos anteriores dejan de describir el ataque en curso."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Evidencia es lo que puedes demostrar",
+        "texto": "Un archivo sospechoso no es evidencia hasta que tienes su huella, su origen y quién lo tocó. La cadena de custodia registra cada transferencia; la huella (hash) demuestra que el contenido no cambió desde que se capturó."
+      },
+      {
+        "titulo": "La huella es un sello, no un candado",
+        "texto": "El hash no protege el archivo: permite detectar si cambió. Si un analista lo edita sin dejar rastro del cambio, la huella ya no coincide y la evidencia queda inválida. Por eso se trabaja sobre copias y se documenta cada paso."
+      },
+      {
+        "titulo": "Duplicados y ausencias también son hallazgos",
+        "texto": "Dos registros con el mismo id, o uno sin hash, no son detalles de formato: rompen la trazabilidad. Un informe que los esconde no es un informe, es una impresión de que todo está bien."
+      },
+      {
+        "titulo": "La línea de tiempo reconstruye",
+        "texto": "Ordenar los eventos por instante (y por id en el empate) convierte datos dispersos en una historia reproducible: qué ocurrió antes, qué después. Sin orden, cualquier hipótesis es igual de plausible y ninguna es comprobable."
+      }
+    ],
+    "modelo_mental": "Capturar → huella → preservar → documentar → reconstruir la línea de tiempo. Si no puedes demostrar que no cambió, no es evidencia.",
+    "invariantes": [
+      "Cada pieza tiene un id único y una huella verificable.",
+      "Una huella ausente es un hallazgo, no un detalle.",
+      "Un id duplicado se informa una vez.",
+      "La línea de tiempo es determinista: mismo orden para los mismos datos.",
+      "La evidencia original no se modifica."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Cadena de custodia de evidencia digital'><rect x='15' y='50' width='95' height='48' rx='5' fill='#2B6CB0'/><text x='62' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>captura</text><rect x='135' y='50' width='95' height='48' rx='5' fill='#58498C'/><text x='182' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>huella</text><text x='182' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>SHA → sello</text><rect x='255' y='50' width='95' height='48' rx='5' fill='#C98A18'/><text x='302' y='70' text-anchor='middle' fill='#1E2028' font-size='10'>preservar</text><text x='302' y='85' text-anchor='middle' fill='#1E2028' font-size='9'>copias, custodia</text><rect x='375' y='50' width='130' height='48' rx='5' fill='#287D56'/><text x='440' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>reconstruir</text><text x='440' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>línea de tiempo</text><line x1='110' y1='74' x2='135' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='230' y1='74' x2='255' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='350' y1='74' x2='375' y2='74' stroke='#3A3D4A' stroke-width='2'/><text x='15' y='130' fill='#C9443E' font-size='10'>hash distinto = alterada · hash ausente = sin sellar · id repetido = duplicada</text></svg>",
+    "casos_borde": [
+      "Contenido con acentos: la huella depende de la codificación del texto recibido.",
+      "Hash presente pero vacío: cuenta como sin hash.",
+      "Id repetido: solo la primera aparición se audita; el resto se informa como duplicado.",
+      "Eventos con el mismo instante: desempata el id.",
+      "Entrada que no es lista: error de contrato, no resultado vacío."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Recorrer conservando el orden",
+        "explicacion": "Cada categoría conserva el orden de aparición del original: el informe debe poder compararse con la evidencia.",
+        "codigo": "for pieza in evidencias:\n    identificador = pieza.get('id')\n    # clasificar en una lista u otra"
+      },
+      {
+        "titulo": "Paso 2 · Detectar duplicados antes de clasificar",
+        "explicacion": "Un id ya visto no se vuelve a auditar: va a duplicadas y se continúa.",
+        "codigo": "if identificador in vistos:\n    duplicadas.append(identificador)\n    continue\nvistos[identificador] = True"
+      },
+      {
+        "titulo": "Paso 3 · Comparar la huella",
+        "explicacion": "Sin hash no hay sello; con hash distinto hay alteración; con hash igual, la pieza es válida.",
+        "codigo": "guardado = pieza.get('hash')\nif not isinstance(guardado, str) or not guardado:\n    sin_hash.append(identificador)\nelif guardado != hash_didactico(pieza.get('contenido', '')):\n    alteradas.append(identificador)\nelse:\n    validas.append(identificador)"
+      },
+      {
+        "titulo": "Paso 4 · Ordenar la línea de tiempo con tuplas",
+        "explicacion": "La tupla (instante, id, fuente) ordena por instante y desempata por id; el texto se arma al final.",
+        "codigo": "claves = []\nfor evento in eventos:\n    claves.append((evento['t'], evento['id'], evento['fuente']))\nclaves = sorted(claves)\nlinea = []\nfor t, ident, fuente in claves:\n    linea.append(str(t) + ' · ' + ident + ' · ' + fuente)"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Usa el hash_didactico de la plantilla. Implementa auditar_evidencia(evidencias): cada pieza es {'id', 'contenido', 'hash'}. Si id no es texto no vacío o contenido no es texto, cuenta como inválida. Un id repetido va a duplicadas (una vez) y no se audita. Si hash falta, no es texto o está vacío: sin_hash. Si no coincide con hash_didactico(contenido): alteradas. Si coincide: validas. Devuelve {'validas', 'alteradas', 'sin_hash', 'duplicadas', 'invalidas'} conservando el orden de aparición. Implementa linea_de_tiempo(eventos): cada evento {'t': int, 'id': str, 'fuente': str}; ignora los inválidos (t no entero o bool, id vacío) y devuelve las cadenas 't · id · fuente' ordenadas por t y luego id. Lanza ValueError si evidencias o eventos no son listas.",
+    "plantilla_codigo": "def hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef auditar_evidencia(evidencias):\n    \"\"\"Clasifica la integridad de cada pieza de evidencia.\"\"\"\n    pass\n\n\ndef linea_de_tiempo(eventos):\n    \"\"\"Reconstruye el orden de los eventos.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "huella = hash_didactico('registro original')\nevidencias = [{'id': 'e1', 'contenido': 'registro original', 'hash': huella}, {'id': 'e2', 'contenido': 'registro original', 'hash': 'otra'}, {'id': 'e3', 'contenido': 'x'}]\nr = auditar_evidencia(evidencias)\nassert r['validas'] == ['e1'], \"Solo la huella coincidente es válida\"\nassert r['alteradas'] == ['e2'], \"Hash distinto = alterada\"\nassert r['sin_hash'] == ['e3'], \"Sin hash no se puede demostrar\"",
+      "evidencias = [{'id': 'e1', 'contenido': 'a', 'hash': hash_didactico('a')}, {'id': 'e1', 'contenido': 'b', 'hash': hash_didactico('b')}]\nr = auditar_evidencia(evidencias)\nassert r['validas'] == ['e1'], \"La primera se audita\"\nassert r['duplicadas'] == ['e1'], \"La segunda se informa una vez\"",
+      "evidencias = [{'id': '', 'contenido': 'a', 'hash': 'x'}, {'id': 'e1', 'contenido': 5, 'hash': 'x'}, 'roto']\nr = auditar_evidencia(evidencias)\nassert r['invalidas'] == 3, \"Tres piezas inválidas\"\nassert r['validas'] == [] and r['alteradas'] == []",
+      "eventos = [{'t': 20, 'id': 'b', 'fuente': 'auth'}, {'t': 10, 'id': 'z', 'fuente': 'web'}, {'t': 10, 'id': 'a', 'fuente': 'web'}]\nassert linea_de_tiempo(eventos) == ['10 · a · web', '10 · z · web', '20 · b · auth'], \"Ordena por t y desempata por id\"",
+      "eventos = [{'t': '10', 'id': 'a', 'fuente': 'x'}, {'t': True, 'id': 'b', 'fuente': 'x'}, {'t': 5, 'id': '', 'fuente': 'x'}, {'t': 5, 'id': 'ok', 'fuente': 'y'}]\nassert linea_de_tiempo(eventos) == ['5 · ok · y'], \"Solo el evento válido sobrevive\"",
+      "evidencias = [{'id': 'e1', 'contenido': 'a', 'hash': hash_didactico('a')}]\ncopia = [{'id': 'e1', 'contenido': 'a', 'hash': hash_didactico('a')}]\nauditar_evidencia(evidencias)\nassert evidencias == copia, \"No muta la evidencia\"\ntry:\n    auditar_evidencia(None)\n    raise AssertionError('tipo inválido')\nexcept ValueError:\n    pass\ntry:\n    linea_de_tiempo(None)\n    raise AssertionError('tipo inválido')\nexcept ValueError:\n    pass"
+    ],
+    "pistas": [
+      "Lleva un dict de ids vistos para detectar duplicados.",
+      "Valida id y contenido antes de mirar el hash.",
+      "Construye tuplas (t, id, fuente) y usa sorted; luego formatea.",
+      "No modifiques la evidencia: solo lee campos y produce listas nuevas."
+    ],
+    "bug_hunt": {
+      "codigo": "def auditar(evidencias):\n    validas = []\n    for pieza in evidencias:\n        if pieza.get('hash'):\n            validas.append(pieza['id'])\n    return validas",
+      "pregunta": "¿Por qué esta auditoría no demuestra integridad?",
+      "opciones": [
+        "Solo comprueba que exista un hash: nunca lo recalcula ni lo compara con el contenido",
+        "No ordena la lista de ids",
+        "No admite más de una pieza",
+        "Debería devolver un diccionario"
+      ],
+      "correcta": 0,
+      "explicacion": "Un hash presente puede ser de otro contenido o estar inventado. La integridad exige recalcular la huella del contenido y comparar, además de detectar duplicados y ausencias."
+    },
+    "solucion_razonada": {
+      "explicacion": "La auditoría es un clasificador determinista sobre tres preguntas: ¿es una pieza válida?, ¿es única?, ¿su sello coincide con el contenido? La línea de tiempo reutiliza el orden lexicográfico de tuplas para ser reproducible. Ninguna operación modifica la evidencia.",
+      "codigo": "def hash_didactico(texto):\n    valor = 7\n    for caracter in texto:\n        valor = (valor * 31 + ord(caracter)) % 1000003\n    return str(valor)\n\n\ndef auditar_evidencia(evidencias):\n    if not isinstance(evidencias, list):\n        raise ValueError('evidencias debe ser lista')\n    validas = []\n    alteradas = []\n    sin_hash = []\n    duplicadas = []\n    invalidas = 0\n    vistos = {}\n    for pieza in evidencias:\n        if not isinstance(pieza, dict):\n            invalidas = invalidas + 1\n            continue\n        identificador = pieza.get('id')\n        contenido = pieza.get('contenido')\n        if not isinstance(identificador, str) or not identificador or not isinstance(contenido, str):\n            invalidas = invalidas + 1\n            continue\n        if identificador in vistos:\n            duplicadas.append(identificador)\n            continue\n        vistos[identificador] = True\n        guardado = pieza.get('hash')\n        if not isinstance(guardado, str) or not guardado:\n            sin_hash.append(identificador)\n        elif guardado != hash_didactico(contenido):\n            alteradas.append(identificador)\n        else:\n            validas.append(identificador)\n    return {'validas': validas, 'alteradas': alteradas, 'sin_hash': sin_hash, 'duplicadas': duplicadas, 'invalidas': invalidas}\n\n\ndef linea_de_tiempo(eventos):\n    if not isinstance(eventos, list):\n        raise ValueError('eventos debe ser lista')\n    claves = []\n    for evento in eventos:\n        if not isinstance(evento, dict):\n            continue\n        t = evento.get('t')\n        ident = evento.get('id')\n        fuente = evento.get('fuente')\n        if isinstance(t, bool) or not isinstance(t, int):\n            continue\n        if not isinstance(ident, str) or not ident:\n            continue\n        if not isinstance(fuente, str):\n            fuente = ''\n        claves.append((t, ident, fuente))\n    claves = sorted(claves)\n    linea = []\n    for t, ident, fuente in claves:\n        linea.append(str(t) + ' · ' + ident + ' · ' + fuente)\n    return linea"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Algoritmos SHA y verificación de contenido",
+      "paginas": "215-216",
+      "por_que": "Por qué una huella detecta cambios y no se puede revertir al contenido original.",
+      "cita": "you can convert a password to a hash, but not vice versa."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Linux Real / Ciberseguridad · System auditing",
+      "paginas": "",
+      "por_que": "Leer eventos de auditoría y registros de integridad es exactamente esta cadena de evidencia.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Logs y monitoreo: de dónde salen las piezas que luego se auditan.",
+      "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 1 · Reliability",
+      "paginas": "",
+      "por_que": "El marco para distinguir un fallo de un dato corrupto y por qué la evidencia importa.",
+      "cita": null
+    }
+  ]
+}

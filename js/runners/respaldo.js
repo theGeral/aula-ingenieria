@@ -10,6 +10,7 @@ const Respaldo = (() => {
 const __salida = [];
 const pyStr = (x) => x === null || x === undefined ? "None"
   : x === true ? "True" : x === false ? "False"
+  : x instanceof Error ? String(x.message)
   : Array.isArray(x) ? "[" + x.map(pyStr).join(", ") + "]"
   : typeof x === "object" ? "{" + Object.entries(x).map(([k, v]) => pyStr(k) + ": " + pyStr(v)).join(", ") + "}"
   : String(x);
@@ -200,7 +201,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     s = s.replace(/\bTrue\b/g, "true").replace(/\bFalse\b/g, "false").replace(/\bNone\b/g, "null");
 
     // lógicos (not simple conserva la verdad de Python: [] y {} son falsos)
-    s = s.replace(/\bnot\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*\(\)?)*)(?![\w.(])/g, "!pyTruthy($1)");
+    s = s.replace(/\bnot\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*(?:\((?:[^()]|\([^()]*\))*\))?)*)(?![\w.(])/g, "!pyTruthy($1)");
     s = s.replace(/\band\b/g, "&&").replace(/\bor\b/g, "||").replace(/\bnot\b/g, "!");
 
     // isinstance completa antes de tocar funciones
@@ -220,6 +221,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
 
     // métodos de cadenas y listas
     s = s.replace(/\.append\(/g, ".push(")
+      .replace(/\.replace\(/g, ".replaceAll(")
       .replace(/\.strip\(\)/g, ".trim()")
       .replace(/\.upper\(\)/g, ".toUpperCase()")
       .replace(/\.lower\(\)/g, ".toLowerCase()")
@@ -231,7 +233,7 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     s = s.replace(/([\w.\[\]]+)\.items\(\)/g, "pyItems($1)")
       .replace(/([\w.\[\]]+)\.keys\(\)/g, "Object.keys($1)")
       .replace(/([\w.\[\]]+)\.values\(\)/g, "Object.values($1)")
-      .replace(/([\w.\[\]]+)\.get\(/g, "pyGet($1, ")
+      .replace(/([\w.]+(?:\[[^\]]*\])*)\.get\(/g, "pyGet($1, ")
       .replace(/([\w.\[\]]+)\.setdefault\(/g, "pySetDefault($1, ")
       .replace(/([\w.\[\]]+)\.count\(/g, "pyCount($1, ");
 
@@ -259,11 +261,35 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     return s;
   }
 
+  function dividirTupla(expresion) {
+    const partes = [];
+    let profundidad = 0;
+    let comilla = null;
+    let inicio = 0;
+    for (let i = 0; i < expresion.length; i++) {
+      const c = expresion[i];
+      if (comilla) {
+        if (c === "\\") { i++; continue; }
+        if (c === comilla) comilla = null;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") comilla = c;
+      else if ("([{".includes(c)) profundidad++;
+      else if (")]}".includes(c)) profundidad--;
+      else if (c === "," && profundidad === 0) {
+        partes.push(expresion.slice(inicio, i).trim());
+        inicio = i + 1;
+      }
+    }
+    partes.push(expresion.slice(inicio).trim());
+    return partes.filter((p) => p.length);
+  }
+
   function traducirCondicion(cond) {
     let s = String(cond);
     // "in" / "not in": el operando izquierdo puede ser una cadena con paréntesis.
-    s = s.replace(/([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')\s+not\s+in\s+([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')/g, "!pyIn($1, $2)");
-    s = s.replace(/([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')\s+in\s+([A-Za-z_][\w.\[\]()]*|"[^"]*"|'[^']*')/g, "pyIn($1, $2)");
+    s = s.replace(/([A-Za-z_][\w.()]*(?:\[[^\]]*\])*|"[^"]*"|'[^']*')\s+not\s+in\s+([A-Za-z_][\w.()]*(?:\[[^\]]*\])*|"[^"]*"|'[^']*')/g, "!pyIn($1, $2)");
+    s = s.replace(/([A-Za-z_][\w.()]*(?:\[[^\]]*\])*|"[^"]*"|'[^']*')\s+in\s+([A-Za-z_][\w.()]*(?:\[[^\]]*\])*|"[^"]*"|'[^']*')/g, "pyIn($1, $2)");
     return `pyTruthy(${traducirExpresion(s)})`;
   }
 
@@ -396,7 +422,12 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
           .map((p) => {
             const sinTipo = p.split(":")[0].trim();
             const [base, ...resto] = sinTipo.split("=");
-            return resto.length ? `${base.trim()} = ${resto.join("=").trim()}` : base.trim();
+            if (!resto.length) return base.trim();
+            const valor = resto.join("=").trim()
+              .replace(/\bNone\b/g, "null")
+              .replace(/\bTrue\b/g, "true")
+              .replace(/\bFalse\b/g, "false");
+            return `${base.trim()} = ${valor}`;
           });
         salida.push(`function ${nombre}(${parametros.join(", ")}) {`);
         pila.push({ sangria, tipo: "def" });
@@ -452,7 +483,12 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
 
       // return
       if ((m = texto.match(/^return\b\s*(.*)$/))) {
-        salida.push(m[1] ? `return ${traducirExpresion(m[1])};` : "return;");
+        if (!m[1]) {
+          salida.push("return;");
+        } else {
+          const partes = dividirTupla(m[1]);
+          salida.push(partes.length > 1 ? `return [${partes.map((p) => traducirExpresion(p)).join(", ")}];` : `return ${traducirExpresion(m[1])};`);
+        }
         continue;
       }
 

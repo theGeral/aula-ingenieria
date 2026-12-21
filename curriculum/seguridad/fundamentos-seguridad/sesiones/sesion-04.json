@@ -1,0 +1,135 @@
+{
+  "id": "seg-sesion-04",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 01",
+  "titulo": "Validación de entrada y de salida: allowlists y errores por campo",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué comparación evita filtrar el prefijo correcto de un hash?",
+    "opciones": [
+      "La de tiempo constante, que recorre toda la cadena",
+      "La que usa ==",
+      "La que compara solo longitudes",
+      "La que convierte el hash a entero"
+    ],
+    "correcta": 0,
+    "explicacion": "== puede cortar en el primer carácter distinto; el tiempo constante siempre recorre la entrada completa."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Todo dato externo es sospechoso",
+        "texto": "El navegador, un archivo, otra API o el usuario pueden enviar cualquier cosa. La frontera normaliza (strip, minúsculas, tipos) y luego valida contra una allowlist: una lista explícita de lo permitido. La blacklist de lo prohibido siempre se queda corta."
+      },
+      {
+        "titulo": "Validar la entrada no es escapar la salida",
+        "texto": "Validar decide si el dato es aceptable (un correo con forma correcta). Escapar hace seguro un dato aceptable en el contexto donde se muestra (HTML, atributo, URL). Son dos defensas distintas: una no sustituye a la otra."
+      },
+      {
+        "titulo": "Errores por campo, no un booleano mudo",
+        "texto": "Un 'False' no dice qué arreglar. Devolver {campo: mensaje} permite mostrar el error junto al campo, probarlo y corregirlo. El mensaje forma parte del contrato."
+      },
+      {
+        "titulo": "La interfaz no es un control",
+        "texto": "Un formulario con campos deshabilitados es comodidad, no seguridad: el cliente puede enviar lo que quiera. La validación que cuenta sucede en el servidor, aunque también se repita en el navegador por experiencia."
+      }
+    ],
+    "modelo_mental": "Frontera: normalizar → allowlist → limpio o error por campo. Después, escapar en cada contexto de salida.",
+    "invariantes": [
+      "Todo campo externo se valida antes de usarse.",
+      "La allowlist decide, no la lista de prohibidos.",
+      "Se normaliza antes de comparar.",
+      "Cada error nombra el campo y el problema.",
+      "Los datos de entrada no se mutan."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Frontera de validación de entrada y escape de salida'><rect x='15' y='50' width='100' height='48' rx='6' fill='#2B6CB0'/><text x='65' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>dato externo</text><text x='65' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>usuario, API, archivo</text><rect x='140' y='50' width='100' height='48' rx='6' fill='#58498C'/><text x='190' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>normalizar</text><text x='190' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>strip, lower, int</text><rect x='265' y='50' width='100' height='48' rx='6' fill='#C98A18'/><text x='315' y='70' text-anchor='middle' fill='#1E2028' font-size='10'>allowlist</text><text x='315' y='85' text-anchor='middle' fill='#1E2028' font-size='9'>explícita</text><rect x='390' y='20' width='115' height='40' rx='5' fill='#287D56'/><text x='447' y='45' text-anchor='middle' fill='#FAF8F5' font-size='10'>limpio</text><rect x='390' y='90' width='115' height='40' rx='5' fill='#C9443E'/><text x='447' y='115' text-anchor='middle' fill='#FAF8F5' font-size='10'>error por campo</text><line x1='115' y1='74' x2='140' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='240' y1='74' x2='265' y2='74' stroke='#3A3D4A' stroke-width='2'/><line x1='365' y1='66' x2='390' y2='45' stroke='#287D56' stroke-width='2'/><line x1='365' y1='82' x2='390' y2='105' stroke='#C9443E' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Campo ausente: no es lo mismo que campo vacío, pero ambos se rechazan con mensaje.",
+      "Tipo equivocado: 20 y '20' no son la misma edad; True es int en Python y no debe pasar.",
+      "Correo con mayúsculas o espacios extremos: se normaliza antes de validar.",
+      "Texto muy corto o muy largo: los límites también son contrato.",
+      "Rol válido para otra organización: la allowlist es de este sistema."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Validar la forma de la función",
+        "explicacion": "Si el argumento no es del tipo esperado, es un error del programador: ValueError. Si es un dato del usuario, se acumula un error por campo.",
+        "codigo": "if not isinstance(datos, dict) or not isinstance(roles_permitidos, list):\n    raise ValueError(\"datos debe ser dict y roles_permitidos lista\")"
+      },
+      {
+        "titulo": "Paso 2 · Normalizar y acumular",
+        "explicacion": "No se corta en el primer error: se recogen todos para que el usuario corrija de una vez.",
+        "codigo": "errores = {}\nnombre = datos.get(\"nombre\")\nif not isinstance(nombre, str) or not nombre.strip():\n    errores[\"nombre\"] = \"nombre obligatorio\""
+      },
+      {
+        "titulo": "Paso 3 · Decidir al final",
+        "explicacion": "Solo si no hay errores se construye el objeto limpio. La salida tiene una sola forma: {ok, limpio, errores}.",
+        "codigo": "if errores:\n    return {\"ok\": False, \"limpio\": None, \"errores\": errores}\nreturn {\"ok\": True, \"limpio\": {\"nombre\": limpio}, \"errores\": {}}"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa validar_registro(datos, roles_permitidos): datos puede traer nombre, correo, edad y rol. Devuelve {'ok': bool, 'limpio': dict | None, 'errores': {campo: mensaje}}. Mensajes exactos: 'nombre obligatorio' si no es texto no vacío tras strip; 'nombre fuera de rango' si queda fuera de 2-40; 'correo obligatorio'; 'correo inválido' si tiene espacios, no tiene exactamente un '@', alguna parte vacía o el dominio no tiene punto; 'edad obligatoria' si no es int o es bool; 'edad fuera de rango' si no está entre 13 y 120; 'rol obligatorio'; 'rol no permitido' si no está en la lista. Si todo es válido, limpio lleva nombre con strip, correo en minúsculas, edad y rol con strip. Si hay algún error, limpio es None. Lanza ValueError si datos no es dict o roles_permitidos no es lista. No muta datos.",
+    "plantilla_codigo": "def validar_registro(datos, roles_permitidos):\n    \"\"\"Valida y normaliza un registro de usuario.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "r = validar_registro({'nombre': ' Ana ', 'correo': 'Ana@Mail.COM', 'edad': 20, 'rol': 'alumno'}, ['alumno', 'docente'])\nassert r['ok'] is True, \"El registro válido pasa\"\nassert r['limpio'] == {'nombre': 'Ana', 'correo': 'ana@mail.com', 'edad': 20, 'rol': 'alumno'}, \"Normaliza cada campo\"\nassert r['errores'] == {}, \"Sin errores\"",
+      "r = validar_registro({}, ['alumno'])\nassert r['ok'] is False, \"Un registro vacío no pasa\"\nassert r['limpio'] is None, \"No hay objeto limpio\"\nassert r['errores'] == {'nombre': 'nombre obligatorio', 'correo': 'correo obligatorio', 'edad': 'edad obligatoria', 'rol': 'rol obligatorio'}, \"Acumula un error por campo\"",
+      "r = validar_registro({'nombre': 5, 'correo': 'sin arroba', 'edad': True, 'rol': 7}, ['alumno'])\nassert r['errores']['nombre'] == 'nombre obligatorio', \"El nombre debe ser texto\"\nassert r['errores']['correo'] == 'correo inválido', \"El correo con espacio no vale\"\nassert r['errores']['edad'] == 'edad obligatoria', \"True no es una edad\"\nassert r['errores']['rol'] == 'rol obligatorio', \"El rol debe ser texto\"",
+      "for correo in ['a@b', 'a@@b.co', 'a b@c.co', '@b.co', 'a@']:\n    r = validar_registro({'nombre': 'Ana', 'correo': correo, 'edad': 20, 'rol': 'alumno'}, ['alumno'])\n    assert r['errores'].get('correo') == 'correo inválido', 'Correo inválido: ' + correo",
+      "r = validar_registro({'nombre': 'A', 'correo': 'a@b.co', 'edad': 12, 'rol': 'alumno'}, ['alumno'])\nassert r['errores']['nombre'] == 'nombre fuera de rango', \"Un nombre de 1 carácter no vale\"\nassert r['errores']['edad'] == 'edad fuera de rango', \"12 años está fuera\"\nassert validar_registro({'nombre': 'Ana', 'correo': 'a@b.co', 'edad': 120, 'rol': 'alumno'}, ['alumno'])['ok'] is True, \"120 es el límite válido\"\nr2 = validar_registro({'nombre': 'Ana', 'correo': 'a@b.co', 'edad': 121, 'rol': 'alumno'}, ['alumno'])\nassert 'edad' in r2['errores'], \"121 está fuera\"",
+      "datos = {'nombre': 'Ana', 'correo': 'a@b.co', 'edad': 20, 'rol': 'ajeno'}\ncopia = {'nombre': 'Ana', 'correo': 'a@b.co', 'edad': 20, 'rol': 'ajeno'}\nr = validar_registro(datos, ['alumno'])\nassert r['errores']['rol'] == 'rol no permitido', \"El rol no está en la allowlist\"\nassert datos == copia, \"No muta la entrada\"\nfor malos in [(None, []), ({}, None)]:\n    try:\n        validar_registro(malos[0], malos[1])\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Empieza validando el tipo de los dos argumentos.",
+      "Usa datos.get(campo) para no depender de que exista.",
+      "Normaliza con strip y lower antes de comparar o medir.",
+      "Acumula en un dict de errores y decide al final."
+    ],
+    "bug_hunt": {
+      "codigo": "def validar(datos):\n    if \"<script>\" in datos[\"nombre\"]:\n        return False\n    return True",
+      "pregunta": "¿Por qué esta validación da una falsa sensación de seguridad?",
+      "opciones": [
+        "Es una blacklist de una sola forma conocida: cualquier otra variante pasa, y además asume que las claves existen sin normalizar",
+        "Comprueba demasiado y rechaza nombres válidos siempre",
+        "No usa expresiones regulares",
+        "El operador in no funciona con cadenas"
+      ],
+      "correcta": 0,
+      "explicacion": "Bloquear '<script>' no cubre atributos, mayúsculas, entidades ni otros contextos. Se valida con allowlist y se escapa en la salida; además datos['nombre'] puede no existir."
+    },
+    "solucion_razonada": {
+      "explicacion": "La frontera normaliza y valida campo por campo con allowlists explícitas, acumulando errores en lugar de cortar en el primero. Solo construye el objeto limpio cuando todo pasó. Validar aquí y escapar al mostrar son capas distintas y complementarias.",
+      "codigo": "def validar_registro(datos, roles_permitidos):\n    if not isinstance(datos, dict) or not isinstance(roles_permitidos, list):\n        raise ValueError('datos debe ser dict y roles_permitidos lista')\n    errores = {}\n    nombre = datos.get('nombre')\n    limpio_nombre = None\n    if not isinstance(nombre, str) or not nombre.strip():\n        errores['nombre'] = 'nombre obligatorio'\n    else:\n        limpio_nombre = nombre.strip()\n        if len(limpio_nombre) < 2 or len(limpio_nombre) > 40:\n            errores['nombre'] = 'nombre fuera de rango'\n    correo = datos.get('correo')\n    limpio_correo = None\n    if not isinstance(correo, str) or not correo.strip():\n        errores['correo'] = 'correo obligatorio'\n    else:\n        limpio_correo = correo.strip().lower()\n        if ' ' in limpio_correo or limpio_correo.count('@') != 1:\n            errores['correo'] = 'correo inválido'\n        else:\n            usuario, dominio = limpio_correo.split('@')\n            if not usuario or not dominio or '.' not in dominio:\n                errores['correo'] = 'correo inválido'\n    edad = datos.get('edad')\n    if isinstance(edad, bool) or not isinstance(edad, int):\n        errores['edad'] = 'edad obligatoria'\n    elif edad < 13 or edad > 120:\n        errores['edad'] = 'edad fuera de rango'\n    rol = datos.get('rol')\n    limpio_rol = None\n    if not isinstance(rol, str) or not rol.strip():\n        errores['rol'] = 'rol obligatorio'\n    else:\n        limpio_rol = rol.strip()\n        if limpio_rol not in roles_permitidos:\n            errores['rol'] = 'rol no permitido'\n    if errores:\n        return {'ok': False, 'limpio': None, 'errores': errores}\n    return {'ok': True, 'limpio': {'nombre': limpio_nombre, 'correo': limpio_correo, 'edad': edad, 'rol': limpio_rol}, 'errores': {}}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Best Practices in API Design",
+      "paginas": "270-271",
+      "por_que": "Contratos consistentes y predecibles: la validación es parte de la interfaz que prometes.",
+      "cita": "Well-designed APIs behave consistently, are predictable, and grow without friction."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Seguridad web",
+      "paginas": "",
+      "por_que": "La ruta en español para practicar validación, sesiones y autorización en labs.",
+      "cita": null
+    },
+    {
+      "obra": "Clean Architecture",
+      "capitulo": "Límites y formato de los datos que cruzan",
+      "paginas": "",
+      "por_que": "Por qué cada frontera decide el formato que acepta y no confía en el externo.",
+      "cita": null
+    }
+  ]
+}

@@ -15,6 +15,30 @@
       ],
       "jefe": "seg-jefe-01",
       "examen": "seg-examen-01"
+    },
+    {
+      "numero": 2,
+      "titulo": "Seguridad web aplicada: validar, escapar y autorizar",
+      "enfoque": "Validación de entrada y salida, inyección (SQL y comandos), XSS, cookies y tokens, defensa en profundidad.",
+      "fases": [
+        "seg-sesion-04",
+        "seg-sesion-05",
+        "seg-sesion-06"
+      ],
+      "jefe": "seg-jefe-02",
+      "examen": "seg-examen-02"
+    },
+    {
+      "numero": 3,
+      "titulo": "Blue team: detección, evidencia y respuesta",
+      "enfoque": "Análisis de logs, detección de fuerza bruta, cadena de evidencia, triage de phishing y línea de tiempo.",
+      "fases": [
+        "seg-sesion-07",
+        "seg-sesion-08",
+        "seg-sesion-09"
+      ],
+      "jefe": "seg-jefe-03",
+      "examen": "seg-examen-03"
     }
   ],
   "fases": [
@@ -77,6 +101,126 @@
       "disponible": true,
       "resumen": "Sesión firmada: integridad, expiración y autorización.",
       "numero": 5
+    },
+    {
+      "numero": 6,
+      "id": "seg-sesion-04",
+      "mundo": 2,
+      "etiqueta": "2-1",
+      "tipo": "sesion",
+      "titulo": "Validación de entrada y de salida: allowlists y errores por campo",
+      "motor": "python",
+      "archivo": "sesiones/sesion-04.json",
+      "disponible": true,
+      "resumen": "La frontera decide qué entra y cómo sale."
+    },
+    {
+      "numero": 7,
+      "id": "seg-sesion-05",
+      "mundo": 2,
+      "etiqueta": "2-2",
+      "tipo": "sesion",
+      "titulo": "Inyección: consultas parametrizadas y comandos sin shell",
+      "motor": "python",
+      "archivo": "sesiones/sesion-05.json",
+      "disponible": true,
+      "resumen": "El dato nunca debe convertirse en sintaxis."
+    },
+    {
+      "numero": 8,
+      "id": "seg-sesion-06",
+      "mundo": 2,
+      "etiqueta": "2-3",
+      "tipo": "sesion",
+      "titulo": "XSS, cookies y tokens: escapar por contexto",
+      "motor": "python",
+      "archivo": "sesiones/sesion-06.json",
+      "disponible": true,
+      "resumen": "El navegador también es una frontera."
+    },
+    {
+      "numero": 9,
+      "id": "seg-jefe-02",
+      "mundo": 2,
+      "etiqueta": "2-J",
+      "tipo": "jefe",
+      "titulo": "Jefe de Mundo 2 · Foro de notas seguro de punta a punta",
+      "motor": "python",
+      "archivo": "sesiones/jefe-02.json",
+      "disponible": true,
+      "resumen": "Validar, autorizar, escapar y persistir sin agujeros."
+    },
+    {
+      "numero": 10,
+      "id": "seg-examen-02",
+      "mundo": 2,
+      "etiqueta": "2-E",
+      "tipo": "examen",
+      "titulo": "Examen del Mundo 2 · Certificación integradora",
+      "motor": "python",
+      "archivo": "sesiones/examen-02.json",
+      "disponible": true,
+      "resumen": "Un endpoint HTTP seguro, sin pistas."
+    },
+    {
+      "numero": 11,
+      "id": "seg-sesion-07",
+      "mundo": 3,
+      "etiqueta": "3-1",
+      "tipo": "sesion",
+      "titulo": "Logs de autenticación y detección de fuerza bruta",
+      "motor": "python",
+      "archivo": "sesiones/sesion-07.json",
+      "disponible": true,
+      "resumen": "La ventana deslizante como detector."
+    },
+    {
+      "numero": 12,
+      "id": "seg-sesion-08",
+      "mundo": 3,
+      "etiqueta": "3-2",
+      "tipo": "sesion",
+      "titulo": "Cadena de evidencia: huellas, integridad y línea de tiempo",
+      "motor": "python",
+      "archivo": "sesiones/sesion-08.json",
+      "disponible": true,
+      "resumen": "Si no puedes demostrar que no cambió, no es evidencia."
+    },
+    {
+      "numero": 13,
+      "id": "seg-sesion-09",
+      "mundo": 3,
+      "etiqueta": "3-3",
+      "tipo": "sesion",
+      "titulo": "Triage de phishing: indicadores sin ejecutar nada",
+      "motor": "python",
+      "archivo": "sesiones/sesion-09.json",
+      "disponible": true,
+      "resumen": "Analizar el correo, jamás el adjunto."
+    },
+    {
+      "numero": 14,
+      "id": "seg-jefe-03",
+      "mundo": 3,
+      "etiqueta": "3-J",
+      "tipo": "jefe",
+      "titulo": "Jefe de Mundo 3 · Investigación de un incidente de phishing",
+      "motor": "python",
+      "archivo": "sesiones/jefe-03.json",
+      "disponible": true,
+      "resumen": "Correlaciona correo, accesos y evidencia."
+    },
+    {
+      "numero": 15,
+      "id": "seg-examen-03",
+      "mundo": 3,
+      "etiqueta": "3-E",
+      "tipo": "examen",
+      "titulo": "Examen del Mundo 3 · Certificación integradora",
+      "motor": "python",
+      "archivo": "sesiones/examen-03.json",
+      "disponible": true,
+      "resumen": "Reconstruir el incidente con evidencia."
     }
   ]
 }

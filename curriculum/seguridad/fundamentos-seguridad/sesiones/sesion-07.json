@@ -1,0 +1,153 @@
+{
+  "id": "seg-sesion-07",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 01",
+  "titulo": "Logs de autenticación y detección de fuerza bruta",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
+    "Violent Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En el mundo anterior: ¿qué atributo de cookie impide que JavaScript la lea?",
+    "opciones": [
+      "HttpOnly",
+      "Secure",
+      "SameSite",
+      "Expires"
+    ],
+    "correcta": 0,
+    "explicacion": "HttpOnly la oculta a document.cookie; Secure exige HTTPS y SameSite limita peticiones cruzadas."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Un log es una secuencia de hechos",
+        "texto": "Cada línea de autenticación registra un instante, un usuario, un resultado y un origen. Leído en orden, cuenta una historia; leído como texto suelto, no dice nada. La detección empieza por parsear ese contrato y descartar lo que no encaja."
+      },
+      {
+        "titulo": "Fuerza bruta es un patrón temporal",
+        "texto": "Muchos fallos del mismo usuario en poco tiempo: la firma clásica. La ventana deslizante compara cada fallo con el instante actual y olvida lo viejo. Un umbral fijo (3, 5) y una ventana (60 s) convierten la sospecha en una decisión reproducible."
+      },
+      {
+        "titulo": "Un éxito puede cerrar la ventana",
+        "texto": "Si el login funcionó, la credencial era válida: los fallos previos ya no describen el ataque en curso. Reiniciar el contador al éxito reduce falsos positivos por un usuario que se equivocó de contraseña y luego entró."
+      },
+      {
+        "titulo": "Agrupar por usuario, no por línea",
+        "texto": "Cien líneas del mismo usuario son un sospechoso, no cien. El informe deduplica y ordena para que dos analistas comparen lo mismo. Y cada alerta lleva datos accionables: usuario, IP, número de intentos y el intervalo."
+      },
+      {
+        "titulo": "Detectar no es castigar",
+        "texto": "Una alerta es una hipótesis con evidencia. Antes de bloquear se confirma: revisa si el usuario estaba de viaje, si hay éxitos tras los fallos y si la IP es compartida. La respuesta proporcional viene después."
+      }
+    ],
+    "modelo_mental": "Parsear → ventana deslizante por usuario → umbral → informe deduplicado y ordenado.",
+    "invariantes": [
+      "Solo las líneas bien formadas cuentan.",
+      "La ventana se mide contra el instante de cada evento.",
+      "Un éxito reinicia los fallos acumulados del usuario.",
+      "Un usuario aparece como sospechoso una sola vez.",
+      "La configuración inválida se rechaza antes de procesar."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Ventana deslizante de fallos de autenticación'><text x='15' y='20' fill='#1E2028' font-size='11'>fallos de ana</text><rect x='15' y='35' width='60' height='26' fill='#FAF8F5' stroke='#C8C2B6'/><text x='45' y='53' text-anchor='middle' fill='#1E2028' font-size='10'>t=10</text><rect x='80' y='35' width='60' height='26' fill='#FAF8F5' stroke='#C8C2B6'/><text x='110' y='53' text-anchor='middle' fill='#1E2028' font-size='10'>t=25</text><rect x='145' y='35' width='60' height='26' fill='#FAF8F5' stroke='#C8C2B6'/><text x='175' y='53' text-anchor='middle' fill='#1E2028' font-size='10'>t=40</text><rect x='210' y='35' width='60' height='26' fill='#C9443E'/><text x='240' y='53' text-anchor='middle' fill='#FAF8F5' font-size='10'>t=170</text><rect x='15' y='90' width='255' height='30' fill='none' stroke='#58498C' stroke-width='3' stroke-dasharray='6 4'/><text x='142' y='110' text-anchor='middle' fill='#58498C' font-size='10'>ventana = 60 s en t=170</text><rect x='330' y='45' width='175' height='50' rx='5' fill='#287D56'/><text x='417' y='65' text-anchor='middle' fill='#FAF8F5' font-size='10'>3 fallos dentro → alerta</text><text x='417' y='82' text-anchor='middle' fill='#FAF8F5' font-size='9'>usuario, IP, 3, 170-170</text><text x='330' y='120' fill='#1E2028' font-size='10'>los de t=10…40 ya no cuentan</text></svg>",
+    "casos_borde": [
+      "Tres fallos separados por más de la ventana: no hay alerta.",
+      "Un éxito entre fallos: se reinicia la cuenta.",
+      "Línea con timestamp no numérico o resultado desconocido: ignorada y contada.",
+      "Cuatro o cinco fallos: la alerta se emite una vez con el conteo del disparo.",
+      "Usuario que aparece con dos IPs: la alerta conserva la IP del fallo que disparó."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Parsear la línea",
+        "explicacion": "Cuatro campos: instante, usuario, resultado, IP. Cualquier otra cosa no se adivina: se ignora y se cuenta.",
+        "codigo": "partes = linea.split()\nif len(partes) != 4:\n    ignoradas = ignoradas + 1\n    continue\ntry:\n    instante = int(partes[0])\nexcept ValueError:\n    ignoradas = ignoradas + 1\n    continue"
+      },
+      {
+        "titulo": "Paso 2 · Purgar la ventana",
+        "explicacion": "Antes de añadir el fallo actual, se conservan solo los fallos cuyo instante está dentro de la ventana.",
+        "codigo": "vigentes = []\nfor dato in fallos.get(usuario, []):\n    if instante - dato[0] < ventana:\n        vigentes.append(dato)\nfallos[usuario] = vigentes"
+      },
+      {
+        "titulo": "Paso 3 · Un éxito reinicia",
+        "explicacion": "Si la credencial funcionó, el historial de fallos deja de describir un ataque en curso.",
+        "codigo": "if resultado == 'exito':\n    fallos[usuario] = []\n    continue"
+      },
+      {
+        "titulo": "Paso 4 · Umbral y deduplicación",
+        "explicacion": "Al alcanzar el máximo se emite la alerta una vez; las siguientes líneas no duplican al usuario.",
+        "codigo": "fallos[usuario].append([instante, ip])\nif len(fallos[usuario]) >= maximo and usuario not in vistos:\n    vistos[usuario] = True\n    sospechosos.append({'usuario': usuario, 'ip': ip, 'intentos': len(fallos[usuario]), 'primera': fallos[usuario][0][0], 'ultima': instante})"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa detectar_fuerza_bruta(lineas, maximo=3, ventana=60): cada línea válida es 'instante usuario resultado ip' con instante entero y resultado 'fallo' o 'exito'. Devuelve {'sospechosos': [{'usuario','ip','intentos','primera','ultima'}], 'ignoradas': int}. Cuenta solo fallos dentro de la ventana (instante actual menos el del fallo menor que ventana); un éxito vacía el historial del usuario. Al llegar a maximo fallos se emite una única alerta con la IP del último fallo, el número de fallos vigentes y el primero/último instante. Ordena los sospechosos por usuario. Las líneas mal formadas se ignoran y se cuentan. Lanza ValueError si maximo o ventana no son enteros positivos o lineas no es lista. No muta lineas.",
+    "plantilla_codigo": "def detectar_fuerza_bruta(lineas, maximo=3, ventana=60):\n    \"\"\"Detecta usuarios con demasiados fallos de login en una ventana.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "lineas = ['10 ana fallo 1.1.1.1', '20 ana fallo 1.1.1.1', '30 ana fallo 1.1.1.1']\nr = detectar_fuerza_bruta(lineas)\nassert r['sospechosos'] == [{'usuario': 'ana', 'ip': '1.1.1.1', 'intentos': 3, 'primera': 10, 'ultima': 30}], \"Tres fallos seguidos alertan\"\nassert r['ignoradas'] == 0",
+      "lineas = ['10 ana fallo 1.1.1.1', '80 ana fallo 1.1.1.1', '150 ana fallo 1.1.1.1']\nassert detectar_fuerza_bruta(lineas)['sospechosos'] == [], \"Separados por más de la ventana no alertan\"",
+      "lineas = ['10 ana fallo 1.1.1.1', '20 ana fallo 1.1.1.1', '25 ana exito 1.1.1.1', '30 ana fallo 1.1.1.1', '40 ana fallo 1.1.1.1']\nassert detectar_fuerza_bruta(lineas)['sospechosos'] == [], \"El éxito reinicia el historial\"",
+      "lineas = ['10 ana fallo 1.1.1.1', '15 rota', '20 luis exito 2.2.2.2', '25 ana fallo 1.1.1.1', '30 ana fallo 1.1.1.1', '35 ana fallo 1.1.1.1', '40 ana fallo 1.1.1.1']\nr = detectar_fuerza_bruta(lineas)\nassert r['ignoradas'] == 1, \"La línea rota se cuenta\"\nassert len(r['sospechosos']) == 1, \"Cuatro fallos producen una sola alerta\"\nassert r['sospechosos'][0]['intentos'] == 3, \"Se registra el disparo, no el total posterior\"",
+      "lineas = ['50 b fallo 9.9.9.9', '10 a fallo 1.1.1.1', '20 a fallo 1.1.1.1', '30 a fallo 1.1.1.1', '60 b fallo 9.9.9.9', '70 b fallo 9.9.9.9']\nr = detectar_fuerza_bruta(lineas, 2, 30)\nusuarios = []\nfor x in r['sospechosos']:\n    usuarios.append(x['usuario'])\nassert usuarios == ['a', 'b'], \"Ordenado por usuario\"\nassert r['sospechosos'][1]['ip'] == '9.9.9.9', \"Conserva la IP del disparo\"",
+      "for malos in [(0, 60), (3, 0), (True, 60)]:\n    try:\n        detectar_fuerza_bruta([], malos[0], malos[1])\n        raise AssertionError('configuración inválida aceptada')\n    except ValueError:\n        pass\nlineas = ['10 a fallo 1.1.1.1']\ncopia = ['10 a fallo 1.1.1.1']\ndetectar_fuerza_bruta(lineas)\nassert lineas == copia, \"No muta la entrada\""
+    ],
+    "pistas": [
+      "Valida la configuración al principio, no dentro del ciclo.",
+      "Convierte el instante dentro de try/except ValueError.",
+      "Reconstruye la lista vigente en vez de borrar elementos uno a uno.",
+      "Usa un dict de vistos para no repetir usuario.",
+      "Ordena al final con sorted sobre una clave simple (por ejemplo, una lista de tuplas usuario-alerta)."
+    ],
+    "bug_hunt": {
+      "codigo": "def sospechosos(lineas):\n    encontrados = []\n    for linea in lineas:\n        usuario, resultado = linea.split()[1], linea.split()[2]\n        if resultado == 'fallo':\n            encontrados.append(usuario)\n    return encontrados",
+      "pregunta": "¿Por qué este detector genera ruido inútil?",
+      "opciones": [
+        "No mide tiempo ni agrupa: 100 fallos repartidos en un mes parecen un ataque, y el mismo usuario aparece 100 veces",
+        "Solo detecta éxitos",
+        "No usa stdin",
+        "Convierte el usuario en número"
+      ],
+      "correcta": 0,
+      "explicacion": "Sin ventana temporal y sin deduplicación, la lista no distingue un ataque de un usuario torpe ni puede priorizarse. La señal es la concentración de fallos en el tiempo."
+    },
+    "solucion_razonada": {
+      "explicacion": "El detector mantiene por usuario una lista de fallos ya purgada a la ventana del instante actual. El éxito la vacía. La alerta se emite la primera vez que el conteo alcanza el umbral y guarda el intervalo y la IP que la dispararon. La salida se ordena para ser reproducible.",
+      "codigo": "def detectar_fuerza_bruta(lineas, maximo=3, ventana=60):\n    if not isinstance(lineas, list):\n        raise ValueError('lineas debe ser lista')\n    if isinstance(maximo, bool) or not isinstance(maximo, int) or maximo <= 0:\n        raise ValueError('maximo debe ser un entero positivo')\n    if isinstance(ventana, bool) or not isinstance(ventana, int) or ventana <= 0:\n        raise ValueError('ventana debe ser un entero positivo')\n    fallos = {}\n    vistos = {}\n    alertas = {}\n    ignoradas = 0\n    for linea in lineas:\n        if not isinstance(linea, str):\n            ignoradas = ignoradas + 1\n            continue\n        partes = linea.split()\n        if len(partes) != 4:\n            ignoradas = ignoradas + 1\n            continue\n        try:\n            instante = int(partes[0])\n        except ValueError:\n            ignoradas = ignoradas + 1\n            continue\n        usuario = partes[1]\n        resultado = partes[2]\n        ip = partes[3]\n        if resultado != 'fallo' and resultado != 'exito':\n            ignoradas = ignoradas + 1\n            continue\n        if resultado == 'exito':\n            fallos[usuario] = []\n            continue\n        vigentes = []\n        for dato in fallos.get(usuario, []):\n            if instante - dato[0] < ventana:\n                vigentes.append(dato)\n        vigentes.append([instante, ip])\n        fallos[usuario] = vigentes\n        if len(vigentes) >= maximo and usuario not in vistos:\n            vistos[usuario] = True\n            alertas[usuario] = {'usuario': usuario, 'ip': ip, 'intentos': len(vigentes), 'primera': vigentes[0][0], 'ultima': instante}\n    claves = []\n    for usuario in alertas:\n        claves.append(usuario)\n    finales = []\n    for usuario in sorted(claves):\n        finales.append(alertas[usuario])\n    return {'sospechosos': finales, 'ignoradas': ignoradas}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Linux Real / Ciberseguridad Práctica · Security Logs e incident response",
+      "paginas": "",
+      "por_que": "Leer registros de seguridad de Linux y conectar login, sudo y sesión es la base del detector.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Monitoreo y alertas: dónde vive la detección en un sistema real.",
+      "cita": "Monitoring tools (such as Sentry, Grafana, and Prometheus) store logs and help analyze data to ensure everything works fine."
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Capítulo 1 · Reliability",
+      "paginas": "",
+      "por_que": "Qué significa que un sistema falle y por qué el log es evidencia.",
+      "cita": null
+    },
+    {
+      "obra": "Violent Python",
+      "capitulo": "Fuerza bruta de autenticación",
+      "paginas": "76 (PDF)",
+      "por_que": "El ataque desde el otro lado: entender cómo se automatizan los intentos hace mejor el detector.",
+      "cita": null
+    }
+  ]
+}

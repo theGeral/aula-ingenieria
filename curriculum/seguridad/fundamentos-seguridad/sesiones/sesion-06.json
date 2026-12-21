@@ -1,0 +1,144 @@
+{
+  "id": "seg-sesion-06",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · FASE 03",
+  "titulo": "XSS, cookies y tokens: escapar por contexto",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Open Security Labs",
+    "Python Crash Course",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿por qué el nombre de una columna no puede ir como parámetro?",
+    "opciones": [
+      "Porque el driver parametriza valores, no estructura: la estructura va por allowlist",
+      "Porque las columnas son siempre números",
+      "Porque los parámetros no admiten texto",
+      "Porque el SQL se escribe en mayúsculas"
+    ],
+    "correcta": 0,
+    "explicacion": "El placeholder protege el valor. La tabla, la columna y el orden son estructura y se eligen de una lista permitida."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "XSS: el dato se convierte en código en el navegador",
+        "texto": "Si un comentario se inserta tal cual en HTML, el navegador lo interpreta: una etiqueta script, un atributo con manejador o una URL javascript: se ejecutan con los permisos de la página. Hay tres familias: reflejado (vuelve en la respuesta), almacenado (se guarda en la base) y DOM (se construye en el cliente)."
+      },
+      {
+        "titulo": "Escapar es por contexto, no por costumbre",
+        "texto": "En contenido HTML se escapan & < >; en un atributo, también comillas; en una URL, codificación de URL; en JavaScript, su propia serialización. Escapar & primero evita doble escape. Una función genérica de escape no sustituye elegir bien el contexto."
+      },
+      {
+        "titulo": "Cookies: qué protege cada atributo",
+        "texto": "HttpOnly impide leer la cookie desde JavaScript (mitiga robo por XSS); Secure la envía solo por HTTPS; SameSite limita envíos cruzados (mitiga CSRF). Path y Expires acotan dónde y cuándo viaja. Una cookie de sesión sin estos atributos es una llave suelta."
+      },
+      {
+        "titulo": "Tokens: leer no es verificar",
+        "texto": "Un JWT tiene header, payload y firma en texto codificado: cualquiera puede leer el payload. Solo la firma con el secreto demuestra integridad. Nunca confíes en un token solo porque 'parece' JWT: valida firma, expiración y emisor. Y nunca pongas secretos en el payload."
+      }
+    ],
+    "modelo_mental": "Dato no confiable → contexto de salida → escape correcto. Cookie → atributos mínimos. Token → verificar, no leer.",
+    "invariantes": [
+      "Todo dato no confiable se escapa antes de insertarse en HTML.",
+      "El escape depende del contexto de salida.",
+      "& se escapa antes que < y >.",
+      "Una cookie de sesión lleva HttpOnly y SameSite; Secure cuando hay HTTPS.",
+      "Un token se valida (firma, expiración), no se confía por su forma."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Contextos de escape y atributos de cookie'><rect x='15' y='25' width='105' height='45' rx='5' fill='#2B6CB0'/><text x='67' y='52' text-anchor='middle' fill='#FAF8F5' font-size='10'>dato externo</text><rect x='145' y='15' width='115' height='40' rx='5' fill='#58498C'/><text x='202' y='40' text-anchor='middle' fill='#FAF8F5' font-size='9'>HTML: &amp; &lt; &gt;</text><rect x='145' y='63' width='115' height='40' rx='5' fill='#58498C'/><text x='202' y='88' text-anchor='middle' fill='#FAF8F5' font-size='9'>atributo: + &quot; &#39;</text><rect x='145' y='111' width='115' height='40' rx='5' fill='#58498C'/><text x='202' y='136' text-anchor='middle' fill='#FAF8F5' font-size='9'>URL: codificar</text><rect x='300' y='30' width='205' height='50' rx='5' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='402' y='50' text-anchor='middle' fill='#1E2028' font-size='10'>cookie de sesión</text><text x='402' y='66' text-anchor='middle' fill='#1E2028' font-size='9'>HttpOnly · SameSite · Secure</text><rect x='300' y='95' width='205' height='50' rx='5' fill='#FAF8F5' stroke='#C9443E' stroke-width='2'/><text x='402' y='115' text-anchor='middle' fill='#1E2028' font-size='10'>token</text><text x='402' y='131' text-anchor='middle' fill='#1E2028' font-size='9'>leer ≠ verificar firma</text><line x1='120' y1='45' x2='145' y2='38' stroke='#3A3D4A' stroke-width='2'/><line x1='120' y1='50' x2='145' y2='83' stroke='#3A3D4A' stroke-width='2'/><line x1='120' y1='55' x2='145' y2='128' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Texto con & ya escapado: escapar de nuevo produce &amp;lt; (esperado en doble escape).",
+      "Comillas dentro de un atributo, no solo dentro del texto.",
+      "Nombre de cookie con espacios, '=' o ';': inválido.",
+      "Valor de cookie con salto de línea: inyección de cabeceras.",
+      "Cookie sin Secure servida por HTTPS: se envía en claro si hay un downgrade.",
+      "Token con payload legible pero firma falsa: parece válido y no lo es."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Escapar en el orden correcto",
+        "explicacion": "Si escapas < primero y & después, el &amp; recién creado se duplica. El & original debe escaparse antes que nadie.",
+        "codigo": "texto = texto.replace('&', '&amp;')\ntexto = texto.replace('<', '&lt;').replace('>', '&gt;')\ntexto = texto.replace('\"', '&quot;').replace(\"'\", '&#39;')"
+      },
+      {
+        "titulo": "Paso 2 · Elegir el contexto",
+        "explicacion": "El mismo dato va a tres sitios distintos: cuerpo HTML (escapes básicos), atributo (también comillas) y URL (codificación).",
+        "codigo": "# <p>{contenido}</p>            -> escapar_html\n# <a title=\"{contenido}\">        -> escapar + comillas\n# <a href=\"/buscar?q={valor}\">  -> codificar para URL"
+      },
+      {
+        "titulo": "Paso 3 · Construir una cookie defensiva",
+        "explicacion": "Valida el nombre y el valor antes de concatenar: un salto de línea rompe la cabecera y permite inyectar otra cookie.",
+        "codigo": "cabecera = nombre + '=' + valor + '; Path=/; HttpOnly; SameSite=Lax'\nif seguro:\n    cabecera = cabecera + '; Secure'"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa escapar_html(texto): exige str y reemplaza & por &amp;, < por &lt;, > por &gt;, \" por &quot; y ' por &#39;, en ese orden (el & primero). Implementa construir_cookie(nombre, valor, seguro=True): nombre válido si es texto no vacío con solo letras, dígitos, '_' o '-'; valor debe ser texto sin '\\r', '\\n' ni ';'. Devuelve 'nombre=valor; Path=/; HttpOnly; SameSite=Lax' y añade '; Secure' si seguro es verdadero. Lanza ValueError para entradas inválidas. No imprimas nada.",
+    "plantilla_codigo": "def escapar_html(texto):\n    \"\"\"Escapa un dato para insertarlo como contenido HTML.\"\"\"\n    pass\n\n\ndef construir_cookie(nombre, valor, seguro=True):\n    \"\"\"Devuelve una cabecera Set-Cookie con atributos defensivos.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert escapar_html('<script>alert(\\\"x\\\")</script>') == '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;', \"Neutraliza la etiqueta y las comillas\"",
+      "assert escapar_html(\"Tom & Jerry's\") == 'Tom &amp; Jerry&#39;s', \"Escapa el ampersand y la comilla simple\"",
+      "assert escapar_html('&lt;') == '&amp;lt;', \"El ampersand se escapa primero (doble escape esperado)\"",
+      "assert construir_cookie('sesion', 'abc123') == 'sesion=abc123; Path=/; HttpOnly; SameSite=Lax; Secure', \"Atributos defensivos por defecto\"\nassert construir_cookie('tema', 'oscuro', False) == 'tema=oscuro; Path=/; HttpOnly; SameSite=Lax', \"Sin Secure cuando no hay HTTPS\"",
+      "for nombre, valor in [('con espacio', 'x'), ('', 'x'), ('a=b', 'x'), ('ok', 'a\\r\\nSet-Cookie: admin=1'), ('ok', 'a;b')]:\n    try:\n        construir_cookie(nombre, valor)\n        raise AssertionError('entrada inválida aceptada: ' + nombre + ' / ' + valor)\n    except ValueError:\n        pass",
+      "for malo in [None, 5, ['x']]:\n    try:\n        escapar_html(malo)\n        raise AssertionError('tipo inválido aceptado')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Valida isinstance(texto, str) antes de llamar a replace.",
+      "El orden de los replace importa: & siempre primero.",
+      "En la cookie, comprueba el nombre carácter a carácter con una cadena permitida.",
+      "Rechaza '\\r', '\\n' y ';' en el valor: son la inyección de cabeceras."
+    ],
+    "bug_hunt": {
+      "codigo": "def comentario_html(comentario):\n    return \"<p class='comentario'>\" + comentario + \"</p>\"",
+      "pregunta": "¿Qué vulnerabilidad introduce concatenar así un comentario?",
+      "opciones": [
+        "XSS: el comentario puede cerrar la etiqueta y añadir HTML o script que el navegador ejecuta",
+        "SQL injection en la base de datos",
+        "Un error de tipo si el comentario es número",
+        "Ninguna: las comillas dobles lo protegen"
+      ],
+      "correcta": 0,
+      "explicacion": "El navegador interpreta el HTML resultante. Escapar el comentario (y usar el contexto correcto) convierte el dato en texto; confiar en comillas o en una blacklist no lo hace."
+    },
+    "solucion_razonada": {
+      "explicacion": "El escape se aplica en el orden que evita dobles transformaciones y se exige texto válido. La cookie valida nombre y valor antes de concatenar, porque un salto de línea no es un dato: es sintaxis de cabecera. Los atributos defensivos se añaden por defecto y Secure se hace explícito. En ambos casos la salida es segura para su contexto, no 'genéricamente segura'.",
+      "codigo": "def escapar_html(texto):\n    if not isinstance(texto, str):\n        raise ValueError('texto debe ser str')\n    salida = texto.replace('&', '&amp;')\n    salida = salida.replace('<', '&lt;')\n    salida = salida.replace('>', '&gt;')\n    salida = salida.replace('\"', '&quot;')\n    salida = salida.replace(\"'\", '&#39;')\n    return salida\n\n\ndef construir_cookie(nombre, valor, seguro=True):\n    if not isinstance(nombre, str) or not nombre:\n        raise ValueError('nombre de cookie inválido')\n    permitidos = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-'\n    for caracter in nombre:\n        if caracter not in permitidos:\n            raise ValueError('nombre de cookie inválido')\n    if not isinstance(valor, str):\n        raise ValueError('valor de cookie inválido')\n    for prohibido in ['\\r', '\\n', ';']:\n        if prohibido in valor:\n            raise ValueError('valor de cookie inválido')\n    cabecera = nombre + '=' + valor + '; Path=/; HttpOnly; SameSite=Lax'\n    if seguro:\n        cabecera = cabecera + '; Secure'\n    return cabecera"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Cross-Site Scripting (XSS) Attacks",
+      "paginas": "347-348",
+      "por_que": "Las tres familias de XSS (reflejado, almacenado y DOM) y por qué el contexto cambia la defensa.",
+      "cita": "A small script can cause big damage."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Cookies vs Sessions",
+      "paginas": "322-323",
+      "por_que": "Qué guarda el cliente y qué el servidor: la base para decidir HttpOnly y SameSite.",
+      "cita": "Store data on the server; the client only keeps a Session ID in a cookie."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Explaining JSON Web Token (JWT) with simple terms",
+      "paginas": "156-157",
+      "por_que": "Header, payload y firma: por qué leer el payload no demuestra nada.",
+      "cita": null
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Seguridad web",
+      "paginas": "",
+      "por_que": "Labs en español para practicar XSS, sesiones y autorización en entornos controlados.",
+      "cita": null
+    }
+  ]
+}

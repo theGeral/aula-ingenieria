@@ -1,0 +1,144 @@
+{
+  "id": "seg-jefe-02",
+  "etapa": 2,
+  "mundo_fase": "MUNDO 2 · JEFE FINAL",
+  "titulo": "Foro de notas seguro de punta a punta",
+  "fuentes_consenso": [
+    "ByteByteGo System Design 2025",
+    "Open Security Labs",
+    "Python Crash Course",
+    "Clean Architecture"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Qué atributo de cookie impide que JavaScript la lea?",
+    "opciones": [
+      "HttpOnly",
+      "Secure",
+      "SameSite",
+      "Path"
+    ],
+    "correcta": 0,
+    "explicacion": "HttpOnly la oculta a document.cookie; Secure exige HTTPS y SameSite limita el envío cruzado (CSRF)."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Escribir seguro es una cadena",
+        "texto": "Validar la forma, autorizar la acción, normalizar el contenido, guardar y renderizar escapando. Si se salta un eslabón, los demás no compensan: una nota validada pero sin autorización es un agujero, y una autorizada pero sin escape es XSS almacenado."
+      },
+      {
+        "titulo": "Guardar el dato, escapar la salida",
+        "texto": "Se almacena el texto normalizado (sin HTML inventado) y se escapa justo antes de insertarlo en el documento. Escapar al guardar corrompe el dato para otros consumidores; no escapar al mostrar lo vuelve código."
+      },
+      {
+        "titulo": "El id no da permisos",
+        "texto": "Conocer el id de una nota no debe conceder acceso a ella. La autorización se decide por sujeto y acción, no por adivinar una URL. Ese es exactamente el fallo IDOR que el jefe de este mundo pone a prueba."
+      },
+      {
+        "titulo": "Un rechazo no deja basura",
+        "texto": "Si la validación o el permiso fallan, el repositorio queda igual: ni id consumido ni nota a medias. La operación es atómica respecto a sus errores."
+      }
+    ],
+    "modelo_mental": "Validar → autorizar → normalizar → persistir → escapar al renderizar.",
+    "invariantes": [
+      "Una nota solo se guarda si es válida y el usuario tiene permiso.",
+      "El id sale de la secuencia del repositorio.",
+      "El HTML de salida está escapado; el texto guardado es el normalizado.",
+      "Un rechazo no modifica el repositorio.",
+      "No se muta el dict de entrada."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Cadena de escritura segura de una nota'><rect x='10' y='45' width='90' height='48' rx='5' fill='#2B6CB0'/><text x='55' y='65' text-anchor='middle' fill='#FAF8F5' font-size='10'>datos</text><rect x='115' y='45' width='90' height='48' rx='5' fill='#C98A18'/><text x='160' y='65' text-anchor='middle' fill='#1E2028' font-size='10'>validar</text><rect x='220' y='45' width='90' height='48' rx='5' fill='#58498C'/><text x='265' y='65' text-anchor='middle' fill='#FAF8F5' font-size='10'>autorizar</text><rect x='325' y='45' width='90' height='48' rx='5' fill='#287D56'/><text x='370' y='65' text-anchor='middle' fill='#FAF8F5' font-size='10'>guardar</text><rect x='430' y='45' width='80' height='48' rx='5' fill='#C9443E'/><text x='470' y='65' text-anchor='middle' fill='#FAF8F5' font-size='10'>escapar</text><line x1='100' y1='69' x2='115' y2='69' stroke='#3A3D4A' stroke-width='2'/><line x1='205' y1='69' x2='220' y2='69' stroke='#3A3D4A' stroke-width='2'/><line x1='310' y1='69' x2='325' y2='69' stroke='#3A3D4A' stroke-width='2'/><line x1='415' y1='69' x2='430' y2='69' stroke='#3A3D4A' stroke-width='2'/><text x='115' y='120' fill='#1E2028' font-size='10'>si cualquier paso falla: repositorio intacto y ValueError</text></svg>",
+    "casos_borde": [
+      "Título de 2 o 61 caracteres tras strip.",
+      "Cuerpo con solo espacios: inválido tras normalizar.",
+      "Comentario con <script>: se guarda el texto y el HTML sale escapado.",
+      "Usuario con rol comodín frente a usuario sin rol.",
+      "Segunda nota: el id debe ser 2, no 1."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Validar con mensajes del dominio",
+        "explicacion": "Cada regla rota lanza ValueError con un mensaje específico. El orden es el del contrato: usuario, título, cuerpo.",
+        "codigo": "if not isinstance(usuario, str) or not usuario.strip():\n    raise ValueError('usuario obligatorio')\nif len(titulo) < 3 or len(titulo) > 60:\n    raise ValueError('título fuera de rango')"
+      },
+      {
+        "titulo": "Paso 2 · Autorizar con la política",
+        "explicacion": "La misma función auxiliar de los roles: recurso y acción exactos o comodines escritos.",
+        "codigo": "rol = roles.get(usuario)\nif rol is None:\n    raise ValueError('no autorizado')\nif not autorizado(politicas, rol, '/notas', 'escribir'):\n    raise ValueError('no autorizado')"
+      },
+      {
+        "titulo": "Paso 3 · Persistir y devolver con HTML seguro",
+        "explicacion": "Se guarda el texto normalizado y se devuelve además su render escapado. El repositorio se toca solo cuando ya no puede fallar nada.",
+        "codigo": "siguiente = repositorio['secuencia'] + 1\nregistro = {'id': siguiente, 'usuario': usuario, 'titulo': titulo, 'cuerpo': cuerpo}\nrepositorio['notas'].append(registro)\nrepositorio['secuencia'] = siguiente\nregistro['html'] = '<h3>' + escapar_html(titulo) + '</h3><p>' + escapar_html(cuerpo) + '</p>'"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Crea notas con permisos y salida escapada",
+    "enunciado": "Implementa crear_nota(datos, repositorio, roles, politicas). datos puede traer usuario, titulo y cuerpo. Valida: usuario texto no vacío ('usuario obligatorio'); título texto de 3-60 tras strip ('título fuera de rango'); cuerpo texto de 1-500 tras strip ('cuerpo fuera de rango'). Autoriza con roles/politicas (recurso '/notas', acción 'escribir', comodines '*'): si no, ValueError('no autorizado'). Si todo pasa, asigna id = secuencia + 1, guarda {'id','usuario','titulo','cuerpo'} normalizado en repositorio['notas'], actualiza la secuencia y devuelve el registro añadiendo 'html': '<h3>' + título escapado + '</h3><p>' + cuerpo escapado + '</p>'. Escapa & < > \" '. Un rechazo no modifica el repositorio ni consume id. No muta datos. Lanza ValueError si repositorio, roles o politicas no son dict.",
+    "motor": "python",
+    "plantilla_codigo": "def crear_nota(datos, repositorio, roles, politicas):\n    \"\"\"Valida, autoriza, guarda y devuelve la nota con HTML seguro.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "repo = {'notas': [], 'secuencia': 0}\nroles = {'ana': 'admin'}\npoliticas = {'admin': {'/notas': ['escribir']}}\nr = crear_nota({'usuario': 'ana', 'titulo': '  Hola  ', 'cuerpo': '  primer post  '}, repo, roles, politicas)\nassert r['id'] == 1, \"Primer id\"\nassert r['titulo'] == 'Hola', \"Título normalizado\"\nassert r['cuerpo'] == 'primer post', \"Cuerpo normalizado\"\nassert r['html'] == '<h3>Hola</h3><p>primer post</p>', \"HTML simple\"\nassert repo['secuencia'] == 1, \"Secuencia actualizada\"\nassert len(repo['notas']) == 1, \"Nota guardada\"",
+      "repo = {'notas': [], 'secuencia': 0}\nroles = {'ana': 'admin'}\npoliticas = {'admin': {'*': ['*']}}\nr = crear_nota({'usuario': 'ana', 'titulo': '<script>alert(1)</script>', 'cuerpo': 'Tom & Jerry'}, repo, roles, politicas)\nassert '<script>' not in r['html'], \"El HTML no ejecuta la etiqueta\"\nassert '&lt;script&gt;' in r['html'], \"La etiqueta queda escapada\"\nassert 'Tom &amp; Jerry' in r['html'], \"El ampersand se escapa\"\nassert r['titulo'] == '<script>alert(1)</script>', \"El texto guardado es el original normalizado\"",
+      "repo = {'notas': [], 'secuencia': 0}\nroles = {'luis': 'lector'}\npoliticas = {'lector': {'/notas': ['leer']}}\ntry:\n    crear_nota({'usuario': 'luis', 'titulo': 'Hola', 'cuerpo': 'x'}, repo, roles, politicas)\n    raise AssertionError('debería rechazar por permiso')\nexcept ValueError as error:\n    assert str(error) == 'no autorizado'\nassert repo == {'notas': [], 'secuencia': 0}, \"El rechazo no toca el repositorio\"",
+      "repo = {'notas': [], 'secuencia': 5}\nroles = {'ana': 'admin'}\npoliticas = {'admin': {'/notas': ['escribir']}}\ncrear_nota({'usuario': 'ana', 'titulo': 'Uno', 'cuerpo': 'a'}, repo, roles, politicas)\nr2 = crear_nota({'usuario': 'ana', 'titulo': 'Dos', 'cuerpo': 'b'}, repo, roles, politicas)\nassert r2['id'] == 7, \"La secuencia continúa\"\nassert repo['secuencia'] == 7",
+      "repo = {'notas': [], 'secuencia': 0}\nroles = {'ana': 'admin'}\npoliticas = {'admin': {'/notas': ['escribir']}}\nfor datos, mensaje in [({'usuario': '', 'titulo': 'x', 'cuerpo': 'y'}, 'usuario obligatorio'), ({'usuario': 'ana', 'titulo': 'ab', 'cuerpo': 'y'}, 'título fuera de rango'), ({'usuario': 'ana', 'titulo': 'abc', 'cuerpo': '   '}, 'cuerpo fuera de rango')]:\n    try:\n        crear_nota(datos, repo, roles, politicas)\n        raise AssertionError('debería rechazar')\n    except ValueError as error:\n        assert str(error) == mensaje\nassert repo == {'notas': [], 'secuencia': 0}, \"Ningún inválido consumió id\"",
+      "repo = {'notas': [], 'secuencia': 0}\nroles = {}\npoliticas = {}\ntry:\n    crear_nota({'usuario': 'beto', 'titulo': 'Hola', 'cuerpo': 'x'}, repo, roles, politicas)\n    raise AssertionError('usuario sin rol')\nexcept ValueError:\n    pass",
+      "datos = {'usuario': 'ana', 'titulo': 'Hola', 'cuerpo': 'x'}\ncopia = {'usuario': 'ana', 'titulo': 'Hola', 'cuerpo': 'x'}\nrepo = {'notas': [], 'secuencia': 0}\ncrear_nota(datos, repo, {'ana': 'admin'}, {'admin': {'/notas': ['escribir']}})\nassert datos == copia, \"No muta los datos\""
+    ],
+    "requisitos": [
+      "Funcional: valida usuario, título y cuerpo con mensajes exactos.",
+      "Funcional: autoriza con recurso y acción antes de tocar el repositorio.",
+      "Funcional: normaliza con strip y guarda el texto.",
+      "Funcional: devuelve html escapado en los cinco caracteres.",
+      "Funcional: el id sale de la secuencia.",
+      "Arquitectónico: un rechazo no modifica el repositorio.",
+      "Arquitectónico: no muta datos y no imprime.",
+      "Arquitectónico: el almacenamiento y la presentación están separados (texto guardado, html derivado)."
+    ],
+    "pistas": [
+      "Comprueba los tipos de repositorio, roles y politicas al principio.",
+      "Usa datos.get(campo) y valida cada campo en orden.",
+      "Escribe un auxiliar autorizado(politicas, rol, recurso, accion) como en la sesión de permisos.",
+      "Escapa antes de construir el html, no al guardar el texto.",
+      "Actualiza la secuencia y guarda la nota solo cuando ya no pueda fallar nada."
+    ],
+    "solucion_razonada": {
+      "explicacion": "El caso de uso encadena las tres defensas del mundo: contrato (validación con mensajes), permisos (política) y contexto de salida (escape al renderizar). La persistencia ocurre al final, de modo que cualquier error deja el repositorio intacto; el texto guardado y el html derivado cumplen papeles distintos.",
+      "codigo": "def escapar_html(texto):\n    salida = texto.replace('&', '&amp;')\n    salida = salida.replace('<', '&lt;')\n    salida = salida.replace('>', '&gt;')\n    salida = salida.replace('\"', '&quot;')\n    return salida.replace(\"'\", '&#39;')\n\n\ndef autorizado(politicas, rol, recurso, accion):\n    permisos = politicas.get(rol)\n    if permisos is None:\n        return False\n    for patron in permisos:\n        if patron != recurso and patron != '*':\n            continue\n        for permitida in permisos[patron]:\n            if permitida == accion or permitida == '*':\n                return True\n    return False\n\n\ndef crear_nota(datos, repositorio, roles, politicas):\n    if not isinstance(repositorio, dict) or not isinstance(roles, dict) or not isinstance(politicas, dict):\n        raise ValueError('repositorio, roles y politicas deben ser dict')\n    usuario = datos.get('usuario')\n    if not isinstance(usuario, str) or not usuario.strip():\n        raise ValueError('usuario obligatorio')\n    usuario = usuario.strip()\n    titulo = datos.get('titulo')\n    if not isinstance(titulo, str) or len(titulo.strip()) < 3 or len(titulo.strip()) > 60:\n        raise ValueError('título fuera de rango')\n    titulo = titulo.strip()\n    cuerpo = datos.get('cuerpo')\n    if not isinstance(cuerpo, str) or len(cuerpo.strip()) < 1 or len(cuerpo.strip()) > 500:\n        raise ValueError('cuerpo fuera de rango')\n    cuerpo = cuerpo.strip()\n    rol = roles.get(usuario)\n    if rol is None:\n        raise ValueError('no autorizado')\n    if not autorizado(politicas, rol, '/notas', 'escribir'):\n        raise ValueError('no autorizado')\n    siguiente = repositorio['secuencia'] + 1\n    registro = {'id': siguiente, 'usuario': usuario, 'titulo': titulo, 'cuerpo': cuerpo}\n    repositorio['notas'].append(registro)\n    repositorio['secuencia'] = siguiente\n    registro['html'] = '<h3>' + escapar_html(titulo) + '</h3><p>' + escapar_html(cuerpo) + '</p>'\n    return registro"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Cross-Site Scripting (XSS) Attacks",
+      "paginas": "347-348",
+      "por_que": "El ataque que el escape de salida previene; entiende qué se ejecuta y dónde.",
+      "cita": "A small script can cause big damage."
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "Access Control Clearly Explained",
+      "paginas": "324-325",
+      "por_que": "El modelo de permisos que usa el jefe para autorizar la escritura.",
+      "cita": "RBAC = roles. ABAC = attributes. ACL = explicit permissions."
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Django: autenticación y usuarios",
+      "paginas": "474-478 (PDF)",
+      "por_que": "Cómo un framework real separa usuario autenticado, permisos y presentación.",
+      "cita": null
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Backend y Arquitectura · IDOR y sesiones",
+      "paginas": "",
+      "por_que": "El fallo que el id no debe conceder: identidad conocida sin autorización sobre el recurso.",
+      "cita": null
+    }
+  ]
+}

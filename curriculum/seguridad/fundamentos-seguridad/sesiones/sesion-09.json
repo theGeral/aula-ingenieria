@@ -1,0 +1,148 @@
+{
+  "id": "seg-sesion-09",
+  "etapa": 3,
+  "mundo_fase": "MUNDO 3 · FASE 03",
+  "titulo": "Triage de phishing: indicadores sin ejecutar nada",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
+    "CyberDefenders"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué informe produce un hash que no coincide con el contenido?",
+    "opciones": [
+      "Evidencia alterada",
+      "Evidencia válida",
+      "Evidencia duplicada",
+      "Evidencia inexistente"
+    ],
+    "correcta": 0,
+    "explicacion": "La huella es el sello: si el contenido cambió, el sello deja de coincidir y la pieza queda como alterada."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El correo es texto hostil",
+        "texto": "Un correo no ejecuta nada por sí solo, pero invita a hacerlo: enlaces, adjuntos, respuestas. El triage seguro es estático: leer cabeceras y cuerpo, extraer indicadores y puntuar señales. Nunca abrir el adjunto ni visitar el enlace en la máquina de trabajo."
+      },
+      {
+        "titulo": "La dirección real, no el nombre visible",
+        "texto": "'Soporte <soporte@banco.com>' muestra un nombre de confianza con una dirección que puede ser otra. Se extrae lo que está entre < > y se compara el dominio con reply-to. La suplantación vive en esa diferencia."
+      },
+      {
+        "titulo": "Señales que se suman",
+        "texto": "Adjunto ejecutable, enlace acortado, urgencia, petición de credenciales, reply-to ajeno. Cada una sola puede ser inocente; varias juntas describen un intento. El puntaje hace la combinación explícita y revisable."
+      },
+      {
+        "titulo": "Analizar no es acusar",
+        "texto": "Un veredicto alto significa 'investiga antes de confiar'. Antes de bloquear se confirma con el remitente, el usuario y la evidencia. Y el correo no se modifica: se analiza una copia."
+      }
+    ],
+    "modelo_mental": "Leer → extraer dirección real → sumar señales → veredicto reproducible. Sin abrir ni ejecutar.",
+    "invariantes": [
+      "El análisis no ejecuta adjuntos ni abre enlaces.",
+      "La dirección se extrae del < > cuando existe.",
+      "Cada señal aporta un peso fijo y documentado.",
+      "El veredicto se deriva del puntaje.",
+      "El correo original no se modifica."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Triage estático de un correo con señales y puntaje'><rect x='15' y='50' width='110' height='55' rx='5' fill='#2B6CB0'/><text x='70' y='72' text-anchor='middle' fill='#FAF8F5' font-size='10'>correo</text><text x='70' y='87' text-anchor='middle' fill='#FAF8F5' font-size='9'>texto hostil</text><rect x='150' y='20' width='120' height='26' rx='4' fill='#FAF8F5' stroke='#C9443E' stroke-width='2'/><text x='210' y='37' text-anchor='middle' fill='#1E2028' font-size='9'>adjunto .exe · 3</text><rect x='150' y='54' width='120' height='26' rx='4' fill='#FAF8F5' stroke='#C9443E' stroke-width='2'/><text x='210' y='71' text-anchor='middle' fill='#1E2028' font-size='9'>reply-to ajeno · 2</text><rect x='150' y='88' width='120' height='26' rx='4' fill='#FAF8F5' stroke='#C98A18' stroke-width='2'/><text x='210' y='105' text-anchor='middle' fill='#1E2028' font-size='9'>urgencia · 1</text><rect x='150' y='122' width='120' height='26' rx='4' fill='#FAF8F5' stroke='#C98A18' stroke-width='2'/><text x='210' y='139' text-anchor='middle' fill='#1E2028' font-size='9'>enlace corto · 2</text><rect x='310' y='55' width='90' height='45' rx='5' fill='#58498C'/><text x='355' y='81' text-anchor='middle' fill='#FAF8F5' font-size='11'>puntaje</text><rect x='430' y='20' width='75' height='32' rx='4' fill='#287D56'/><text x='467' y='40' text-anchor='middle' fill='#FAF8F5' font-size='9'>bajo</text><rect x='430' y='62' width='75' height='32' rx='4' fill='#C98A18'/><text x='467' y='82' text-anchor='middle' fill='#1E2028' font-size='9'>medio</text><rect x='430' y='104' width='75' height='32' rx='4' fill='#C9443E'/><text x='467' y='124' text-anchor='middle' fill='#FAF8F5' font-size='9'>alto</text><line x1='125' y1='77' x2='150' y2='60' stroke='#3A3D4A' stroke-width='2'/><line x1='270' y1='70' x2='310' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='400' y1='70' x2='430' y2='40' stroke='#287D56' stroke-width='2'/><line x1='400' y1='78' x2='430' y2='78' stroke='#C98A18' stroke-width='2'/><line x1='400' y1='86' x2='430' y2='116' stroke='#C9443E' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Remitente sin <>: se usa el texto completo como dirección.",
+      "Varias @: se toma el último dominio o se marca inválido, pero nunca se rompe.",
+      "Adjunto '.EXE' en mayúsculas: se compara en minúsculas.",
+      "Cuerpo vacío: válido, simplemente no aporta señales.",
+      "Correo que no es dict o campos que no son texto: error de contrato."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Extraer la dirección real",
+        "explicacion": "Si hay < >, lo importante está dentro; el nombre visible es solo presentación.",
+        "codigo": "remitente = correo['remitente'].strip().lower()\nif \"<\" in remitente and \">\" in remitente:\n    direccion = remitente.split(\"<\")[1].split(\">\")[0].strip()\nelse:\n    direccion = remitente"
+      },
+      {
+        "titulo": "Paso 2 · Comparar dominios",
+        "explicacion": "Un reply-to en otro dominio es una señal fuerte: la respuesta iría a otro sitio.",
+        "codigo": "dominio = \"\"\nif \"@\" in direccion:\n    dominio = direccion.split(\"@\")[-1]\nreply = str(correo.get(\"reply_to\", \"\")).strip().lower()\nif reply and \"@\" in reply and reply.split(\"@\")[-1] != dominio:\n    riesgos.append(\"reply_to_distinto\")"
+      },
+      {
+        "titulo": "Paso 3 · Sumar señales con peso",
+        "explicacion": "Cada señal tiene un peso fijo en un diccionario: el puntaje es la suma, no una corazonada.",
+        "codigo": "pesos = {\"adjunto_peligroso\": 3, \"reply_to_distinto\": 2, \"enlace_acortado\": 2, \"remitente_invalido\": 2, \"pide_credenciales\": 2, \"urgencia\": 1}\npuntaje = 0\nfor riesgo in riesgos:\n    puntaje = puntaje + pesos[riesgo]"
+      },
+      {
+        "titulo": "Paso 4: Veredicto por umbrales",
+        "explicacion": "Bajo, medio y alto son bandas documentadas; el informe ordena los riesgos para ser comparable.",
+        "codigo": "veredicto = \"bajo\"\nif puntaje >= 2:\n    veredicto = \"medio\"\nif puntaje >= 5:\n    veredicto = \"alto\"\nreturn {\"riesgos\": sorted(riesgos), \"puntaje\": puntaje, \"veredicto\": veredicto}"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa analizar_correo(correo): correo es {'remitente', 'reply_to' opcional, 'asunto', 'cuerpo', 'adjuntos' opcional}. Extrae la dirección real del remitente (lo que hay dentro de < > si existe) en minúsculas. Señales: 'remitente_invalido' (sin '@' o dominio sin '.'), 'reply_to_distinto' (reply_to con dominio distinto al del remitente), 'adjunto_peligroso' (algún adjunto en minúsculas termina en .exe .scr .bat .js .vbs .jar .iso .lnk .cmd .ps1), 'enlace_acortado' (el cuerpo contiene bit.ly/ tinyurl.com/ t.co/ o goo.gl/), 'urgencia' (asunto+cuerpo contiene urgente, inmediato, 24 horas, bloqueada, suspendida, premio o ganaste), 'pide_credenciales' (el cuerpo contiene contraseña, inicia sesión, pin o verifica tu cuenta). Pesos: adjunto 3, reply 2, enlace 2, remitente 2, credenciales 2, urgencia 1. Devuelve {'riesgos': ordenados alfabéticamente, 'puntaje': suma, 'veredicto': 'alto' si >= 5, 'medio' si >= 2, 'bajo' si no}. Lanza ValueError si correo no es dict o remitente/asunto/cuerpo no son texto. No muta.",
+    "plantilla_codigo": "def analizar_correo(correo):\n    \"\"\"Puntúa señales de phishing sin abrir nada.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "correo = {'remitente': 'Ana <ana@ejemplo.com>', 'asunto': 'Hola', 'cuerpo': 'Nos vemos el lunes.', 'adjuntos': []}\nr = analizar_correo(correo)\nassert r == {'riesgos': [], 'puntaje': 0, 'veredicto': 'bajo'}, \"Un correo normal no suma señales\"",
+      "correo = {'remitente': 'Soporte <soporte@banco.com>', 'reply_to': 'ayuda@otro-site.net', 'asunto': 'URGENTE', 'cuerpo': 'Mira http://bit.ly/abc', 'adjuntos': ['factura.exe']}\nr = analizar_correo(correo)\nassert r['riesgos'] == ['adjunto_peligroso', 'enlace_acortado', 'reply_to_distinto', 'urgencia'], \"Ordena todas las señales\"\nassert r['puntaje'] == 8, \"3 + 2 + 2 + 1\"\nassert r['veredicto'] == 'alto', \"8 supera el umbral alto\"",
+      "correo = {'remitente': 'x@y.com', 'asunto': 'Premio', 'cuerpo': 'Ganaste: verifica tu cuenta', 'adjuntos': []}\nr = analizar_correo(correo)\nassert r['puntaje'] == 3, \"Urgencia 1 + credenciales 2\"\nassert r['veredicto'] == 'medio'",
+      "correo = {'remitente': 'sin arroba', 'asunto': 'hola', 'cuerpo': '', 'adjuntos': []}\nassert analizar_correo(correo)['riesgos'] == ['remitente_invalido'], \"La dirección sin @ es inválida\"",
+      "correo = {'remitente': 'Ana <ana@ejemplo.com>', 'asunto': 'hola', 'cuerpo': 'ok', 'adjuntos': ['IMAGEN.JPG', 'nota.txt']}\nassert analizar_correo(correo)['puntaje'] == 0, \"Un adjunto no ejecutable no suma; la extensión se compara en minúsculas\"",
+      "correo = {'remitente': 'Ana <ana@ejemplo.com>', 'asunto': 'hola', 'cuerpo': 'ok', 'adjuntos': ['x.EXE']}\ncopia = {'remitente': 'Ana <ana@ejemplo.com>', 'asunto': 'hola', 'cuerpo': 'ok', 'adjuntos': ['x.EXE']}\nassert analizar_correo(correo)['puntaje'] == 3, \"La extensión se detecta en mayúsculas\"\nassert correo == copia, \"No muta el correo\"\nfor malo in [None, {'remitente': 5, 'asunto': '', 'cuerpo': ''}]:\n    try:\n        analizar_correo(malo)\n        raise AssertionError('entrada inválida aceptada')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Empieza normalizando el remitente a minúsculas y validando tipos.",
+      "Para el dominio, usa split('@') y quédate con la última parte.",
+      "Compara extensiones con endswith sobre el adjunto en minúsculas.",
+      "Acumula señales en una lista sin duplicados y pesa al final con un diccionario."
+    ],
+    "bug_hunt": {
+      "codigo": "def analizar(correo):\n    if correo['adjuntos']:\n        return 'peligroso'\n    return 'seguro'",
+      "pregunta": "¿Por qué este triaje es peligroso y a la vez insuficiente?",
+      "opciones": [
+        "Asume que cualquier adjunto es malo y que ningún correo sin adjunto puede ser phishing; además asume las claves sin validar",
+        "Analiza demasiadas señales y satura",
+        "No usa el cuerpo del correo porque es demasiado largo",
+        "Devuelve texto en vez de un número"
+      ],
+      "correcta": 0,
+      "explicacion": "El phishing también vive en enlaces, urgencia y suplantación sin adjuntos; y un adjunto .txt puede ser inocente. Sin señales ponderadas y validación, el veredicto es ruido binario."
+    },
+    "solucion_razonada": {
+      "explicacion": "El análisis es estático: extrae la dirección real, deriva el dominio una vez y acumula señales de heurísticas explicables. El puntaje convierte la combinación en un veredicto reproducible, y todas las listas se construyen nuevas para no tocar el correo original.",
+      "codigo": "def analizar_correo(correo):\n    if not isinstance(correo, dict):\n        raise ValueError('correo debe ser un dict')\n    remitente = correo.get('remitente')\n    asunto = correo.get('asunto')\n    cuerpo = correo.get('cuerpo')\n    if not isinstance(remitente, str) or not isinstance(asunto, str) or not isinstance(cuerpo, str):\n        raise ValueError('remitente, asunto y cuerpo deben ser texto')\n    adjuntos = correo.get('adjuntos', [])\n    if not isinstance(adjuntos, list):\n        raise ValueError('adjuntos debe ser una lista')\n    texto_remitente = remitente.strip().lower()\n    if '<' in texto_remitente and '>' in texto_remitente:\n        direccion = texto_remitente.split('<')[1].split('>')[0].strip()\n    else:\n        direccion = texto_remitente\n    dominio = ''\n    if '@' in direccion:\n        partes_direccion = direccion.split('@')\n        dominio = partes_direccion[-1]\n    riesgos = []\n    if '@' not in direccion or '.' not in dominio:\n        riesgos.append('remitente_invalido')\n    reply = correo.get('reply_to')\n    if isinstance(reply, str) and reply.strip() and '@' in reply:\n        reply_limpio = reply.strip().lower()\n        partes_reply = reply_limpio.split('@')\n        if partes_reply[-1] != dominio:\n            riesgos.append('reply_to_distinto')\n    ejecutables = ['.exe', '.scr', '.bat', '.js', '.vbs', '.jar', '.iso', '.lnk', '.cmd', '.ps1']\n    for adjunto in adjuntos:\n        if not isinstance(adjunto, str):\n            continue\n        nombre = adjunto.lower()\n        for extension in ejecutables:\n            if nombre.endswith(extension):\n                riesgos.append('adjunto_peligroso')\n    texto = (asunto + ' ' + cuerpo).lower()\n    cuerpo_min = cuerpo.lower()\n    for corto in ['bit.ly/', 'tinyurl.com/', 't.co/', 'goo.gl/']:\n        if corto in cuerpo_min:\n            riesgos.append('enlace_acortado')\n    for palabra in ['urgente', 'inmediato', '24 horas', 'bloqueada', 'suspendida', 'premio', 'ganaste']:\n        if palabra in texto:\n            riesgos.append('urgencia')\n    for palabra in ['contraseña', 'inicia sesión', 'pin', 'verifica tu cuenta']:\n        if palabra in cuerpo_min:\n            riesgos.append('pide_credenciales')\n    unicos = {}\n    for riesgo in riesgos:\n        unicos[riesgo] = True\n    lista = []\n    pesos = {'adjunto_peligroso': 3, 'reply_to_distinto': 2, 'enlace_acortado': 2, 'remitente_invalido': 2, 'pide_credenciales': 2, 'urgencia': 1}\n    puntaje = 0\n    for riesgo in unicos:\n        lista.append(riesgo)\n        puntaje = puntaje + pesos[riesgo]\n    lista = sorted(lista)\n    veredicto = 'bajo'\n    if puntaje >= 2:\n        veredicto = 'medio'\n    if puntaje >= 5:\n        veredicto = 'alto'\n    return {'riesgos': lista, 'puntaje': puntaje, 'veredicto': veredicto}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · Seguridad web e incidentes",
+      "paginas": "",
+      "por_que": "El laboratorio donde estas señales se ven en un caso completo y seguro.",
+      "cita": null
+    },
+    {
+      "obra": "CyberDefenders",
+      "capitulo": "Retos blue team / DFIR (requieren cuenta para los labs)",
+      "paginas": "",
+      "por_que": "El tipo de evidencia real que se tria: correos, logs y artefactos, sin abrir malware.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "10 Essential Components of a Production Web Application",
+      "paginas": "34-35",
+      "por_que": "Monitoreo, logs y alertas: dónde se recibe la señal que luego se tria.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Regular Expressions",
+      "paginas": "",
+      "por_que": "Extraer indicadores de texto sin ejecutarlo es la herramienta básica del triage.",
+      "cita": null
+    }
+  ]
+}
