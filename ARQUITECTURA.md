@@ -19,7 +19,7 @@ infraestructura.
  │   │                     ADAPTADORES                                  │   │
  │   │   StorageAdapter (localStorage + cartucho JSON)                   │   │
  │   │   RunnerRegistry → python-runner / traza-runner / respaldo        │   │
- │   │   Renderer (HTML) · biblioteca.json → PDFs locales                │   │
+ │   │   Renderer (HTML)                                                 │   │
  │   │                                                                   │   │
  │   │   ┌───────────────────────────────────────────────────────────┐   │   │
  │   │   │                    CASOS DE USO (App)                    │   │   │
@@ -95,8 +95,6 @@ con Node sin renderizar una sola vista.
 - **Ejecución de código**: `RunnerRegistry` es el puerto; `python` (Pyodide o
   respaldo) y `traza` son adaptadores. El caso de uso pide `obtener(lab.motor)`
   y no conoce al intérprete.
-- **Biblioteca**: `biblioteca.json` es la configuración que relaciona una obra
-  citada con su archivo real; la UI no tiene rutas de PDF hardcodeadas.
 - **Taller de proyectos**: el mismo patrón otra vez. `talleres/indice.json` es
   la configuración del catálogo; cada proyecto es contenido; los hitos se
   ejecutan con `RunnerRegistry`; borradores, hitos aprobados y rúbrica se
@@ -136,7 +134,6 @@ Capas de caché reales del proyecto (BBG pp. 246-247, 301-302):
 | Navegador/CDN | HTML, CSS, JS, JSON estáticos | versión del archivo (despliegue) |
 | `cache` de `app.js` | JSON de currículo por ruta | recarga de página |
 | `cursosCargados` / `uiPorSesion` | curso y estado de UI en memoria | navegación / recarga |
-| `bibliotecaCache` | índice de libros | recarga |
 | `localStorage` | progreso del jugador | escritura explícita |
 
 No es una caché distribuida, pero sus fallos son analizables: un dato viejo

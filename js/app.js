@@ -21,7 +21,6 @@ const App = (() => {
     fase: null,
     taller: null,
     proyecto: null,
-    biblioteca: null,
     baseCurso: null,
     repaso: false,
     ruta: { catedra: null, asignatura: null, sesionId: null },
@@ -44,17 +43,6 @@ const App = (() => {
   async function manifiesto() {
     if (!estado.manifiesto) estado.manifiesto = await cargarJson(RAIZ + "manifest.json");
     return estado.manifiesto;
-  }
-
-  let bibliotecaCache;
-  async function bibliotecaDatos() {
-    if (bibliotecaCache !== undefined) return bibliotecaCache;
-    try {
-      bibliotecaCache = await cargarJson(RAIZ + "biblioteca.json");
-    } catch (error) {
-      bibliotecaCache = null;
-    }
-    return bibliotecaCache;
   }
 
   async function cargarCurso(catedraId, asignaturaId) {
@@ -430,7 +418,6 @@ const App = (() => {
     estado.curso = null;
     estado.sesion = null;
     estado.fase = null;
-    estado.biblioteca = await bibliotecaDatos();
     if (!uiProyectos.has(proyectoId)) uiProyectos.set(proyectoId, crearUiProyecto(proyecto, StorageAdapter.proyecto(proyectoId)));
     estado.ui = uiProyectos.get(proyectoId);
     migas([
@@ -448,7 +435,6 @@ const App = (() => {
       proyecto: estado.proyecto,
       ui: estado.ui,
       guardado: StorageAdapter.proyecto(estado.proyecto.id),
-      biblioteca: estado.biblioteca,
     });
     conectarEditor();
   }
@@ -639,7 +625,6 @@ const App = (() => {
 
     if (!uiPorSesion.has(sesionId)) uiPorSesion.set(sesionId, crearUi(sesion, StorageAdapter.sesion(sesionId)));
     estado.ui = uiPorSesion.get(sesionId);
-    estado.biblioteca = await bibliotecaDatos();
     estado.repaso = window.sessionStorage.getItem("aula.repaso") === sesionId;
     const guardada = StorageAdapter.sesion(sesionId);
 
@@ -683,7 +668,6 @@ const App = (() => {
       estados: estadosDe(estado.curso),
       guardada: StorageAdapter.sesion(estado.sesion.id),
       ui: estado.ui,
-      biblioteca: estado.biblioteca,
       repaso: estado.repaso,
     });
     conectarEditor();
@@ -1308,37 +1292,6 @@ const App = (() => {
         estado.repaso = false;
         renderAula();
         break;
-      case "ruta-libro": {
-        const { archivo, carpeta, titulo, paginas } = elemento.dataset;
-        abrirModal(
-          Renderer.modal({
-            titulo: "Ruta del libro",
-            insignia: Renderer.insignia("BIBLIOTECA", "azul"),
-            cuerpo: `<p><strong>${esc(titulo)}</strong></p>
-${paginas ? `<p class="mudo">Páginas recomendadas: ${esc(paginas)}</p>` : ""}
-<label class="etiqueta-campo" for="ruta-libro-texto">Ruta completa del PDF</label>
-<input class="campo" id="ruta-libro-texto" readonly value="${esc(carpeta + "\\" + archivo)}">`,
-            pie: `<button type="button" class="boton" data-accion="copiar-ruta">Copiar ruta</button>
-<button type="button" class="boton boton--primario" data-accion="cerrar-modal">Cerrar</button>`,
-          })
-        );
-        break;
-      }
-      case "copiar-ruta": {
-        const campo = document.getElementById("ruta-libro-texto");
-        if (!campo) break;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard
-            .writeText(campo.value)
-            .then(() => {
-              if (elemento) elemento.textContent = "¡Copiada!";
-            })
-            .catch(() => campo.select());
-        } else {
-          campo.select();
-        }
-        break;
-      }
       default:
         break;
     }

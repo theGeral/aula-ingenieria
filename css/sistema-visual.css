@@ -394,8 +394,6 @@ button.nodo:active { transform: translateY(1px); }
 .sesion-cabecera h1 { margin: 0; font-size: 1.45rem; }
 .fuentes { display: flex; flex-wrap: wrap; gap: 6px; }
 .fuente-chip { font-size: 0.72rem; padding: 3px 8px; border: 1px solid var(--borde-suave); border-radius: 20px; background: var(--lienzo); color: #55575f; }
-.fuente-chip--boton { font-family: inherit; cursor: pointer; }
-.fuente-chip--boton:hover { border-color: var(--indigo); color: var(--indigo); }
 
 .seccion { }
 .seccion-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: var(--lienzo); border-bottom: 2px solid var(--borde-fuerte); }

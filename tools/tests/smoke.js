@@ -122,7 +122,7 @@ async function dominarFase(id) {
   comprobar("pizarra avanza de tarjeta", antes !== document.querySelector("#seccion-pizarra .contador").textContent);
 
   comprobar("lecturas de biblioteca visibles", Boolean(document.querySelector("#seccion-lecturas")));
-  comprobar("botón de ruta del libro", Boolean(document.querySelector("[data-accion='ruta-libro']")));
+  comprobar("lecturas con citación y sin ruta local", Boolean(document.querySelector("#seccion-lecturas .lectura-item")) && !document.querySelector("[data-accion='ruta-libro']"));
 
   const diagnostico = document.getElementById("bug-diagnostico");
   comprobar("cazador pide diagnóstico escrito", Boolean(diagnostico));

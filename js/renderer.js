@@ -15,19 +15,6 @@ const Renderer = (() => {
     return String(valor ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  function normalizarTitulo(texto) {
-    return String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  }
-
-  function libroDe(obra, biblioteca) {
-    if (!biblioteca || !Array.isArray(biblioteca.libros)) return null;
-    const objetivo = normalizarTitulo(obra);
-    return biblioteca.libros.find((libro) => {
-      const titulo = normalizarTitulo(libro.titulo);
-      return objetivo.startsWith(titulo) || titulo.startsWith(objetivo);
-    }) || null;
-  }
-
   function resaltar(codigo) {
     let salida = "";
     let ultimo = 0;
@@ -542,12 +529,11 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
 </section>`;
   }
 
-  function lecturas({ sesion, biblioteca }) {
+  function lecturas({ sesion }) {
     const lista = sesion.lecturas_recomendadas || [];
     if (!lista.length) return "";
     const items = lista
       .map((lectura) => {
-        const libro = libroDe(lectura.obra, biblioteca);
         return `<article class="lectura-item">
   <div class="fila" style="gap:8px">
     ${insignia(lectura.obra, "apagada")}
@@ -556,7 +542,6 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
   </div>
   <p>${esc(lectura.por_que)}</p>
   ${lectura.cita ? `<blockquote class="cita-libro">«${esc(lectura.cita)}»</blockquote>` : ""}
-  ${libro ? `<button type="button" class="boton boton--pequeno" style="margin-top:8px" data-accion="ruta-libro" data-titulo="${esc(libro.titulo)}" data-archivo="${esc(libro.archivo)}" data-carpeta="${esc(biblioteca.carpeta)}" data-paginas="${esc(lectura.paginas || "")}">Ruta del libro ▸</button>` : ""}
 </article>`;
       })
       .join("");
@@ -592,7 +577,7 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
 </section>`;
   }
 
-  function aula({ curso, sesion, fase, estados, guardada, ui, biblioteca = null, repaso = false }) {
+  function aula({ curso, sesion, fase, estados, guardada, ui, repaso = false }) {
     const compacto = curso.fases
       .filter((f) => f.mundo === fase.mundo)
       .map((f) => nodoHtml(f, estados.get(f.id) || "bloqueado", { compacto: true }))
@@ -624,16 +609,12 @@ ${pruebas(ui.resultados, examen ? (base.pruebas_ocultas || []).length : 0)}
         </span>
       </div>
       <h1>${esc(sesion.titulo)}</h1>
-      <div class="fuentes">${(sesion.fuentes_consenso || []).map((fuente) => {
-        const libro = libroDe(fuente, biblioteca);
-        if (!libro) return `<span class="fuente-chip">${esc(fuente)}</span>`;
-        return `<button type="button" class="fuente-chip fuente-chip--boton" title="${esc(libro.archivo)}" data-accion="ruta-libro" data-titulo="${esc(libro.titulo)}" data-archivo="${esc(libro.archivo)}" data-carpeta="${esc(biblioteca.carpeta)}" data-paginas="">${esc(fuente)}</button>`;
-      }).join("")}</div>
+      <div class="fuentes">${(sesion.fuentes_consenso || []).map((fuente) => `<span class="fuente-chip">${esc(fuente)}</span>`).join("")}</div>
     </header>
     ${esExamen ? "" : aduana({ sesion, guardada })}
     ${esExamen ? "" : pizarra({ sesion, ui })}
     ${esExamen ? "" : claseGuiada({ sesion, ui })}
-    ${esExamen ? "" : lecturas({ sesion, biblioteca })}
+    ${esExamen ? "" : lecturas({ sesion })}
     ${esJefe ? tareaSistemas({ sesion, ui }) : laboratorio({ sesion, ui, examen: esExamen, guardada })}
     ${bitacora({ sesion, guardada, ui })}
   </div>
@@ -704,7 +685,7 @@ ${libres ? `<h2 style="margin-top:24px">Proyectos libres</h2><div class="rejilla
 ${guardado?.hitos?.[hito.id]?.aprobado ? `<div class="feedback feedback--ok">Hito aprobado y guardado en el cartucho.</div>` : ""}`;
   }
 
-  function proyecto({ proyecto, ui, guardado, biblioteca = null }) {
+  function proyecto({ proyecto, ui, guardado }) {
     const esLibre = proyecto.tipo === "libre";
     const esTrabajo = proyecto.tipo === "incidente";
     const hito = esLibre ? null : (proyecto.hitos || []).find((h) => h.id === ui.hitoId) || null;
@@ -729,7 +710,7 @@ ${guardado?.hitos?.[hito.id]?.aprobado ? `<div class="feedback feedback--ok">Hit
     <ul>${(proyecto.entregables || []).map((entregable) => `<li>${esc(entregable)}</li>`).join("")}</ul>
   </div>
 </section>`;
-    const lecturasHtml = lecturas({ sesion: proyecto, biblioteca });
+    const lecturasHtml = lecturas({ sesion: proyecto });
     const panelIncidente = esTrabajo && proyecto.incidente
       ? `<section class="ventana seccion incidente-panel">
   <div class="seccion-cabecera">${insignia("ALARMA", "rojo")}<h2>${esc(proyecto.incidente.alarma)}</h2></div>
