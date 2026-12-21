@@ -6,6 +6,7 @@
   "fuentes_consenso": [
     "Open Security Labs",
     "ByteByteGo System Design 2025",
+    "Automate the Boring Stuff with Python",
     "Designing Data-Intensive Applications (Martin Kleppmann)",
     "Clean Architecture"
   ],
@@ -145,6 +146,13 @@
       "paginas": "",
       "por_que": "Un sistema fiable registra lo que ocurre; el log es la evidencia sobre la que se audita.",
       "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Credenciales y tokens de la API",
+      "paginas": "504-505 (PDF)",
+      "por_que": "La auditoría protege credenciales: un token filtrado es una brecha, no un detalle.",
+      "cita": "treat the token.json file in the same way as your password."
     }
   ]
 }

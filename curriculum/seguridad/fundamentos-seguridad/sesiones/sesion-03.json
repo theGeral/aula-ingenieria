@@ -6,6 +6,9 @@
   "fuentes_consenso": [
     "Open Security Labs",
     "ByteByteGo System Design 2025",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Violent Python",
+    "Automate the Boring Stuff with Python",
     "Fluent Python (Luciano Ramalho)",
     "Clean Architecture"
   ],
@@ -148,6 +151,27 @@
       "paginas": "",
       "por_que": "Por qué la codificación importa al hashear y comparar texto con acentos.",
       "cita": null
+    },
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Algoritmos SHA y verificación de contraseñas",
+      "paginas": "215-216",
+      "por_que": "Explica en dibujos por qué el hash es unidireccional y cómo se compara una contraseña sin guardarla.",
+      "cita": "you can convert a password to a hash, but not vice versa."
+    },
+    {
+      "obra": "Violent Python",
+      "capitulo": "Fuerza bruta de autenticación SSH: contraseña frente a clave",
+      "paginas": "76 y 82-83 (PDF)",
+      "por_que": "El ataque que justifica el hash lento y la clave pública: probar contraseñas en serie contra un servicio real.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Gmail API: credenciales y tokens",
+      "paginas": "504-505 (PDF)",
+      "por_que": "Un token es una credencial: si se filtra, da acceso a la cuenta igual que una contraseña.",
+      "cita": "treat the token.json file in the same way as your password."
     }
   ]
 }

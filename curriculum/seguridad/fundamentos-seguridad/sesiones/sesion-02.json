@@ -6,6 +6,8 @@
   "fuentes_consenso": [
     "Open Security Labs",
     "ByteByteGo System Design 2025",
+    "Domain-Driven Design (Eric Evans)",
+    "Python Crash Course",
     "Clean Architecture"
   ],
   "aduana_repaso": {
@@ -141,6 +143,20 @@
       "capitulo": "Casos de uso y reglas de la aplicación",
       "paginas": "",
       "por_que": "La decisión de autorización pertenece al caso de uso; la base de datos solo devuelve datos que el caso de uso ya decidió entregar.",
+      "cita": null
+    },
+    {
+      "obra": "Domain-Driven Design",
+      "capitulo": "Roles, privilegios y acceso a funcionalidades",
+      "paginas": "290 (PDF)",
+      "por_que": "El mismo principio a escala de producto: limitar funcionalidades según privilegios asignados a roles definidos.",
+      "cita": null
+    },
+    {
+      "obra": "Python Crash Course",
+      "capitulo": "Django: autenticación, usuarios y sesiones",
+      "paginas": "474-478 (PDF)",
+      "por_que": "Un sistema real de login: usuario autenticado, contraseñas y vistas protegidas.",
       "cita": null
     }
   ]

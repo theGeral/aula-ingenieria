@@ -6,6 +6,7 @@
   "fuentes_consenso": [
     "Open Security Labs",
     "ByteByteGo System Design 2025",
+    "Designing Data-Intensive Applications (Martin Kleppmann)",
     "Clean Architecture"
   ],
   "aduana_repaso": {
@@ -143,6 +144,13 @@
       "paginas": "",
       "por_que": "Por qué cada frontera debe validar y por qué el núcleo no confía en el detalle externo.",
       "cita": null
+    },
+    {
+      "obra": "Designing Data-Intensive Applications",
+      "capitulo": "Mecanismos tradicionales de protección: autenticación, control de acceso, cifrado y cortafuegos",
+      "paginas": "319 (PDF)",
+      "por_que": "Recuerda que las defensas clásicas siguen siendo la primera línea: el modelo de amenaza decide cuáles aplican y cuáles no.",
+      "cita": "traditional mechanisms (authentication, access control, encryption, firewalls and so on) continue to be the main protection against attackers"
     }
   ]
 }
