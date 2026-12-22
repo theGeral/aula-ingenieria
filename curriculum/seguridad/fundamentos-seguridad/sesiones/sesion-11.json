@@ -1,0 +1,149 @@
+{
+  "id": "seg-sesion-11",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 02",
+  "titulo": "Metadatos y huellas de archivos: el nombre miente",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "Automate the Boring Stuff with Python",
+    "Violent Python"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿por qué se extrae la dirección entre < > del From?",
+    "opciones": [
+      "Porque el nombre visible es texto libre y la dirección es la identidad que se compara",
+      "Porque las direcciones siempre llevan < >",
+      "Para que el correo pese menos",
+      "Porque Received la necesita"
+    ],
+    "correcta": 0,
+    "explicacion": "Cualquiera puede escribir un nombre visible de confianza; la dirección real es la que se compara con Reply-To y Received."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "El nombre es una etiqueta, no un hecho",
+        "texto": "Windows puede ocultar extensiones: 'factura.pdf' con un .exe detrás se ve inofensivo. Se analiza el nombre completo, se separan todas las extensiones y se marca la doble extensión cuando la última es ejecutable y la anterior parece un documento."
+      },
+      {
+        "titulo": "La firma manda: magic bytes",
+        "texto": "Un PDF empieza con %PDF, un PNG con su firma propia, un ZIP con PK. Los primeros bytes identifican el formato real aunque la extensión diga otra cosa. Un 'foto.png' que es un ejecutable es una señal, no un error de nombre."
+      },
+      {
+        "titulo": "Los metadatos son huella",
+        "texto": "EXIF, autor, fecha, dispositivo u origen pueden revelar más de lo que el autor quiso publicar. En OSINT son pistas y en una investigación son evidencia: se leen sin modificar el archivo."
+      },
+      {
+        "titulo": "El hash decide si cambió",
+        "texto": "Al descargar una herramienta, comparas su hash con el publicado. Si no coincide, el archivo no es el que esperabas aunque el nombre sea idéntico. Hashear no es cifrar: no se puede revertir, solo comparar."
+      }
+    ],
+    "modelo_mental": "Nombre (mentira posible) → extensiones → firma real → coherencia → hash → riesgo.",
+    "invariantes": [
+      "La extensión se compara en minúsculas.",
+      "La firma manda sobre el nombre.",
+      "La doble extensión con ejecutable final eleva el riesgo.",
+      "Un hash distinto del esperado invalida la confianza.",
+      "El registro de entrada no se modifica."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Análisis de nombre, firma y hash de un archivo'><rect x='15' y='55' width='120' height='50' rx='5' fill='#2B6CB0'/><text x='75' y='76' text-anchor='middle' fill='#FAF8F5' font-size='10'>factura.pdf.exe</text><text x='75' y='91' text-anchor='middle' fill='#FAF8F5' font-size='9'>nombre visible</text><rect x='165' y='20' width='120' height='32' rx='4' fill='#FAF8F5' stroke='#C98A18' stroke-width='2'/><text x='225' y='41' text-anchor='middle' fill='#1E2028' font-size='9'>ext: pdf, exe</text><rect x='165' y='62' width='120' height='32' rx='4' fill='#FAF8F5' stroke='#58498C' stroke-width='2'/><text x='225' y='83' text-anchor='middle' fill='#1E2028' font-size='9'>firma: exe</text><rect x='165' y='104' width='120' height='32' rx='4' fill='#FAF8F5' stroke='#287D56' stroke-width='2'/><text x='225' y='125' text-anchor='middle' fill='#1E2028' font-size='9'>hash: abc…</text><rect x='320' y='55' width='95' height='50' rx='5' fill='#C9443E'/><text x='367' y='76' text-anchor='middle' fill='#FAF8F5' font-size='10'>riesgo</text><text x='367' y='91' text-anchor='middle' fill='#FAF8F5' font-size='9'>alto</text><rect x='440' y='55' width='65' height='50' rx='5' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='472' y='76' text-anchor='middle' fill='#1E2028' font-size='9'>no</text><text x='472' y='91' text-anchor='middle' fill='#1E2028' font-size='9'>ejecutar</text><line x1='135' y1='72' x2='165' y2='40' stroke='#3A3D4A' stroke-width='2'/><line x1='135' y1='80' x2='165' y2='78' stroke='#3A3D4A' stroke-width='2'/><line x1='135' y1='90' x2='165' y2='116' stroke='#3A3D4A' stroke-width='2'/><line x1='285' y1='75' x2='320' y2='75' stroke='#3A3D4A' stroke-width='2'/><line x1='415' y1='80' x2='440' y2='80' stroke='#3A3D4A' stroke-width='2'/></svg>",
+    "casos_borde": [
+      "Nombre sin punto: extensión vacía.",
+      "Doble extensión con última no ejecutable: no es el patrón de suplantación.",
+      "Firma ausente: no se puede confirmar coherencia.",
+      "Hash esperado presente y distinto: confianza rota aunque el tipo sea correcto.",
+      "Mayúsculas en nombre o firma: siempre se normaliza."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Separar todas las extensiones",
+        "explicacion": "El último segmento es la extensión efectiva; los anteriores permiten detectar el disfraz.",
+        "codigo": "partes = registro['nombre'].lower().split('.')\nextension = ''\nif len(partes) > 1:\n    extension = partes[-1]\nprevia = ''\nif len(partes) > 2:\n    previa = partes[-2]"
+      },
+      {
+        "titulo": "Paso 2 · Definir familias",
+        "explicacion": "Una tabla explícita convierte el conocimiento en datos: extensión → familia, firma → familia.",
+        "codigo": "familias = {'pdf': 'pdf', 'png': 'imagen', 'jpg': 'imagen', 'zip': 'zip', 'docx': 'zip', 'exe': 'exe', 'txt': 'texto'}\nfirma_esperada = familias.get(extension)"
+      },
+      {
+        "titulo": "Paso 3 · Coherencia y doble extensión",
+        "explicacion": "La firma solo es coherente si coincide con la familia de la extensión. La doble extensión exige documento + ejecutable.",
+        "codigo": "firma_coherente = isinstance(registro.get('firma'), str) and registro['firma'].lower() == firma_esperada\ndoble = extension in ['exe', 'scr', 'bat'] and previa in ['pdf', 'doc', 'docx', 'jpg', 'png', 'txt', 'csv', 'zip']"
+      },
+      {
+        "titulo": "Paso 4 · Riesgo con prioridad explícita",
+        "explicacion": "Primero lo grave (ejecutable o suplantación o firma incoherente), luego lo dudoso (hash o firma ausente), después lo normal.",
+        "codigo": "riesgo = 'bajo'\nif not hash_valido or not firma_coherente:\n    riesgo = 'medio'\nif extension in ['exe', 'scr', 'bat'] or doble or (firma_presente and not firma_coherente):\n    riesgo = 'alto'"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa analizar_archivo(registro): registro es {'nombre': str, 'firma': str opcional, 'hash': str opcional, 'hash_esperado': str opcional}. Devuelve {'extension': str, 'previa': str, 'doble_extension': bool, 'firma_coherente': bool, 'hash_valido': bool, 'riesgo': 'alto'|'medio'|'bajo'}. La extensión es el último segmento tras un punto, en minúsculas ('' si no hay); previa es el segmento anterior o ''. Familias: pdf→pdf; png, jpg, jpeg→imagen; zip, docx, jar→zip; exe, scr, bat→exe; txt, csv, md→texto. firma_coherente es True solo si hay firma y su familia coincide con la de la extensión. doble_extension es True si la última extensión es ejecutable y la previa es de documento (pdf, doc, docx, jpg, png, txt, csv, zip). hash_valido es True solo si hash y hash_esperado son textos no vacíos e iguales. Riesgo: 'alto' si extensión ejecutable, doble extensión o firma presente pero incoherente; 'medio' si no es alto y (falta firma o falta hash o hash no válido); 'bajo' en otro caso. Lanza ValueError si registro no es dict o nombre no es texto. No muta.",
+    "plantilla_codigo": "def analizar_archivo(registro):\n    \"\"\"Clasifica un archivo por nombre, firma y hash.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "r = analizar_archivo({'nombre': 'Informe.PDF', 'firma': 'pdf', 'hash': 'abc', 'hash_esperado': 'abc'})\nassert r == {'extension': 'pdf', 'previa': 'informe', 'doble_extension': False, 'firma_coherente': True, 'hash_valido': True, 'riesgo': 'bajo'}, \"Un PDF legítimo y verificado\"",
+      "r = analizar_archivo({'nombre': 'factura.pdf.exe', 'firma': 'exe', 'hash': 'a', 'hash_esperado': 'a'})\nassert r['extension'] == 'exe', \"Manda la última extensión\"\nassert r['previa'] == 'pdf', \"Se conserva la extensión anterior\"\nassert r['doble_extension'] is True, \"Documento disfrazado de ejecutable\"\nassert r['riesgo'] == 'alto', \"El disfraz es grave\"",
+      "r = analizar_archivo({'nombre': 'foto.png', 'firma': 'exe', 'hash': 'a', 'hash_esperado': 'a'})\nassert r['firma_coherente'] is False, \"La firma no coincide con la extensión\"\nassert r['riesgo'] == 'alto', \"Una firma incoherente es grave\"",
+      "r = analizar_archivo({'nombre': 'datos.csv', 'firma': 'texto', 'hash': 'malo', 'hash_esperado': 'bueno'})\nassert r['hash_valido'] is False, \"El hash no coincide\"\nassert r['riesgo'] == 'medio', \"La integridad dudosa es riesgo medio\"",
+      "r = analizar_archivo({'nombre': 'nota.txt'})\nassert r['extension'] == 'txt' and r['previa'] == 'nota', \"Sin más puntos, la previa es el nombre\"\nassert r['firma_coherente'] is False, \"Sin firma no se puede confirmar\"\nassert r['riesgo'] == 'medio', \"Lo no verificable no es bajo\"\nr2 = analizar_archivo({'nombre': 'sinpunto'})\nassert r2['extension'] == '' and r2['previa'] == '', \"Sin punto no hay extensión\"",
+      "registro = {'nombre': 'a.pdf', 'firma': 'pdf', 'hash': 'x', 'hash_esperado': 'x'}\ncopia = {'nombre': 'a.pdf', 'firma': 'pdf', 'hash': 'x', 'hash_esperado': 'x'}\nanalizar_archivo(registro)\nassert registro == copia, \"No muta el registro\"\nfor malo in [None, {'nombre': 5}, 'archivo']:\n    try:\n        analizar_archivo(malo)\n        raise AssertionError('entrada inválida')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Normaliza el nombre a minúsculas una sola vez.",
+      "Separa por puntos y usa índices negativos sobre la lista (partes[-1]).",
+      "Escribe las familias como un dict explícito.",
+      "Comprueba firma y hash con isinstance antes de comparar.",
+      "Decide el riesgo en orden de prioridad: primero alto, luego medio."
+    ],
+    "bug_hunt": {
+      "codigo": "def es_peligroso(nombre):\n    return nombre.endswith('.exe')",
+      "pregunta": "¿Qué caso real deja pasar esta comprobación?",
+      "opciones": [
+        "Un nombre en mayúsculas (.EXE) o con espacios, y sobre todo un archivo sin extensión ejecutable cuyo contenido sí lo es: solo mira el texto final del nombre",
+        "Los archivos pdf",
+        "Los nombres con acentos",
+        "Nada: endswith es infalible"
+      ],
+      "correcta": 0,
+      "explicacion": "El nombre es una pista, no una prueba. Se normaliza, se revisan todas las extensiones y, sobre todo, se contrasta la firma real del contenido."
+    },
+    "solucion_razonada": {
+      "explicacion": "El análisis convierte el nombre en una lista de segmentos y compara familias declaradas: extensión contra firma, y el patrón documento+ejecutable para la suplantación. El hash solo confirma integridad si ambos textos existen y coinciden. El riesgo se decide con prioridad explícita, no por suma de intuiciones.",
+      "codigo": "def analizar_archivo(registro):\n    if not isinstance(registro, dict):\n        raise ValueError('registro debe ser un dict')\n    nombre = registro.get('nombre')\n    if not isinstance(nombre, str):\n        raise ValueError('nombre debe ser texto')\n    partes = nombre.lower().split('.')\n    extension = ''\n    if len(partes) > 1:\n        extension = partes[-1]\n    previa = ''\n    if len(partes) > 1:\n        previa = partes[-2]\n    familias = {'pdf': 'pdf', 'png': 'imagen', 'jpg': 'imagen', 'jpeg': 'imagen', 'zip': 'zip', 'docx': 'zip', 'jar': 'zip', 'exe': 'exe', 'scr': 'exe', 'bat': 'exe', 'txt': 'texto', 'csv': 'texto', 'md': 'texto'}\n    familia_extension = familias.get(extension)\n    firma = registro.get('firma')\n    firma_presente = isinstance(firma, str) and firma.strip() != ''\n    firma_coherente = False\n    if firma_presente and familia_extension is not None:\n        if firma.strip().lower() == familia_extension:\n            firma_coherente = True\n    documentos = ['pdf', 'doc', 'docx', 'jpg', 'png', 'txt', 'csv', 'zip']\n    ejecutables = ['exe', 'scr', 'bat']\n    doble = False\n    if extension in ejecutables:\n        if previa in documentos:\n            doble = True\n    hash_actual = registro.get('hash')\n    hash_esperado = registro.get('hash_esperado')\n    hash_valido = False\n    if isinstance(hash_actual, str) and isinstance(hash_esperado, str):\n        if hash_actual and hash_esperado and hash_actual == hash_esperado:\n            hash_valido = True\n    riesgo = 'bajo'\n    if not firma_coherente or not hash_valido:\n        riesgo = 'medio'\n    if extension in ejecutables or doble:\n        riesgo = 'alto'\n    if firma_presente and not firma_coherente:\n        riesgo = 'alto'\n    return {'extension': extension, 'previa': previa, 'doble_extension': doble, 'firma_coherente': firma_coherente, 'hash_valido': hash_valido, 'riesgo': riesgo}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Algoritmos SHA y verificación de contenido",
+      "paginas": "215-216",
+      "por_que": "Por qué el hash detecta cambios y no se puede revertir.",
+      "cita": "you can convert a password to a hash, but not vice versa."
+    },
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Linux Real · archivos, permisos y tipos",
+      "paginas": "",
+      "por_que": "La base práctica para leer archivos sin ejecutarlos.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Organizing Files y Reading and Writing Files",
+      "paginas": "",
+      "por_que": "Manipular nombres y rutas con seguridad antes de analizarlos.",
+      "cita": null
+    },
+    {
+      "obra": "Violent Python",
+      "capitulo": "Forense de archivos",
+      "paginas": "370 (PDF)",
+      "por_que": "El índice de la parte forense: qué se puede extraer de un archivo sin abrirlo.",
+      "cita": null
+    }
+  ]
+}

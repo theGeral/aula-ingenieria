@@ -1,0 +1,149 @@
+{
+  "id": "seg-jefe-04",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · JEFE FINAL",
+  "titulo": "Perfil de un dominio expuesto",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "CyberDefenders",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "ByteByteGo System Design 2025"
+  ],
+  "aduana_repaso": {
+    "pregunta": "¿Por qué el pivoteo OSINT debe tener un límite de saltos?",
+    "opciones": [
+      "Porque sin límite el grafo crece sin control y se pierde la relevancia",
+      "Porque los grafos no admiten más de dos nodos",
+      "Porque BFS no funciona sin límite",
+      "Porque los datos públicos son falsos"
+    ],
+    "correcta": 0,
+    "explicacion": "El límite mantiene la conexión defendible con evidencia: más allá, cualquier cosa se relaciona con cualquier otra."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "Un perfil responde: qué hay y cómo de expuesto",
+        "texto": "El informe no es una lista de todo lo encontrado: es una clasificación de la huella alcanzable desde un dominio. Dominios, subdominios, correos, IPs y usuarios se agrupan y se ordenan; la exposición es cuántos nodos distintos hay."
+      },
+      {
+        "titulo": "Clasificar por forma, con cuidado",
+        "texto": "Una cadena con @ es un correo; cuatro bloques numéricos separados por punto, una IP; con punto, un dominio; sin nada de eso, un usuario. La forma no demuestra propiedad: propone una categoría que el analista confirma."
+      },
+      {
+        "titulo": "El riesgo se deriva de reglas explícitas",
+        "texto": "Correo alcanzable → alto (dato personal); IP o subdominio → medio; solo usuarios → bajo. Son decisiones documentadas y revisables, no una impresión. Si cambias el umbral, cambias el veredicto y sabes por qué."
+      },
+      {
+        "titulo": "Evidencia antes que acusación",
+        "texto": "Un dominio de un correo puede ser del proveedor, no de la víctima; una IP compartida aloja miles de sitios. El perfil muestra relaciones observadas y su fuente: concluir es otro paso, humano y documentado."
+      }
+    ],
+    "modelo_mental": "Grafo → vecindad acotada → clasificar por forma → resumir → riesgo por regla explícita.",
+    "invariantes": [
+      "Solo se perfila lo alcanzable en el límite declarado.",
+      "Cada nodo se clasifica una vez y se ordena.",
+      "El correo alcanzable eleva el riesgo a alto.",
+      "La forma del texto no prueba la propiedad del recurso.",
+      "Las observaciones no se modifican."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Perfil de dominio desde un grafo'><circle cx='60' cy='80' r='12' fill='#58498C'/><text x='60' y='110' text-anchor='middle' fill='#1E2028' font-size='9'>dominio base</text><circle cx='190' cy='40' r='9' fill='#2B6CB0'/><text x='190' y='22' text-anchor='middle' fill='#1E2028' font-size='8'>sub.ejemplo.com</text><circle cx='190' cy='80' r='9' fill='#287D56'/><text x='190' y='100' text-anchor='middle' fill='#1E2028' font-size='8'>203.0.113.5</text><circle cx='190' cy='120' r='9' fill='#C98A18'/><text x='190' y='145' text-anchor='middle' fill='#1E2028' font-size='8'>ana@ejemplo.com</text><circle cx='320' cy='120' r='8' fill='#C9443E'/><text x='320' y='145' text-anchor='middle' fill='#1E2028' font-size='8'>@ana_dev</text><line x1='72' y1='74' x2='181' y2='45' stroke='#3A3D4A' stroke-width='2'/><line x1='72' y1='80' x2='181' y2='80' stroke='#3A3D4A' stroke-width='2'/><line x1='72' y1='87' x2='181' y2='114' stroke='#3A3D4A' stroke-width='2'/><line x1='199' y1='122' x2='312' y2='120' stroke='#3A3D4A' stroke-width='2'/><rect x='380' y='30' width='125' height='105' rx='5' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='442' y='48' text-anchor='middle' fill='#1E2028' font-size='9'>dominios: 2</text><text x='442' y='65' text-anchor='middle' fill='#1E2028' font-size='9'>subdominios: 1</text><text x='442' y='82' text-anchor='middle' fill='#1E2028' font-size='9'>ips: 1 · correos: 1</text><text x='442' y='99' text-anchor='middle' fill='#1E2028' font-size='9'>usuarios: 1</text><text x='442' y='120' text-anchor='middle' fill='#C9443E' font-size='9'>riesgo: alto</text></svg>",
+    "casos_borde": [
+      "Dominio base ausente del grafo: perfil vacío, no error.",
+      "Nodo a tres saltos: no entra en el perfil.",
+      "Entidad con varios puntos pero sin letras: puede ser IP (se decide por la forma).",
+      "Correo de un dominio ajeno: cuenta como correo, no como subdominio.",
+      "Mayúsculas: se normaliza a minúsculas."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Normalizar y acotar",
+        "explicacion": "El dominio base se normaliza y se comprueba que exista; la vecindad se limita a dos saltos.",
+        "codigo": "base = dominio_base.strip().lower()\nif base not in grafo:\n    return perfil_vacio()\nnodos = [base]\nfor nodo in alcanzables(grafo, base, 2):\n    nodos.append(nodo)"
+      },
+      {
+        "titulo": "Paso 2 · Clasificar por forma",
+        "explicacion": "Cada nodo cae en una sola lista; las listas se ordenan al final.",
+        "codigo": "if '@' in nodo:\n    correos.append(nodo)\nelif es_ip(nodo):\n    ips.append(nodo)\nelif '.' in nodo:\n    dominios.append(nodo)\n    if nodo != base and nodo.endswith('.' + base):\n        subdominios.append(nodo)\nelse:\n    usuarios.append(nodo)"
+      },
+      {
+        "titulo": "Paso 3 · Derivar el riesgo",
+        "explicacion": "La regla es explícita: correo → alto; IP o subdominio → medio; el resto → bajo.",
+        "codigo": "riesgo = 'bajo'\nif subdominios or ips:\n    riesgo = 'medio'\nif correos:\n    riesgo = 'alto'"
+      },
+      {
+        "titulo": "Paso 4 · Devolver un contrato estable",
+        "explicacion": "Mismas claves siempre, listas vacías incluidas: el consumidor no necesita adivinar.",
+        "codigo": "return {'exposicion': len(nodos), 'riesgo': riesgo,\n        'resumen': {'dominios': sorted(dominios), 'subdominios': sorted(subdominios),\n                    'correos': sorted(correos), 'ips': sorted(ips), 'usuarios': sorted(usuarios)}}"
+      }
+    ]
+  },
+  "tarea_sistemas": {
+    "titulo": "Perfila la huella de un dominio",
+    "enunciado": "La plantilla incluye construir_grafo y alcanzables. Implementa es_ip(texto): True si el texto tiene exactamente 4 partes separadas por punto y todas son números enteros entre 0 y 255. Implementa perfilar_dominio(observaciones, dominio_base): construye el grafo, normaliza el dominio base (strip, minúsculas, debe contener punto) y, si no está en el grafo, devuelve el perfil vacío {'exposicion': 0, 'riesgo': 'bajo', 'resumen': {'dominios': [], 'subdominios': [], 'correos': [], 'ips': [], 'usuarios': []}}. Si está, reúne el dominio base y sus alcanzables a 2 saltos, clasifica cada nodo: si tiene '@' y la parte tras la última @ contiene un punto → correos; si tiene '@' pero esa parte no tiene punto → usuarios; si es IP → ips; si contiene '.' → dominios y, si es distinto del base y termina en '.' + base → subdominios; si no → usuarios. Ordena todas las listas. exposicion es el número de nodos únicos. riesgo es 'alto' si hay correos, 'medio' si hay subdominios o IPs, 'bajo' en otro caso. Lanza ValueError si observaciones no es lista o dominio_base no es texto con punto. No muta.",
+    "motor": "python",
+    "plantilla_codigo": "def construir_grafo(observaciones):\n    if not isinstance(observaciones, list):\n        raise ValueError('observaciones debe ser lista')\n    grafo = {}\n    for linea in observaciones:\n        if not isinstance(linea, str):\n            continue\n        partes = linea.split()\n        if len(partes) != 3:\n            continue\n        a = partes[0]\n        b = partes[2]\n        if not a or not b or a == b:\n            continue\n        for entidad, vecino in [(a, b), (b, a)]:\n            if entidad not in grafo:\n                grafo[entidad] = []\n            if vecino not in grafo[entidad]:\n                grafo[entidad].append(vecino)\n    resultado = {}\n    for entidad in sorted(grafo):\n        resultado[entidad] = sorted(grafo[entidad])\n    return resultado\n\n\ndef alcanzables(grafo, inicio, max_saltos=1):\n    if inicio not in grafo:\n        return []\n    cola = [inicio]\n    distancia = {}\n    distancia[inicio] = 0\n    indice = 0\n    while indice < len(cola):\n        actual = cola[indice]\n        indice = indice + 1\n        for vecino in grafo.get(actual, []):\n            if vecino not in distancia:\n                distancia[vecino] = distancia[actual] + 1\n                if distancia[vecino] <= max_saltos:\n                    cola.append(vecino)\n    salida = []\n    for entidad in distancia:\n        if entidad != inicio and distancia[entidad] <= max_saltos:\n            salida.append(entidad)\n    return sorted(salida)\n\n\ndef es_ip(texto):\n    pass\n\n\ndef perfilar_dominio(observaciones, dominio_base):\n    \"\"\"Clasifica la huella alcanzable de un dominio.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "assert es_ip('10.0.0.1') is True, \"IPv4 válida\"\nassert es_ip('256.1.1.1') is False, \"Octeto fuera de rango\"\nassert es_ip('ejemplo.com') is False, \"Un dominio no es IP\"\nassert es_ip('1.2.3') is False, \"Faltan octetos\"",
+      "observaciones = ['ejemplo.com resuelve 203.0.113.5', 'ana@ejemplo.com menciona ejemplo.com', 'sub.ejemplo.com pertenece ejemplo.com']\nr = perfilar_dominio(observaciones, 'Ejemplo.COM')\nassert r['riesgo'] == 'alto', \"Un correo alcanzable eleva el riesgo\"\nassert r['resumen']['correos'] == ['ana@ejemplo.com'], \"Clasifica el correo\"\nassert r['resumen']['ips'] == ['203.0.113.5'], \"Clasifica la IP\"\nassert r['resumen']['subdominios'] == ['sub.ejemplo.com'], \"Detecta subdominio\"\nassert r['exposicion'] == 4, \"Base más tres nodos\"",
+      "r = perfilar_dominio(['a.com b.com'], 'desconocido.com')\nassert r == {'exposicion': 0, 'riesgo': 'bajo', 'resumen': {'dominios': [], 'subdominios': [], 'correos': [], 'ips': [], 'usuarios': []}}, \"Base ausente = perfil vacío\"",
+      "r = perfilar_dominio(['ejemplo.com tiene mail.ejemplo.com'], 'ejemplo.com')\nassert r['riesgo'] == 'medio', \"Subdominio sin correo es medio\"\nassert r['resumen']['dominios'] == ['ejemplo.com', 'mail.ejemplo.com'], \"Ambos dominios\"",
+      "r = perfilar_dominio(['ejemplo.com usa @dev'], 'ejemplo.com')\nassert r['riesgo'] == 'bajo', \"Solo un usuario no eleva el riesgo\"\nassert r['resumen']['usuarios'] == ['@dev'], \"Clasifica usuario\"",
+      "r = perfilar_dominio(['ejemplo.com a uno.com', 'uno.com b dos.com', 'dos.com c tres.com'], 'ejemplo.com')\nassert 'tres.com' not in r['resumen']['dominios'], \"A tres saltos ya no entra\"\nassert 'dos.com' in r['resumen']['dominios'], \"A dos saltos sí\"",
+      "observaciones = ['ejemplo.com x 1.2.3.4']\ncopia = ['ejemplo.com x 1.2.3.4']\nperfilar_dominio(observaciones, 'ejemplo.com')\nassert observaciones == copia, \"No muta\"\nfor base in ['', 'sindominio', None]:\n    try:\n        perfilar_dominio([], base)\n        raise AssertionError('base inválida')\n    except ValueError:\n        pass"
+    ],
+    "requisitos": [
+      "Funcional: clasifica dominios, subdominios, correos, IPs y usuarios.",
+      "Funcional: solo considera la vecindad de dos saltos.",
+      "Funcional: el perfil vacío mantiene el contrato completo.",
+      "Funcional: el riesgo sigue reglas explícitas (correo alto, IP/subdominio medio).",
+      "Arquitectónico: listas ordenadas y sin duplicados.",
+      "Arquitectónico: no muta las observaciones.",
+      "Arquitectónico: valida entradas con ValueError.",
+      "Arquitectónico: no imprime durante el perfilado."
+    ],
+    "pistas": [
+      "Normaliza el dominio base antes de buscar.",
+      "Para es_ip, separa por puntos, exige 4 partes y convierte dentro de try/except.",
+      "Añade el base a la lista de nodos antes de clasificar.",
+      "Usa endswith('.' + base) para decidir si es subdominio.",
+      "Ordena cada lista al final y deriva el riesgo en ese mismo cierre."
+    ],
+    "solucion_razonada": {
+      "explicacion": "El perfil es una función determinista sobre el grafo: vecindad acotada, clasificación por forma y reglas de riesgo declaradas. Los helpers reutilizados mantienen el mismo contrato de las fases anteriores y el resultado es un dict con todas las claves, incluso vacío, para que el consumidor no necesite adivinar.",
+      "codigo": "def construir_grafo(observaciones):\n    if not isinstance(observaciones, list):\n        raise ValueError('observaciones debe ser lista')\n    grafo = {}\n    for linea in observaciones:\n        if not isinstance(linea, str):\n            continue\n        partes = linea.split()\n        if len(partes) != 3:\n            continue\n        a = partes[0]\n        b = partes[2]\n        if not a or not b or a == b:\n            continue\n        for entidad, vecino in [(a, b), (b, a)]:\n            if entidad not in grafo:\n                grafo[entidad] = []\n            if vecino not in grafo[entidad]:\n                grafo[entidad].append(vecino)\n    resultado = {}\n    for entidad in sorted(grafo):\n        resultado[entidad] = sorted(grafo[entidad])\n    return resultado\n\n\ndef alcanzables(grafo, inicio, max_saltos=1):\n    if inicio not in grafo:\n        return []\n    cola = [inicio]\n    distancia = {}\n    distancia[inicio] = 0\n    indice = 0\n    while indice < len(cola):\n        actual = cola[indice]\n        indice = indice + 1\n        for vecino in grafo.get(actual, []):\n            if vecino not in distancia:\n                distancia[vecino] = distancia[actual] + 1\n                if distancia[vecino] <= max_saltos:\n                    cola.append(vecino)\n    salida = []\n    for entidad in distancia:\n        if entidad != inicio and distancia[entidad] <= max_saltos:\n            salida.append(entidad)\n    return sorted(salida)\n\n\ndef es_ip(texto):\n    if not isinstance(texto, str):\n        return False\n    partes = texto.split('.')\n    if len(partes) != 4:\n        return False\n    for parte in partes:\n        try:\n            valor = int(parte)\n        except ValueError:\n            return False\n        if valor < 0 or valor > 255:\n            return False\n    return True\n\n\ndef perfilar_dominio(observaciones, dominio_base):\n    if not isinstance(observaciones, list):\n        raise ValueError('observaciones debe ser lista')\n    if not isinstance(dominio_base, str) or '.' not in dominio_base:\n        raise ValueError('dominio_base debe ser un dominio')\n    base = dominio_base.strip().lower()\n    grafo = construir_grafo(observaciones)\n    if base not in grafo:\n        return {'exposicion': 0, 'riesgo': 'bajo', 'resumen': {'dominios': [], 'subdominios': [], 'correos': [], 'ips': [], 'usuarios': []}}\n    nodos = [base]\n    for nodo in alcanzables(grafo, base, 2):\n        nodos.append(nodo)\n    dominios = []\n    subdominios = []\n    correos = []\n    ips = []\n    usuarios = []\n    for nodo in nodos:\n        if '@' in nodo:\n            partes_nodo = nodo.split('@')\n            if '.' in partes_nodo[-1]:\n                correos.append(nodo)\n            else:\n                usuarios.append(nodo)\n        elif es_ip(nodo):\n            ips.append(nodo)\n        elif '.' in nodo:\n            dominios.append(nodo)\n            if nodo != base and nodo.endswith('.' + base):\n                subdominios.append(nodo)\n        else:\n            usuarios.append(nodo)\n    riesgo = 'bajo'\n    if subdominios or ips:\n        riesgo = 'medio'\n    if correos:\n        riesgo = 'alto'\n    return {'exposicion': len(nodos), 'riesgo': riesgo, 'resumen': {'dominios': sorted(dominios), 'subdominios': sorted(subdominios), 'correos': sorted(correos), 'ips': sorted(ips), 'usuarios': sorted(usuarios)}}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · reconocimiento y threat modeling",
+      "paginas": "",
+      "por_que": "La metodología de perfilado con evidencia y alcance legal.",
+      "cita": null
+    },
+    {
+      "obra": "CyberDefenders",
+      "capitulo": "Retos de OSINT / threat hunting (requieren cuenta)",
+      "paginas": "",
+      "por_que": "Casos donde la huella se reconstruye desde indicadores dispersos.",
+      "cita": null
+    },
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Breadth-first search",
+      "paginas": "",
+      "por_que": "El recorrido que limita la vecindad y respeta ciclos.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How DNS Works",
+      "paginas": "423-424",
+      "por_que": "Dominios que resuelven a IPs: la arista más común del grafo.",
+      "cita": null
+    }
+  ]
+}

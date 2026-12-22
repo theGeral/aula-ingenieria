@@ -39,6 +39,18 @@
       ],
       "jefe": "seg-jefe-03",
       "examen": "seg-examen-03"
+    },
+    {
+      "numero": 4,
+      "titulo": "OSINT y huella digital: correo, archivos e indicadores",
+      "enfoque": "Cabeceras de correo, metadatos y firmas de archivos, pivoteo por indicadores con grafos y límites éticos de la investigación.",
+      "fases": [
+        "seg-sesion-10",
+        "seg-sesion-11",
+        "seg-sesion-12"
+      ],
+      "jefe": "seg-jefe-04",
+      "examen": "seg-examen-04"
     }
   ],
   "fases": [
@@ -221,6 +233,66 @@
       "archivo": "sesiones/examen-03.json",
       "disponible": true,
       "resumen": "Reconstruir el incidente con evidencia."
+    },
+    {
+      "numero": 16,
+      "id": "seg-sesion-10",
+      "mundo": 4,
+      "etiqueta": "4-1",
+      "tipo": "sesion",
+      "titulo": "Correo y cabeceras: quién envió de verdad",
+      "motor": "python",
+      "archivo": "sesiones/sesion-10.json",
+      "disponible": true,
+      "resumen": "From es lo que ves; Received es lo que ocurrió."
+    },
+    {
+      "numero": 17,
+      "id": "seg-sesion-11",
+      "mundo": 4,
+      "etiqueta": "4-2",
+      "tipo": "sesion",
+      "titulo": "Metadatos y huellas de archivos: el nombre miente",
+      "motor": "python",
+      "archivo": "sesiones/sesion-11.json",
+      "disponible": true,
+      "resumen": "La firma y el hash mandan sobre la extensión."
+    },
+    {
+      "numero": 18,
+      "id": "seg-sesion-12",
+      "mundo": 4,
+      "etiqueta": "4-3",
+      "tipo": "sesion",
+      "titulo": "Pivoteo por indicadores: OSINT como grafo",
+      "motor": "python",
+      "archivo": "sesiones/sesion-12.json",
+      "disponible": true,
+      "resumen": "De un dato público a sus relaciones."
+    },
+    {
+      "numero": 19,
+      "id": "seg-jefe-04",
+      "mundo": 4,
+      "etiqueta": "4-J",
+      "tipo": "jefe",
+      "titulo": "Jefe de Mundo 4 · Perfil de un dominio expuesto",
+      "motor": "python",
+      "archivo": "sesiones/jefe-04.json",
+      "disponible": true,
+      "resumen": "Reúne, clasifica y explica la evidencia."
+    },
+    {
+      "numero": 20,
+      "id": "seg-examen-04",
+      "mundo": 4,
+      "etiqueta": "4-E",
+      "tipo": "examen",
+      "titulo": "Examen del Mundo 4 · Certificación integradora",
+      "motor": "python",
+      "archivo": "sesiones/examen-04.json",
+      "disponible": true,
+      "resumen": "Investiga un caso con datos públicos, sin pistas."
     }
   ]
 }

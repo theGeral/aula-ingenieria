@@ -44,7 +44,9 @@ const pyCompare = (a, b) => {
   if (b == null) return 1;
   return a < b ? -1 : 1;
 };
-const pySorted = (xs) => Array.from(xs).sort(pyCompare);
+const pySorted = (xs) => Array.from(
+  xs != null && typeof xs === "object" && !Array.isArray(xs) && typeof xs[Symbol.iterator] !== "function" ? Object.keys(xs) : xs
+).sort(pyCompare);
 const pyEnumerate = (xs) => Array.from(xs).map((x, i) => [i, x]);
 const pyZip = (...ls) => { const n = Math.min(...ls.map((l) => l.length)); const out = []; for (let i = 0; i < n; i++) out.push(ls.map((l) => l[i])); return out; };
 const pyTruthy = (x) => x == null ? false
@@ -313,10 +315,30 @@ const pyAssert = (cond, msg) => { if (!cond) throw pyError("AssertionError", msg
     return [cond.trim(), null];
   }
 
+  function tieneLogicoSuperior(expresion) {
+    let profundidad = 0;
+    let comilla = null;
+    for (let i = 0; i < expresion.length; i++) {
+      const c = expresion[i];
+      if (comilla) {
+        if (c === "\\") { i++; continue; }
+        if (c === comilla) comilla = null;
+        continue;
+      }
+      if (c === '"' || c === "'") comilla = c;
+      else if ("([{".includes(c)) profundidad++;
+      else if (")]}".includes(c)) profundidad--;
+      else if (profundidad === 0 && (i === 0 || /\s/.test(expresion[i - 1])) && /^(and|or)\b/.test(expresion.slice(i))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function traducirAssert(cond) {
     const [expresion, mensaje] = separarMensaje(cond);
     const mensajeJs = mensaje ? traducirExpresion(mensaje) : "null";
-    const m = expresion.match(/^(.+?)\s*(==|!=)\s*(.+)$/);
+    const m = tieneLogicoSuperior(expresion) ? null : expresion.match(/^(.+?)\s*(==|!=)\s*(.+)$/);
     let prueba;
     if (m) {
       const base = `pyEq(${traducirExpresion(m[1])}, ${traducirExpresion(m[3])})`;

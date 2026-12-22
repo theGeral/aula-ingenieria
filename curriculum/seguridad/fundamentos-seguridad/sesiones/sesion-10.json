@@ -1,0 +1,148 @@
+{
+  "id": "seg-sesion-10",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 01",
+  "titulo": "Correo y cabeceras: quién envió de verdad",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "CyberDefenders",
+    "Automate the Boring Stuff with Python",
+    "ByteByteGo System Design 2025"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En el mundo anterior: ¿qué separa a un acceso indebido de uno denegado?",
+    "opciones": [
+      "El indebido es sistema concediendo lo que la política niega; el denegado es al contrario",
+      "El indebido es un error de tipado",
+      "El denegado siempre es un ataque",
+      "No hay diferencia: ambos son errores"
+    ],
+    "correcta": 0,
+    "explicacion": "Uno es una brecha de permisos y el otro una fricción: el informe debe distinguirlos para priorizar."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "From es lo que ves; el sobre es lo que ocurrió",
+        "texto": "El cliente muestra el campo From, pero el envío real se describe en Return-Path y en las líneas Received. Un nombre visible de confianza puede acompañar a una dirección ajena: se extrae siempre lo que va entre < >."
+      },
+      {
+        "titulo": "Received cuenta el viaje",
+        "texto": "Cada servidor que reenvía el mensaje añade una línea Received, normalmente de abajo hacia arriba en el orden real. Un salto con 'unknown' o con un salto temporal raro es una señal para investigar, no una prueba de ataque."
+      },
+      {
+        "titulo": "SPF, DKIM y DMARC verifican, no decoran",
+        "texto": "SPF autoriza servidores de envío por dominio, DKIM firma partes del mensaje y DMARC dice qué hacer si fallan. Son comprobaciones del receptor: un From bonito no las sustituye."
+      },
+      {
+        "titulo": "Reply-To es una puerta trasera legítima",
+        "texto": "Un Reply-To de otro dominio hace que tu respuesta viaje a otro sitio. Es una señal fuerte y barata de comparar, aunque también la usan listas de correo legítimas: se investiga, no se sentencia."
+      }
+    ],
+    "modelo_mental": "From visible ≠ dirección real ≠ servidor que envió. Extrae, normaliza y compara antes de confiar.",
+    "invariantes": [
+      "La dirección se extrae del contenido entre < > cuando existe.",
+      "El dominio se compara en minúsculas.",
+      "Una cabecera con 'unknown' se reporta, no se oculta.",
+      "Sospechoso es una hipótesis, no una acusación.",
+      "El dict de entrada no se modifica."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 160' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='From visible frente al viaje real del correo'><rect x='15' y='25' width='135' height='40' rx='5' fill='#2B6CB0'/><text x='82' y='42' text-anchor='middle' fill='#FAF8F5' font-size='10'>From: Soporte</text><text x='82' y='57' text-anchor='middle' fill='#FAF8F5' font-size='9'>&lt;soporte@banco.com&gt;</text><rect x='15' y='95' width='135' height='40' rx='5' fill='#C98A18'/><text x='82' y='112' text-anchor='middle' fill='#1E2028' font-size='10'>Reply-To:</text><text x='82' y='127' text-anchor='middle' fill='#1E2028' font-size='9'>ayuda@otro.net</text><rect x='195' y='15' width='150' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='270' y='35' text-anchor='middle' fill='#1E2028' font-size='9'>Received: from mail A</text><rect x='195' y='52' width='150' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='270' y='72' text-anchor='middle' fill='#1E2028' font-size='9'>Received: from unknown</text><rect x='195' y='89' width='150' height='30' rx='4' fill='#FAF8F5' stroke='#3A3D4A' stroke-width='2'/><text x='270' y='109' text-anchor='middle' fill='#1E2028' font-size='9'>Received: by destino</text><rect x='390' y='50' width='115' height='50' rx='5' fill='#C9443E'/><text x='447' y='70' text-anchor='middle' fill='#FAF8F5' font-size='10'>sospechoso</text><text x='447' y='85' text-anchor='middle' fill='#FAF8F5' font-size='9'>investigar</text><line x1='150' y1='45' x2='195' y2='32' stroke='#3A3D4A' stroke-width='2'/><line x1='150' y1='115' x2='195' y2='105' stroke='#3A3D4A' stroke-width='2'/><line x1='345' y1='67' x2='390' y2='72' stroke='#C9443E' stroke-width='2'/><text x='195' y='145' fill='#1E2028' font-size='10'>el nombre visible no demuestra el origen</text></svg>",
+    "casos_borde": [
+      "From sin <>: se usa el texto completo como dirección.",
+      "Varias @ en la dirección: el dominio se toma de la última parte.",
+      "Reply-To vacío o no texto: no se compara, no se rompe.",
+      "Received con elementos no texto: solo se cuentan los textos.",
+      "Dominio sin punto: el remitente es inválido para el análisis."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Extraer la dirección real",
+        "explicacion": "El nombre visible es presentación; entre < > está la identidad que se compara.",
+        "codigo": "texto = cabeceras['from'].strip().lower()\nif '<' in texto and '>' in texto:\n    direccion = texto.split('<')[1].split('>')[0].strip()\nelse:\n    direccion = texto"
+      },
+      {
+        "titulo": "Paso 2 · Derivar el dominio una vez",
+        "explicacion": "Se calcula en una variable para reutilizarlo en todas las comparaciones.",
+        "codigo": "dominio = ''\nif '@' in direccion:\n    partes = direccion.split('@')\n    dominio = partes[-1]"
+      },
+      {
+        "titulo": "Paso 3 · Comparar Reply-To",
+        "explicacion": "Solo se compara si existe y tiene forma de dirección; si no, no se inventa una señal.",
+        "codigo": "reply = cabeceras.get('reply_to')\ndistinto = False\nif isinstance(reply, str) and '@' in reply:\n    partes_reply = reply.strip().lower().split('@')\n    if partes_reply[-1] != dominio:\n        distinto = True"
+      },
+      {
+        "titulo": "Paso 4 · Reunir el veredicto",
+        "explicacion": "El resultado conserva los hechos (remitente, dominio, saltos) y una hipótesis explícita (sospechoso).",
+        "codigo": "sospechoso = distinto or '@' not in direccion or '.' not in dominio\nfor linea in received:\n    if 'unknown' in linea.lower():\n        sospechoso = True"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa analizar_cabeceras(cabeceras): cabeceras es un dict con 'from' (texto) y opcionalmente 'reply_to' (texto) y 'received' (lista de textos). Extrae la dirección real del From (lo que hay dentro de < > si existe, minúsculas) y su dominio (parte tras la última @). Devuelve {'remitente': str, 'dominio': str, 'reply_to_distinto': bool, 'saltos': int, 'sospechoso': bool}. reply_to_distinto es True solo si reply_to es texto con @ y su dominio difiere. saltos cuenta solo elementos de texto de received. sospechoso es True si reply_to_distinto, si la dirección no tiene @ o el dominio no tiene punto, o si alguna línea received contiene 'unknown' (sin distinguir mayúsculas). Lanza ValueError si cabeceras no es dict, 'from' no es texto o received existe y no es lista. No muta.",
+    "plantilla_codigo": "def analizar_cabeceras(cabeceras):\n    \"\"\"Extrae el remitente real y señales de las cabeceras.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "c = {'from': 'Ana <Ana@Ejemplo.COM>', 'received': ['from a', 'by b']}\nr = analizar_cabeceras(c)\nassert r == {'remitente': 'ana@ejemplo.com', 'dominio': 'ejemplo.com', 'reply_to_distinto': False, 'saltos': 2, 'sospechoso': False}, \"Un correo normal no es sospechoso\"",
+      "c = {'from': 'Soporte <soporte@banco.com>', 'reply_to': 'ayuda@otro.net'}\nr = analizar_cabeceras(c)\nassert r['reply_to_distinto'] is True, \"Reply-To de otro dominio\"\nassert r['sospechoso'] is True, \"La discrepancia marca sospecha\"",
+      "r = analizar_cabeceras({'from': 'sin arroba'})\nassert r['dominio'] == '', \"Sin @ no hay dominio\"\nassert r['sospechoso'] is True, \"Remitente inválido\"",
+      "c = {'from': 'Ana <ana@ejemplo.com>', 'received': ['from mail', 'from UNKNOWN host', 'by destino']}\nr = analizar_cabeceras(c)\nassert r['saltos'] == 3, \"Cuenta todas las líneas de texto\"\nassert r['sospechoso'] is True, \"Un salto unknown es señal\"",
+      "c = {'from': 'Ana <ana@ejemplo.com>', 'received': ['from a', 5, None]}\nassert analizar_cabeceras(c)['saltos'] == 1, \"Solo cuenta textos\"",
+      "c = {'from': 'Ana <ana@ejemplo.com>', 'reply_to': 'x@ejemplo.com', 'received': ['a']}\ncopia = {'from': 'Ana <ana@ejemplo.com>', 'reply_to': 'x@ejemplo.com', 'received': ['a']}\nanalizar_cabeceras(c)\nassert c == copia, \"No muta\"\nfor malo in [None, {'from': 5}, {'from': 'a@b.co', 'received': 'no' }]:\n    try:\n        analizar_cabeceras(malo)\n        raise AssertionError('entrada inválida')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Valida cabeceras y el campo 'from' antes de leer nada más.",
+      "Extrae la dirección con split('<')[1].split('>')[0] cuando haya <>.",
+      "Deriva el dominio tras la última @ usando una variable intermedia.",
+      "Recorre received solo si es lista y cuenta isinstance(linea, str)."
+    ],
+    "bug_hunt": {
+      "codigo": "def analizar(cabeceras):\n    return cabeceras['from'].endswith('@banco.com')",
+      "pregunta": "¿Por qué este análisis de origen es engañoso?",
+      "opciones": [
+        "Mira el texto completo del From, que incluye el nombre visible, y ni siquiera extrae la dirección: cualquiera puede poner 'Soporte <x@otro.com> @banco.com' en el nombre",
+        "No usa minúsculas",
+        "Falta el campo asunto",
+        "endswith no existe en Python"
+      ],
+      "correcta": 0,
+      "explicacion": "El nombre visible es texto libre del remitente. Hay que extraer la dirección entre < > y comparar su dominio, además de contrastar Reply-To y Received."
+    },
+    "solucion_razonada": {
+      "explicacion": "Se normaliza y se extrae la dirección real antes de comparar. Los hechos (dominio, saltos) se calculan una vez y la sospecha se deriva de reglas explícitas: discrepancia de Reply-To, remitente inválido o saltos desconocidos. Nada de eso muta la entrada ni afirma un ataque.",
+      "codigo": "def analizar_cabeceras(cabeceras):\n    if not isinstance(cabeceras, dict):\n        raise ValueError('cabeceras debe ser un dict')\n    remitente_crudo = cabeceras.get('from')\n    if not isinstance(remitente_crudo, str):\n        raise ValueError('from debe ser texto')\n    recibidas = cabeceras.get('received', [])\n    if not isinstance(recibidas, list):\n        raise ValueError('received debe ser lista')\n    texto = remitente_crudo.strip().lower()\n    if '<' in texto and '>' in texto:\n        direccion = texto.split('<')[1].split('>')[0].strip()\n    else:\n        direccion = texto\n    dominio = ''\n    if '@' in direccion:\n        partes = direccion.split('@')\n        dominio = partes[-1]\n    distinto = False\n    reply = cabeceras.get('reply_to')\n    if isinstance(reply, str) and '@' in reply:\n        partes_reply = reply.strip().lower().split('@')\n        if partes_reply[-1] != dominio:\n            distinto = True\n    saltos = 0\n    desconocido = False\n    for linea in recibidas:\n        if not isinstance(linea, str):\n            continue\n        saltos = saltos + 1\n        if 'unknown' in linea.lower():\n            desconocido = True\n    sospechoso = distinto or desconocido\n    if '@' not in direccion:\n        sospechoso = True\n    if '.' not in dominio:\n        sospechoso = True\n    return {'remitente': direccion, 'dominio': dominio, 'reply_to_distinto': distinto, 'saltos': saltos, 'sospechoso': sospechoso}"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Ciberseguridad Práctica · análisis de correo e incidentes",
+      "paginas": "",
+      "por_que": "El contexto práctico para leer cabeceras reales sin abrir adjuntos.",
+      "cita": null
+    },
+    {
+      "obra": "CyberDefenders",
+      "capitulo": "Retos de phishing / email analysis (requiere cuenta)",
+      "paginas": "",
+      "por_que": "Casos con cabeceras reales para contrastar tu análisis estático.",
+      "cita": null
+    },
+    {
+      "obra": "Automate the Boring Stuff with Python",
+      "capitulo": "Regular Expressions y lectura de archivos",
+      "paginas": "",
+      "por_que": "La base para extraer direcciones y dominios de texto crudo.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How DNS Works",
+      "paginas": "423-424",
+      "por_que": "SPF, DKIM y DMARC se publican como registros DNS; entender la resolución ayuda a ubicarlos.",
+      "cita": null
+    }
+  ]
+}

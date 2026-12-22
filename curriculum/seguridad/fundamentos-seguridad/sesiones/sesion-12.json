@@ -1,0 +1,149 @@
+{
+  "id": "seg-sesion-12",
+  "etapa": 4,
+  "mundo_fase": "MUNDO 4 · FASE 03",
+  "titulo": "Pivoteo por indicadores: OSINT como grafo",
+  "fuentes_consenso": [
+    "Open Security Labs",
+    "CyberDefenders",
+    "Grokking Algorithms (Aditya Y. Bhargava)",
+    "ByteByteGo System Design 2025"
+  ],
+  "aduana_repaso": {
+    "pregunta": "En la fase anterior: ¿qué manda cuando el nombre y el contenido de un archivo no coinciden?",
+    "opciones": [
+      "La firma real del contenido, contrastada con el hash",
+      "La extensión del nombre",
+      "El tamaño en bytes",
+      "La fecha del archivo"
+    ],
+    "correcta": 0,
+    "explicacion": "El nombre es una etiqueta editable; la firma y el hash describen lo que el archivo realmente es."
+  },
+  "pizarra": {
+    "dialogo": [
+      {
+        "titulo": "OSINT es un grafo, no una lista",
+        "texto": "Cada dato público (un dominio, un correo, una IP, un nombre de usuario) es un nodo; cada relación verificable (resuelve a, envió, menciona) es una arista. Investigar es pivotar: desde un nodo conocido, avanzar por sus vecinos con un límite de saltos."
+      },
+      {
+        "titulo": "Pivoteo acotado",
+        "texto": "Sin límite, el grafo crece sin control y la investigación se pierde. Con un máximo de saltos (1, 2) se conserva la relevancia: un vecino a dos pasos sigue siendo conectable con evidencia; a siete, es ruido."
+      },
+      {
+        "titulo": "Deduplicar y ordenar",
+        "texto": "La misma relación aparece en varias fuentes. Un grafo con vecinos repetidos infla el perfil y rompe las comparaciones. Se deduplica por entidad y se ordena para que dos analistas obtengan el mismo resultado."
+      },
+      {
+        "titulo": "Límites éticos y legales",
+        "texto": "OSINT usa información pública, pero eso no autoriza el acoso, el doxxing ni acceder a cuentas ajenas. Se investiga con un objetivo legítimo, se respeta robots.txt y los términos de servicio, y se documenta la fuente de cada dato. Un dato público no es un dato libre de consecuencias."
+      }
+    ],
+    "modelo_mental": "Entidad → relación verificable → entidad. Pivota con límite, deduplica y deja la fuente.",
+    "invariantes": [
+      "Cada arista proviene de una observación explícita.",
+      "El grafo es simétrico: si A relaciona B, B relaciona A.",
+      "Los vecinos de cada nodo están ordenados y sin duplicados.",
+      "El pivoteo tiene un máximo de saltos y respeta ciclos.",
+      "No se modifica la lista de observaciones."
+    ],
+    "diagrama_svg": "<svg viewBox='0 0 520 165' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Grafo de indicadores con pivoteo a dos saltos'><circle cx='60' cy='80' r='10' fill='#58498C'/><text x='60' y='105' text-anchor='middle' fill='#1E2028' font-size='9'>ana</text><circle cx='180' cy='45' r='10' fill='#2B6CB0'/><text x='180' y='25' text-anchor='middle' fill='#1E2028' font-size='9'>ejemplo.com</text><circle cx='180' cy='120' r='10' fill='#2B6CB0'/><text x='180' y='145' text-anchor='middle' fill='#1E2028' font-size='9'>mail.com</text><circle cx='320' cy='45' r='10' fill='#287D56'/><text x='320' y='25' text-anchor='middle' fill='#1E2028' font-size='9'>203.0.113.5</text><circle cx='320' cy='120' r='10' fill='#C98A18'/><text x='320' y='145' text-anchor='middle' fill='#1E2028' font-size='9'>@ana_dev</text><line x1='70' y1='73' x2='170' y2='50' stroke='#3A3D4A' stroke-width='2'/><line x1='70' y1='87' x2='170' y2='113' stroke='#3A3D4A' stroke-width='2'/><line x1='190' y1='45' x2='310' y2='45' stroke='#3A3D4A' stroke-width='2'/><line x1='190' y1='115' x2='310' y2='120' stroke='#3A3D4A' stroke-width='2'/><circle cx='60' cy='80' r='18' fill='none' stroke='#C98A18' stroke-width='2' stroke-dasharray='4 3'/><circle cx='180' cy='45' r='18' fill='none' stroke='#C98A18' stroke-width='2' stroke-dasharray='4 3'/><text x='390' y='70' fill='#1E2028' font-size='10'>salto 1: vecinos</text><text x='390' y='90' fill='#1E2028' font-size='10'>salto 2: vecinos de vecinos</text><text x='390' y='110' fill='#C9443E' font-size='10'>más allá: ruido</text></svg>",
+    "casos_borde": [
+      "Línea con 2 o 4 campos: se ignora.",
+      "Entidad repetida con distinto vecino: se añade una arista nueva.",
+      "Arista repetida: no se duplica.",
+      "Ciclo A-B-C-A: el pivoteo no debe entrar en bucle.",
+      "Nodo de inicio inexistente: lista vacía, no error.",
+      "Máximo de saltos cero: no se devuelve nada."
+    ]
+  },
+  "clase_guiada": {
+    "pasos": [
+      {
+        "titulo": "Paso 1 · Añadir aristas en ambos sentidos",
+        "explicacion": "Una relación se registra desde los dos extremos para poder pivotar en cualquier dirección.",
+        "codigo": "for entidad, vecino in [(a, b), (b, a)]:\n    if entidad not in grafo:\n        grafo[entidad] = []\n    if vecino not in grafo[entidad]:\n        grafo[entidad].append(vecino)"
+      },
+      {
+        "titulo": "Paso 2 · Normalizar la salida",
+        "explicacion": "Vecinos y claves ordenados: el grafo es comparable entre ejecuciones.",
+        "codigo": "resultado = {}\nfor entidad in sorted(grafo):\n    resultado[entidad] = sorted(grafo[entidad])"
+      },
+      {
+        "titulo": "Paso 3 · BFS con cola por índice",
+        "explicacion": "Una lista con índice evita pop(0) (O(n)) y respeta ciclos con el dict de distancias.",
+        "codigo": "cola = [inicio]\ndistancia = {inicio: 0}\nindice = 0\nwhile indice < len(cola):\n    actual = cola[indice]\n    indice = indice + 1\n    for vecino in grafo.get(actual, []):\n        if vecino not in distancia:\n            distancia[vecino] = distancia[actual] + 1\n            if distancia[vecino] <= max_saltos:\n                cola.append(vecino)"
+      },
+      {
+        "titulo": "Paso 4 · Filtrar y ordenar el resultado",
+        "explicacion": "Se excluye el origen y se aplica el límite; el orden final es alfabético.",
+        "codigo": "salida = []\nfor entidad in distancia:\n    if entidad != inicio and distancia[entidad] <= max_saltos:\n        salida.append(entidad)\nreturn sorted(salida)"
+      }
+    ]
+  },
+  "laboratorio": {
+    "motor": "python",
+    "enunciado": "Implementa construir_grafo(observaciones): cada observación es 'entidad relacion entidad' (3 campos); construye un grafo no dirigido deduplicado, con vecinos ordenados y claves ordenadas. Ignora líneas mal formadas o no texto. Implementa alcanzables(grafo, inicio, max_saltos=1): BFS acotado que devuelve los nodos a los que se llega entre 1 y max_saltos aristas, ordenados y sin el inicio; [] si el inicio no existe o max_saltos es 0. Lanza ValueError si observaciones no es lista, grafo no es dict o max_saltos no es entero >= 0. No muta las entradas.",
+    "plantilla_codigo": "def construir_grafo(observaciones):\n    \"\"\"Grafo no dirigido a partir de observaciones 'a relacion b'.\"\"\"\n    pass\n\n\ndef alcanzables(grafo, inicio, max_saltos=1):\n    \"\"\"Nodos alcanzables desde inicio con un máximo de saltos.\"\"\"\n    pass\n",
+    "pruebas_ocultas": [
+      "observaciones = ['ana domina ejemplo.com', 'ejemplo.com resuelve 203.0.113.5', 'ana domina ejemplo.com']\ng = construir_grafo(observaciones)\nassert g == {'ana': ['ejemplo.com'], 'ejemplo.com': ['203.0.113.5', 'ana'], '203.0.113.5': ['ejemplo.com']}, \"Aristas simétricas, deduplicadas y ordenadas\"",
+      "assert construir_grafo(['rota', 'a b', 'a b c d', None]) == {}, \"Nada mal formado entra al grafo\"",
+      "g = construir_grafo(['ana domina ejemplo.com', 'ejemplo.com resuelve 203.0.113.5', 'ana escribe mail.com'])\nassert alcanzables(g, 'ana', 1) == ['ejemplo.com', 'mail.com'], \"Un salto son los vecinos directos\"",
+      "g = construir_grafo(['ana domina ejemplo.com', 'ejemplo.com resuelve 203.0.113.5'])\nassert alcanzables(g, 'ana', 2) == ['203.0.113.5', 'ejemplo.com'], \"Dos saltos incluyen vecinos de vecinos\"\nassert alcanzables(g, 'ana', 1) == ['ejemplo.com'], \"Con un salto no llega a la IP\"",
+      "g = construir_grafo(['a relaciona b', 'b relaciona c', 'c relaciona a'])\nassert alcanzables(g, 'a', 5) == ['b', 'c'], \"El ciclo no repite ni cuelga\"",
+      "g = construir_grafo(['a relaciona b'])\nassert alcanzables(g, 'a', 0) == [], \"Cero saltos no devuelve nada\"\nassert alcanzables(g, 'desconocido', 3) == [], \"Inicio inexistente = vacío\"\nobservaciones = ['a relaciona b']\ncopia = ['a relaciona b']\nconstruir_grafo(observaciones)\nassert observaciones == copia, \"No muta las observaciones\"\nfor malos in [(None, {}, 1), ([], None, 1), ([], {}, -1)]:\n    try:\n        if malos[1] is None:\n            alcanzables(malos[1], 'a', malos[2])\n        else:\n            construir_grafo(malos[0])\n            alcanzables(malos[1], 'a', malos[2])\n        raise AssertionError('argumento inválido aceptado')\n    except ValueError:\n        pass"
+    ],
+    "pistas": [
+      "Valida los tipos al principio de cada función.",
+      "Registra cada arista en los dos sentidos y comprueba antes de añadir.",
+      "Para ordenar claves: construye una lista y usa sorted.",
+      "En BFS, usa cola con índice y un dict de distancias para no repetir nodos."
+    ],
+    "bug_hunt": {
+      "codigo": "def relaciones(grafo, inicio):\n    vistos = []\n    pendientes = [inicio]\n    while pendientes:\n        actual = pendientes.pop(0)\n        for vecino in grafo[actual]:\n            if vecino not in vistos:\n                vistos.append(vecino)\n                pendientes.append(vecino)\n    return vistos",
+      "pregunta": "¿Qué dos problemas tiene este recorrido para pivoteo OSINT?",
+      "opciones": [
+        "No marca el inicio como visto (puede volver a él y repetirlo) y no limita saltos: sigue hasta agotar todo el componente",
+        "Usa una lista como cola",
+        "No ordena el resultado alfabéticamente",
+        "No comprueba que grafo tenga la clave"
+      ],
+      "correcta": 0,
+      "explicacion": "Sin límite de saltos el pivoteo pierde relevancia, y sin marcar el origen el ciclo puede reañadirlo. pop(0) es además O(n), aunque eso es eficiencia, no corrección."
+    },
+    "solucion_razonada": {
+      "explicacion": "El grafo se construye como estructura simétrica y normalizada: cada observación válida añade una arista en ambos sentidos y la salida se ordena. El pivoteo usa BFS con distancias, que respeta ciclos y corta por profundidad; la cola por índice evita el costo de pop(0).",
+      "codigo": "def construir_grafo(observaciones):\n    if not isinstance(observaciones, list):\n        raise ValueError('observaciones debe ser lista')\n    grafo = {}\n    for linea in observaciones:\n        if not isinstance(linea, str):\n            continue\n        partes = linea.split()\n        if len(partes) != 3:\n            continue\n        a = partes[0]\n        b = partes[2]\n        if not a or not b or a == b:\n            continue\n        for entidad, vecino in [(a, b), (b, a)]:\n            if entidad not in grafo:\n                grafo[entidad] = []\n            if vecino not in grafo[entidad]:\n                grafo[entidad].append(vecino)\n    resultado = {}\n    claves = []\n    for entidad in grafo:\n        claves.append(entidad)\n    for entidad in sorted(claves):\n        resultado[entidad] = sorted(grafo[entidad])\n    return resultado\n\n\ndef alcanzables(grafo, inicio, max_saltos=1):\n    if not isinstance(grafo, dict):\n        raise ValueError('grafo debe ser dict')\n    if isinstance(max_saltos, bool) or not isinstance(max_saltos, int) or max_saltos < 0:\n        raise ValueError('max_saltos debe ser un entero >= 0')\n    if inicio not in grafo:\n        return []\n    cola = [inicio]\n    distancia = {}\n    distancia[inicio] = 0\n    indice = 0\n    while indice < len(cola):\n        actual = cola[indice]\n        indice = indice + 1\n        for vecino in grafo.get(actual, []):\n            if vecino not in distancia:\n                distancia[vecino] = distancia[actual] + 1\n                if distancia[vecino] <= max_saltos:\n                    cola.append(vecino)\n    salida = []\n    for entidad in distancia:\n        if entidad != inicio and distancia[entidad] <= max_saltos:\n            salida.append(entidad)\n    return sorted(salida)"
+    }
+  },
+  "lecturas_recomendadas": [
+    {
+      "obra": "Open Security Labs",
+      "capitulo": "Ruta Redes e Internet + Ciberseguridad · reconocimiento",
+      "paginas": "",
+      "por_que": "El contexto real del pivoteo: qué relaciones existen entre dominios, IPs y servicios.",
+      "cita": null
+    },
+    {
+      "obra": "CyberDefenders",
+      "capitulo": "Retos de threat hunting (requieren cuenta)",
+      "paginas": "",
+      "por_que": "Casos donde se parte de un indicador y se llega a una conclusión con evidencia.",
+      "cita": null
+    },
+    {
+      "obra": "Grokking Algorithms",
+      "capitulo": "Breadth-first search",
+      "paginas": "",
+      "por_que": "El algoritmo que implementas: cola, conjunto de visitados y camino más corto en saltos.",
+      "cita": null
+    },
+    {
+      "obra": "ByteByteGo System Design 2025",
+      "capitulo": "How DNS Works",
+      "paginas": "423-424",
+      "por_que": "Un ejemplo cotidiano de pivoteo entre nombres, resolvers y direcciones IP.",
+      "cita": null
+    }
+  ]
+}
